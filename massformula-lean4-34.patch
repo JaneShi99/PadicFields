@@ -1,0 +1,151 @@
+diff --git a/MassFormula/Discriminant.lean b/MassFormula/Discriminant.lean
+index 9e28a08..8803970 100644
+--- a/MassFormula/Discriminant.lean
++++ b/MassFormula/Discriminant.lean
+@@ -204,7 +204,7 @@ theorem exists_eisenstein_generator (n : ℕ) (hn : 0 < n)
+   obtain ⟨Q, hQmax⟩ := Ideal.exists_maximal ↥(integers L)
+   haveI := hQmax
+   have hcom : Ideal.comap (algebraMap ↥𝒪[K] ↥(integers L)) Q = 𝓂[K] :=
+-    IsLocalRing.eq_maximalIdeal (Ideal.isMaximal_comap_of_isIntegral_of_isMaximal Q)
++    IsLocalRing.eq_maximalIdeal (Ideal.isMaximal_under_of_isIntegral_of_isMaximal (R := ↥𝒪[K]) Q)
+   have hmapQ : Ideal.map (algebraMap ↥𝒪[K] ↥(integers L)) 𝓂[K] ≤ Q := by
+     rw [← hcom]
+     exact Ideal.map_comap_le
+@@ -479,8 +479,7 @@ theorem discIdeal_eq_span {π : 𝒪[K]} (hπ : Irreducible π) {x : SeparableCl
+   have hb₀int : ∀ i, IsIntegral 𝒪[K] (b₀ i) := by
+     intro i
+     rw [hb₀, Module.Basis.reindex_apply, PowerBasis.basis_eq_pow]
+-    exact ((isIntegral_algebraMap_iff
+-      (algebraMap ↥L' (SeparableClosure K)).injective).mp hint).pow _
++    exact (isIntegral_algebraMap_iff.mp hint).pow _
+   -- the nonzero witness: the discriminant of the reindexed power basis
+   have hd₀int : IsIntegral 𝒪[K] (Algebra.discr K ⇑b₀) := Algebra.discr_isIntegral K hb₀int
+   obtain ⟨D, hD⟩ := IsIntegrallyClosed.isIntegral_iff.mp hd₀int
+diff --git a/MassFormula/EisensteinMonogenic.lean b/MassFormula/EisensteinMonogenic.lean
+index 9bce0e1..eacfd78 100644
+--- a/MassFormula/EisensteinMonogenic.lean
++++ b/MassFormula/EisensteinMonogenic.lean
+@@ -64,8 +64,7 @@ theorem integers_eq_adjoin {π : 𝒪[K]} (hπ : Irreducible π) {x : SeparableC
+   have hgen : B.gen = IntermediateField.AdjoinSimple.gen K x := rfl
+   have hval : algebraMap ↥(IntermediateField.adjoin K {x}) (SeparableClosure K) B.gen = x := rfl
+   have hint' : IsIntegral 𝒪[K] B.gen :=
+-    (isIntegral_algebraMap_iff
+-      (algebraMap ↥(IntermediateField.adjoin K {x}) (SeparableClosure K)).injective).mp hint
++    isIntegral_algebraMap_iff.mp hint
+   have hminmap : minpoly 𝒪[K] B.gen = minpoly 𝒪[K] x :=
+     (minpoly.algebraMap_eq
+       (algebraMap ↥(IntermediateField.adjoin K {x}) (SeparableClosure K)).injective B.gen).symm
+@@ -107,9 +106,7 @@ theorem integers_eq_adjoin {π : 𝒪[K]} (hπ : Irreducible π) {x : SeparableC
+     rw [Set.mem_singleton_iff] at hy
+     subst hy
+     change IsIntegral 𝒪[K] _
+-    exact (isIntegral_algebraMap_iff
+-      (algebraMap ↥(IntermediateField.adjoin K {x}) (SeparableClosure K)).injective).mp hint
+-
++    exact isIntegral_algebraMap_iff.mp hint
+ /-! ## Total ramifiedness of the adjoined root field
+ 
+ Three abstract commutative-algebra lemmas—kept over opaque rings so that unification stays
+@@ -263,8 +260,7 @@ theorem isTotallyRamified_adjoin {π : 𝒪[K]} (hπ : Irreducible π) {x : Sepa
+   set L' := IntermediateField.adjoin K {x} with hL'
+   set x' : ↥L' := IntermediateField.AdjoinSimple.gen K x with hx'
+   have hx'mem : x' ∈ integers L' :=
+-    (isIntegral_algebraMap_iff
+-      (algebraMap ↥L' (SeparableClosure K)).injective).mp hint
++    isIntegral_algebraMap_iff.mp hint
+   set ξ : ↥(integers L') := ⟨x', hx'mem⟩ with hξ
+   set g : Polynomial 𝒪[K] := minpoly 𝒪[K] x with hg
+   set n : ℕ := g.natDegree with hn'
+@@ -478,8 +474,7 @@ theorem exists_unit_relation {π : 𝒪[K]} (hπ : Irreducible π) {x : Separabl
+   set L' := IntermediateField.adjoin K {x} with hL'
+   set x' : ↥L' := IntermediateField.AdjoinSimple.gen K x with hx'
+   have hx'mem : x' ∈ integers L' :=
+-    (isIntegral_algebraMap_iff
+-      (algebraMap ↥L' (SeparableClosure K)).injective).mp hint
++    isIntegral_algebraMap_iff.mp hint
+   set ξ : ↥(integers L') := ⟨x', hx'mem⟩ with hξ
+   set g : Polynomial 𝒪[K] := minpoly 𝒪[K] x with hg
+   set n : ℕ := g.natDegree with hn'
+diff --git a/MassFormula/First.lean b/MassFormula/First.lean
+index 780a2c6..9a2254d 100644
+--- a/MassFormula/First.lean
++++ b/MassFormula/First.lean
+@@ -2602,8 +2602,13 @@ theorem countable_sigma (n : ℕ) (hn : 0 < n) : (sigma K n).Countable := by
+             Polynomial.aeval x (toPoly a) :=
+           (Polynomial.aeval_algHom_apply L.val (⟨x, hxL⟩ : ↥L) (toPoly a)).symm
+         exact Subtype.val_injective (by rw [h3, hroot]; rfl)
+-      exact Multiset.card_pos_iff_exists_mem.mpr
+-        ⟨_, Polynomial.mem_aroots.mpr ⟨hne, hrootL⟩⟩
++      refine Multiset.card_pos_iff_exists_mem.mpr
++        ⟨(⟨x, hxL⟩ : ↥L), Polynomial.mem_aroots'.mpr ⟨?_, hrootL⟩⟩
++      intro hzero
++      apply hne
++      apply Polynomial.map_injective (algebraMap K ↥L)
++        (algebraMap K ↥L).injective
++      simpa only [Polynomial.map_zero] using hzero
+     -- local constancy turns the positive count at `a` into a positive count on an open neighborhood
+     obtain ⟨U, hUeq, hUopen, haU⟩ :=
+       eventually_nhds_iff.mp (rootCount_eventuallyEq K n hn L hL haE hsep)
+diff --git a/MassFormula/RootLifting.lean b/MassFormula/RootLifting.lean
+index 0dcf85f..b713b2a 100644
+--- a/MassFormula/RootLifting.lean
++++ b/MassFormula/RootLifting.lean
+@@ -136,7 +136,7 @@ theorem isAdicComplete_integer : IsAdicComplete 𝓂[K] 𝒪[K] := by
+         · rintro ⟨w, hw, rfl⟩
+           simpa [hC] using hw
+       rw [h1]
+-      exact (IsNonarchimedeanLocalField.isCompact_closedBall K 1).image (continuous_add_left _)
++      exact (IsNonarchimedeanLocalField.isCompact_closedBall K 1).image (continuous_const_add _)
+     obtain ⟨ℓ, hℓ⟩ := IsCompact.nonempty_iInter_of_sequence_nonempty_isCompact_isClosed
+       C hmono hne hcompact hclosed
+     simp only [Set.mem_iInter] at hℓ
+@@ -243,8 +243,7 @@ variable {π : 𝒪[K]} {x : SeparableClosure K}
+ noncomputable def integralGen (hint : IsIntegral 𝒪[K] x) :
+     ↥(integers (IntermediateField.adjoin K {x})) :=
+   ⟨IntermediateField.AdjoinSimple.gen K x,
+-    (isIntegral_algebraMap_iff
+-      (algebraMap ↥(IntermediateField.adjoin K {x}) (SeparableClosure K)).injective).mp hint⟩
++    isIntegral_algebraMap_iff.mp hint⟩
+ 
+ /-- Evaluation at `integralGen` vanishes exactly when evaluation at `x` does: the two sit under the
+ injections of `integers L` into `K⟮x⟯` into `SeparableClosure K`. -/
+@@ -521,7 +520,8 @@ theorem eq_span_integralGen_of_isMaximal (hπ : Irreducible π) (hint : IsIntegr
+   haveI := hQ
+   have hcom : Ideal.comap (algebraMap ↥𝒪[K]
+       ↥(integers (IntermediateField.adjoin K {x}))) Q = 𝓂[K] :=
+-    IsLocalRing.eq_maximalIdeal (Ideal.isMaximal_comap_of_isIntegral_of_isMaximal Q)
++    IsLocalRing.eq_maximalIdeal
++      (Ideal.isMaximal_under_of_isIntegral_of_isMaximal (R := ↥𝒪[K]) Q)
+   have hc0m : (minpoly 𝒪[K] x).coeff 0 ∈ 𝓂[K] := by
+     have h1 := hei.mem (minpoly.natDegree_pos hint)
+     rw [Ideal.submodule_span_eq] at h1
+@@ -600,7 +600,7 @@ theorem isDiscreteValuationRing_integers (hπ : Irreducible π) (hint : IsIntegr
+     rw [IsLocalRing.isField_iff_maximalIdeal_eq, hmax, Ideal.span_singleton_eq_bot]
+     exact integralGen_ne_zero hint hei
+   exact ((IsDiscreteValuationRing.TFAE ↥(integers (IntermediateField.adjoin K {x}))
+-    hnf).out 0 2).mpr hDed
++    hnf).out 1 3).mpr hDed
+ 
+ set_option synthInstance.maxHeartbeats 400000 in
+ set_option maxHeartbeats 4000000 in
+@@ -1004,14 +1004,17 @@ theorem exists_bezout {f : Polynomial 𝒪[K]}
+   haveI : IsFractionRing 𝒪[K] K :=
+     inferInstanceAs (IsFractionRing (valuation K).valuationSubring K)
+   obtain ⟨u, v, huv⟩ := hfsep
+-  obtain ⟨bu, hbu⟩ := IsLocalization.integerNormalization_map_to_map (nonZeroDivisors 𝒪[K]) u
+-  obtain ⟨bv, hbv⟩ := IsLocalization.integerNormalization_map_to_map (nonZeroDivisors 𝒪[K]) v
++  obtain ⟨bu, hbu_mem, hbu⟩ :=
++    IsLocalization.integerNormalization_spec (nonZeroDivisors 𝒪[K]) u
++  obtain ⟨bv, hbv_mem, hbv⟩ :=
++    IsLocalization.integerNormalization_spec (nonZeroDivisors 𝒪[K]) v
+   refine ⟨Polynomial.C (bv : 𝒪[K]) *
+       IsLocalization.integerNormalization (nonZeroDivisors 𝒪[K]) u,
+     Polynomial.C (bu : 𝒪[K]) *
+       IsLocalization.integerNormalization (nonZeroDivisors 𝒪[K]) v,
+     (bu : 𝒪[K]) * (bv : 𝒪[K]),
+-    mul_ne_zero (nonZeroDivisors.coe_ne_zero bu) (nonZeroDivisors.coe_ne_zero bv), ?_⟩
++    mul_ne_zero (mem_nonZeroDivisors_iff_ne_zero.mp hbu_mem)
++      (mem_nonZeroDivisors_iff_ne_zero.mp hbv_mem), ?_⟩
+   apply Polynomial.map_injective (algebraMap 𝒪[K] K) (IsFractionRing.injective 𝒪[K] K)
+   have hsmul : ∀ (b : 𝒪[K]) (p : Polynomial K),
+       b • p = Polynomial.C (algebraMap 𝒪[K] K b) * p := by

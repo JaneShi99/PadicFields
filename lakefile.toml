@@ -9,10 +9,15 @@ relaxedAutoImplicit = false
 weak.linter.mathlibStandardSet = true
 maxSynthPendingDepth = 3
 
+[[lean_lib]]
+name = "PadicFields"
+
+[[require]]
+name = "MassFormula"
+git = "https://github.com/0stellensatz/MassFormula.git"
+rev = "master"
+
 [[require]]
 name = "mathlib"
 scope = "leanprover-community"
 rev = "v4.34.0"
-
-[[lean_lib]]
-name = "PadicFields"
