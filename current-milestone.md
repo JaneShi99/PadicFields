@@ -1,74 +1,113 @@
-# Part 1, milestone 3: different invariants imply non-isomorphism
+# Part 1, milestones 4–7: Panayi certificates and non-isomorphism
 
-## Goal
+## Overall goal and starting point
 
-For two finite extensions A and B of Q_p, with their certified rings of integers
-and maximal ideals above (p), prove that a Q_p-algebra isomorphism preserves both
-the ramification index e and the residue field degree f. Consequently,
+Certify the residue-branching argument showing that K = Q₃(√−3) and
+L = Q₃(√−6) are not isomorphic over Q₃.
 
-- e(A/Q_p) ≠ e(B/Q_p), or
-- f(A/Q_p) ≠ f(B/Q_p)
+The first three milestones are complete: the fields are constructed, both have
+e = 2 and f = 1, and differing e or f implies non-isomorphism. The remaining
+argument treats this pair within its shared (e, f) partition.
 
-implies that A and B are not isomorphic over Q_p. This justifies partitioning
-candidate fields by (e, f); no assumption of total ramification is needed.
+## Steps and status
 
-Milestone 2 established e = 2 and f = 1 for both `Example2.K'` and `Example2.L'`,
-and identified them with the original fields through `equiv_K` and `equiv_L`.
-The present criterion does not distinguish this pair; that remains the purpose
-of the later Panayi milestone.
+| Step | Roadmap milestone | Status | Goal |
+| --- | --- | --- | --- |
+| 1 | 4 | **CURRENT** | Define finite certificates and their local correctness conditions. |
+| 2 | 5 | PENDING | Construct the certificate for X² + 6 in K. |
+| 3 | 6 | PENDING | Prove general tree soundness and apply it to the certificate. |
+| 4 | 7 | PENDING | Justify integrality of candidate roots and deduce non-isomorphism. |
 
-## Natural-language proof
+## Overall natural-language proof
 
-Suppose φ : A → B is an isomorphism fixing Q_p. Write R for the base ring of
-integers, m for its maximal ideal, and O_A, O_B for the extension rings of integers.
+A Q₃-isomorphism L → K would send √−6 to a root of H(X) = X² + 6.
+That root belongs to the ring of integers O_K because H is monic over Z₃.
 
-1. **The rings of integers correspond.** An element integral over R satisfies a
-   monic polynomial with coefficients in R. Applying φ preserves that equation,
-   since φ fixes R. Applying φ⁻¹ gives the converse. Hence φ restricts to an
-   R-algebra isomorphism O_A ≅ O_B.
+With π = √−3, the maximal ideal of O_K is (π) and its residue field is F₃.
+Every integral element therefore has the form a + πy for some a in {0, 1, 2}
+and y in O_K. Reduction of H gives X², so residues 1 and 2 are rejected.
 
-2. **The maximal ideals correspond.** This isomorphism sends m O_A to m O_B and
-   preserves radicals. In the current model, the maximal ideal above m is
-   defined as √(m O_A), and likewise for B. Thus it sends m_A to m_B.
+At residue 0, the exact identity
 
-3. **The ramification indices agree.** Ideal powers and inclusions are preserved,
-   so, for every nonnegative integer r,
-   m O_A ⊆ m_A^r if and only if m O_B ⊆ m_B^r. The same exponents therefore
-   occur in the definition of the ramification index, giving e(A/Q_p) = e(B/Q_p).
+H(πY) = π²(Y² − 2)
 
-4. **The residue degrees agree.** The induced isomorphism O_A/m_A ≅ O_B/m_B
-   fixes the base residue field R/m. These residue fields therefore have the same
-   dimension over R/m, giving f(A/Q_p) = f(B/Q_p).
+turns a hypothetical root into an integral root of Y² − 2. Its values at
+residues 0, 1, 2 are respectively 1, 2, 2 in F₃. All branches are rejected.
 
-Either inequality contradicts these equalities, so no Q_p-algebra isomorphism
-can exist. The argument only uses transport of integral elements, ideals, and
-residue fields.
+The general proof follows this same reasoning by induction on a finite tree:
+every integral root must enter a branch; rejection contradicts its residue,
+while continuation produces a root at a smaller subtree. A valid certificate
+therefore rules out every integral root. The isomorphism cannot exist.
 
-## Hints on where to look
+## Step 1 — CURRENT: certificate definitions
 
-These are pointers to existing results, with the implementation choices left open.
+### Mathematical goal
 
-- **Current definitions:** `MassFormula.integers`, `maximalIdealAbove`, and
-  `ramificationIdx` are in
-  [Defs.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/.lake/packages/MassFormula/MassFormula/Defs.lean:51).
-  The residue degree used in
-  [example2.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/PadicFields/example2.lean:253)
-  is `Ideal.inertiaDeg` over the base ring of integers.
-- **Restricting to integral elements:** `AlgEquiv.mapIntegralClosure` in
-  [IsIntegralClosure/Basic.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/.lake/packages/mathlib/Mathlib/RingTheory/IntegralClosure/IsIntegralClosure/Basic.lean:179)
-  supplies the ring-of-integers equivalence after viewing the field isomorphism
-  over R.
-- **Transporting ideals:** `Ideal.map_map`, `Ideal.map_pow`, and
-  `Ideal.map_radical_of_surjective` in
-  [Ideal/Maps.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/.lake/packages/mathlib/Mathlib/RingTheory/Ideal/Maps.lean)
-  express the identities used above; an isomorphism is surjective with zero kernel.
-- **Ramification invariance is already available:**
-  `Ideal.ramificationIdx'_map_eq` (or `ramificationIdx'_comap_eq`) in
-  [Ramification.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/.lake/packages/mathlib/Mathlib/NumberTheory/RamificationInertia/Ramification.lean:168)
-  matches the primed invariant used by MassFormula.
-- **Residue-degree invariance:** `Ideal.residueFieldAlgEquiv'` in
-  [ResidueField/Ideal.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/.lake/packages/mathlib/Mathlib/RingTheory/LocalRing/ResidueField/Ideal.lean:191)
-  gives an equivalence over the base residue field, for corresponding prime
-  ideals lying over the base prime. `Ideal.inertiaDeg_eq` in
-  [Inertia.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/.lake/packages/mathlib/Mathlib/RingTheory/RamificationInertia/Inertia.lean:80)
-  identifies f with this dimension, and `LinearEquiv.finrank_eq` gives equality.
+Describe finite certificates using the following mathematical data and local
+conditions. The Lean representation is left to Fable.
+
+- **Setting:** a commutative integral domain O, a nonzero element π, a finite
+  residue field k, and a surjective reduction map O → k with kernel (π).
+  A representative a_c in O is given for every c in k, reducing to c.
+  In the intended application, O is a ring of integers and π is a uniformizer.
+- **Node:** a polynomial H with coefficients in O, with one branch for every
+  c in k. Every residue must be accounted for.
+- **Rejection:** the branch at c has evidence that the reduction of H evaluated
+  at c is nonzero.
+- **Continuation:** the branch at c has a nonnegative integer m, a polynomial
+  G with coefficients in O, and a child certificate for G, together with the
+  exact polynomial identity H(a_c + πY) = π^m G(Y).
+- **Finiteness:** the tree is finite, and all terminal branches have valid
+  rejection evidence.
+
+Node polynomials need not be monic. Normalization is certified by the displayed
+identity; no choice of a maximal power of π is required for soundness. The
+correctness conditions consist of these algebraic identities and residue
+checks, without assuming that the node polynomial already has no roots.
+
+### Natural-language justification
+
+For any x in O, let c be its residue. Then x − a_c belongs to the kernel (π),
+so x = a_c + πy for some y in O. This proves that the branches exhaust the
+possible integral roots.
+
+If H(x) = 0, its reduction is zero, so its branch cannot have valid rejection
+evidence. In a continuing branch, substitution gives π^m G(y) = 0. Since O
+is a domain and π is nonzero, G(y) = 0. These are the local facts needed for
+the induction in Step 3.
+
+### Completion criterion
+
+The certificate definitions and their local correctness conditions are present
+and pass Lean checking without proof gaps. They can express the tree described
+above, and the later soundness statement is clear: a valid certificate for H
+implies that H has no root in O.
+
+The explicit example certificate belongs to Step 2; the general soundness proof
+belongs to Step 3. Sage generation, JSON parsing, and general search termination
+remain future work.
+
+### Useful references
+
+- Existing field data: `maximalIdealAbove_K'`, `residueEquiv_K'`, and
+  `equiv_K` in
+  [example2.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/PadicFields/example2.lean).
+- Residue equality and divisibility: `Ideal.Quotient.eq_zero_iff_mem` in
+  [Ideal/Quotient/Defs.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/.lake/packages/mathlib/Mathlib/RingTheory/Ideal/Quotient/Defs.lean:111)
+  and `Ideal.mem_span_singleton` in
+  [Ideal/Span.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/.lake/packages/mathlib/Mathlib/RingTheory/Ideal/Span.lean:181).
+- Evaluation under reduction and substitution: `Polynomial.eval_map_apply`
+  and `Polynomial.eval_comp` in
+  [Polynomial/Eval/Defs.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/.lake/packages/mathlib/Mathlib/Algebra/Polynomial/Eval/Defs.lean:580).
+
+## Coordination
+
+Fable implements only the CURRENT step, using the other steps as context.
+On completion, Fable marks it READY FOR REVIEW and reports the changed files,
+the mathematical definitions or statements added, and the Lean-check result.
+If a missing prerequisite requires expanding the scope, Fable reports the issue
+for discussion.
+
+The user brings the result back to GPT for review. After review and agreement,
+the step becomes COMPLETE and the next step becomes CURRENT, with its details
+prepared before implementation.
