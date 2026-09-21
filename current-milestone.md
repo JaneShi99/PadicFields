@@ -1,47 +1,42 @@
-# Part 1, milestone 1: the two quadratic fields
+# Part 1, milestone 2: ramification index and residue field degree
 
-## Claim
+## Starting point: reviewed milestone 1
 
-The quotients K = Q₃[x]/(x² + 3) and L = Q₃[x]/(x² + 6) are fields,
-and each has dimension 2 over Q₃.
+Claude's implementation is in `PadicFields/example1.lean`, namespace
+`PadicFields.Example1`. GPT reviewed the source and checked it with Lean 4.34.0:
+
+- `isEisensteinAt_X_sq_add_C` and `irreducible_X_sq_add_C` prove the general
+  Eisenstein argument, specialized by `irreducible_three` and `irreducible_six`.
+- `K` and `L` are the intended quotient fields, with finite-dimensional instances.
+- `finrank_K` and `finrank_L` prove degree 2 over Q₃.
+- All six named theorems use only `propext`, `Classical.choice`, and `Quot.sound`;
+  no `sorry` dependency was found. No correctness issue was identified.
+
+This establishes the algebraic field extensions. Their rings of integers,
+maximal ideals, and residue-field identifications remain to be certified.
+
+## Goal
+
+For the existing fields K = Q₃[x]/(x² + 3) and L = Q₃[x]/(x² + 6), prove
+
+- e(K/Q₃) = e(L/Q₃) = 2;
+- f(K/Q₃) = f(L/Q₃) = 1.
+
+Use the ramification index of the prime above (3), and define f as the dimension
+of the residue-field extension. Also retain usable identifications of each
+residue field with F₃ for the later Panayi branches.
 
 ## Natural-language proof
 
-1. Work first over Z₃. Both polynomials are monic of degree 2.
-2. Their non-leading coefficients are divisible by 3, while their constant
-   coefficients, 3 and 6, are not divisible by 9.
-3. Eisenstein therefore gives irreducibility over Z₃. Gauss's lemma transfers
-   irreducibility to its fraction field Q₃.
-4. A polynomial quotient by an irreducible polynomial over a field is a field.
-5. The quotient has dimension equal to the polynomial degree, hence dimension 2.
+Let α and β be the images of x in K and L. Their defining relations are
+α² = −3 and β² = −6. Both polynomials are Eisenstein, so their roots are
+uniformizers and generate the respective rings of integers over Z₃.
+Consequently the maximal ideals are (α) and (β).
 
-## Lean implementation
+The relations give (3)O_K = (α)² and (3)O_L = (β)²; in the second case, 2 is a
+unit in Z₃. Thus both ramification indices are 2.
 
-File: `PadicFields/Examples/QuadraticThree/Fields.lean`.
-Namespace: `PadicFields.Examples.QuadraticThree`.
-
-- `integralPolynomial_eisenstein` proves the coefficient test for a constant
-  integer a satisfying 3 ∣ a and 9 ∤ a.
-- `definingPolynomial_irreducible` transfers that result to Q₃.
-- `irreducible_three` and `irreducible_six` specialize it to our polynomials.
-- `K` and `L` use mathlib's `AdjoinRoot` quotient construction, with field and
-  finite-dimensional instances.
-- `finrank_K` and `finrank_L` establish dimension 2.
-
-The general Eisenstein, Gauss, quotient-field, and quotient-dimension results
-are reused from mathlib. No dependency source was changed.
-
-## Verification
-
-The proof file passed Lean 4.34.0. A separate check verified field and
-finite-dimensional instances for both quotients. The four final irreducibility
-and degree theorems depend only on `propext`, `Classical.choice`, and `Quot.sound`;
-there is no `sorry` dependency. Independent review is recorded in `review.md`.
-
-## Next milestone
-
-Certify uniformizers, ramification index, and residue field degree. This first
-milestone supplies the algebraic field extensions; it does not yet construct or
-certify their valuations or residue fields.
-
-Project integration: `lake build` passed. The algebraic proof is complete; see review.md for independent review status.
+Reducing the integral generators to zero identifies O_K/(α) and O_L/(β)
+with Z₃/(3) = F₃, compatibly with the base residue map. Hence both residue
+field degrees are 1. Reduction here is modulo α or β in the extension,
+not modulo 3 in its ring of integers.
