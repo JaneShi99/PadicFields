@@ -1,0 +1,10 @@
+{
+  "permissions": {
+    "allow": [
+      "mcp__lean-lsp__lean_run_code",
+      "mcp__lean-lsp__lean_local_search",
+      "Bash(lake build *)",
+      "mcp__lean-lsp__lean_diagnostic_messages"
+    ]
+  }
+}
