@@ -13,8 +13,8 @@ argument treats this pair within its shared (e, f) partition.
 
 | Step | Roadmap milestone | Status | Goal |
 | --- | --- | --- | --- |
-| 1 | 4 | **READY FOR REVIEW** | Define finite certificates and their local correctness conditions. |
-| 2 | 5 | PENDING | Construct the certificate for X² + 6 in K. |
+| 1 | 4 | COMPLETE | Define finite certificates and their local correctness conditions. |
+| 2 | 5 | **CURRENT** | Certify the existing tree for X² + 6 in K. |
 | 3 | 6 | PENDING | Prove general tree soundness and apply it to the certificate. |
 | 4 | 7 | PENDING | Justify integrality of candidate roots and deduce non-isomorphism. |
 
@@ -39,66 +39,101 @@ every integral root must enter a branch; rejection contradicts its residue,
 while continuation produces a root at a smaller subtree. A valid certificate
 therefore rules out every integral root. The isomorphism cannot exist.
 
-## Step 1 — CURRENT: certificate definitions
+## Step 1 — COMPLETE: certificate definitions
+
+The reviewed definitions are in `PadicFields.Panayi` in
+[example4.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/PadicFields/example4.lean).
+They provide `ResidueData`, the exhaustive-branching lemma
+`exists_eq_rep_add_mul`, the tree `Cert`, its local validity predicate
+`Cert.Valid`, and the example tree shape `certXSqAddSix`.
+
+The generic tree allows arbitrary residue types; the finiteness claim here
+applies to the chosen residue field `ZMod 3`.
+
+## Step 2 — CURRENT: certify the quadratic example
 
 ### Mathematical goal
 
-Describe finite certificates using the following mathematical data and local
-conditions. The Lean representation is left to Fable.
+Let O be `MassFormula.integers Example2.K'`, the ring of integers of our
+certified model of Q₃(√−3). Equip O with residue data D over `ZMod 3`, using
+π = √−3 and representatives 0, 1, 2. Prove that the existing tree
+`Panayi.certXSqAddSix O` is valid for D:
 
-- **Setting:** a commutative integral domain O, a nonzero element π, a finite
-  residue field k, and a surjective reduction map O → k with kernel (π).
-  A representative a_c in O is given for every c in k, reducing to c.
-  In the intended application, O is a ring of integers and π is a uniformizer.
-- **Node:** a polynomial H with coefficients in O, with one branch for every
-  c in k. Every residue must be accounted for.
-- **Rejection:** the branch at c has evidence that the reduction of H evaluated
-  at c is nonzero.
-- **Continuation:** the branch at c has a nonnegative integer m, a polynomial
-  G with coefficients in O, and a child certificate for G, together with the
-  exact polynomial identity H(a_c + πY) = π^m G(Y).
-- **Finiteness:** the tree is finite, and all terminal branches have valid
-  rejection evidence.
+`Panayi.Cert.Valid D (Panayi.certXSqAddSix O)`.
 
-Node polynomials need not be monic. Normalization is certified by the displayed
-identity; no choice of a maximal power of π is required for soundness. The
-correctness conditions consist of these algebraic identities and residue
-checks, without assuming that the node polynomial already has no roots.
+This goal includes establishing the concrete residue data and every local
+condition in the tree. The validity result should have no extra unproved
+hypotheses about π, the reduction map, or the representatives. Lean names and
+implementation choices remain open.
 
-### Natural-language justification
+### Natural-language proof
 
-For any x in O, let c be its residue. Then x − a_c belongs to the kernel (π),
-so x = a_c + πy for some y in O. This proves that the branches exhaust the
-possible integral roots.
+1. **Residue data.** View the integral generator √−3 as an element π of O.
+   Its defining relation gives π² = −3, and π ≠ 0 because 3 is nonzero in
+   the containing field. The previously certified maximal ideal is (π).
+   Composing the quotient map O → O/(π) with the existing residue-field
+   identification gives a ring homomorphism ρ : O → F₃ with kernel (π).
+   The representatives 0, 1, 2 reduce to their respective residues. In
+   particular, the representative of zero is exactly zero.
 
-If H(x) = 0, its reduction is zero, so its branch cannot have valid rejection
-evidence. In a continuing branch, substitution gives π^m G(y) = 0. Since O
-is a domain and π is nonzero, G(y) = 0. These are the local facts needed for
-the induction in Step 3.
+2. **Root node.** For H(X) = X² + 6, reduction gives X². All three residues
+   are accounted for:
+
+   | Residue | Reduced value | Branch |
+   | --- | --- | --- |
+   | 0 | 0 | Continue with exponent 2 and polynomial Y² − 2. |
+   | 1 | 1 | Reject. |
+   | 2 | 1 | Reject. |
+
+   At residue zero, the exact polynomial identity in O[Y] is
+
+   H(0 + πY) = π²Y² + 6 = π²(Y² − 2),
+
+   using π² = −3. This is precisely the normalization condition required
+   by the existing tree.
+
+3. **Child node.** The polynomial G(Y) = Y² − 2 has the following reduced
+   values:
+
+   | Residue | Reduced value | Branch |
+   | --- | --- | --- |
+   | 0 | 1 | Reject. |
+   | 1 | 2 | Reject. |
+   | 2 | 2 | Reject. |
+
+   Every child branch has valid rejection evidence. Together with the root
+   rejections and normalization identity, this establishes validity of the
+   entire concrete certificate.
 
 ### Completion criterion
 
-The certificate definitions and their local correctness conditions are present
-and pass Lean checking without proof gaps. They can express the tree described
-above, and the later soundness statement is clear: a valid certificate for H
-implies that H has no root in O.
+The concrete residue data D and a proof of
+`Panayi.Cert.Valid D (Panayi.certXSqAddSix O)` are present and pass Lean checking
+without proof gaps. The proof uses the existing field model and accounts for
+every residue at both nodes.
 
-The explicit example certificate belongs to Step 2; the general soundness proof
-belongs to Step 3. Sage generation, JSON parsing, and general search termination
-remain future work.
+The result of this step is certificate validity. General tree soundness and
+its application belong to Step 3; integrality of candidate roots and the final
+non-isomorphism theorem belong to Step 4. Sage and JSON work remain deferred.
 
 ### Useful references
 
-- Existing field data: `maximalIdealAbove_K'`, `residueEquiv_K'`, and
-  `equiv_K` in
+- The existing tree and validity conditions are in
+  [example4.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/PadicFields/example4.lean:90):
+  `Cert.Valid`, `Cert.valid_node_iff`, and `certXSqAddSix`.
+- The root relation, integral generator, maximal ideal, and residue field are
+  already available through `Example2.aeval_root3`, `Example2.isIntegral`,
+  `Example2.maximalIdealAbove_K'`, and `Example2.residueEquiv_K'` in
   [example2.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/PadicFields/example2.lean).
-- Residue equality and divisibility: `Ideal.Quotient.eq_zero_iff_mem` in
+  `MassFormula.integralGen` packages the integral generator in the ring of
+  integers; its definition is in
+  [RootLifting.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/.lake/packages/MassFormula/MassFormula/RootLifting.lean:243).
+- `Ideal.Quotient.eq_zero_iff_mem` in
   [Ideal/Quotient/Defs.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/.lake/packages/mathlib/Mathlib/RingTheory/Ideal/Quotient/Defs.lean:111)
-  and `Ideal.mem_span_singleton` in
-  [Ideal/Span.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/.lake/packages/mathlib/Mathlib/RingTheory/Ideal/Span.lean:181).
-- Evaluation under reduction and substitution: `Polynomial.eval_map_apply`
-  and `Polynomial.eval_comp` in
-  [Polynomial/Eval/Defs.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/.lake/packages/mathlib/Mathlib/Algebra/Polynomial/Eval/Defs.lean:580).
+  describes the kernel of the quotient map.
+- `ZMod.val`, `ZMod.val_zero`, and `ZMod.natCast_zmod_val` in
+  [ZMod/Basic.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/.lake/packages/mathlib/Mathlib/Data/ZMod/Basic.lean)
+  describe the representatives 0, 1, 2 and their reductions.
 
 ## Coordination
 
