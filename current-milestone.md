@@ -14,8 +14,8 @@ argument treats this pair within its shared (e, f) partition.
 | Step | Roadmap milestone | Status | Goal |
 | --- | --- | --- | --- |
 | 1 | 4 | COMPLETE | Define finite certificates and their local correctness conditions. |
-| 2 | 5 | **READY FOR REVIEW** | Certify the existing tree for X² + 6 in K. |
-| 3 | 6 | PENDING | Prove general tree soundness and apply it to the certificate. |
+| 2 | 5 | COMPLETE | Certify the existing tree for X² + 6 in K. |
+| 3 | 6 | **CURRENT** | Prove general tree soundness and apply it to the certificate. |
 | 4 | 7 | PENDING | Justify integrality of candidate roots and deduce non-isomorphism. |
 
 ## Overall natural-language proof
@@ -50,97 +50,106 @@ They provide `ResidueData`, the exhaustive-branching lemma
 The generic tree allows arbitrary residue types; the finiteness claim here
 applies to the chosen residue field `ZMod 3`.
 
-## Step 2 — CURRENT: certify the quadratic example
+## Step 2 — COMPLETE: certify the quadratic example
+
+The reviewed implementation in
+[example5.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/PadicFields/example5.lean)
+provides the concrete ring `Example5.OK`, its residue data `Example5.resData`,
+and the theorem `Example5.valid_certXSqAddSix`. It certifies every local
+condition of the existing tree, including the normalization identity and all
+rejections over `ZMod 3`.
+
+## Step 3 — CURRENT: tree soundness and its application
 
 ### Mathematical goal
 
-Let O be `MassFormula.integers Example2.K'`, the ring of integers of our
-certified model of Q₃(√−3). Equip O with residue data D over `ZMod 3`, using
-π = √−3 and representatives 0, 1, 2. Prove that the existing tree
-`Panayi.certXSqAddSix O` is valid for D:
+For any commutative integral domain O, commutative residue ring k, residue
+data D, and certificate t, prove:
 
-`Panayi.Cert.Valid D (Panayi.certXSqAddSix O)`.
+If `Panayi.Cert.Valid D t`, then `t.poly.eval x ≠ 0` for every x in O.
 
-This goal includes establishing the concrete residue data and every local
-condition in the tree. The validity result should have no extra unproved
-hypotheses about π, the reduction map, or the representatives. Lean names and
-implementation choices remain open.
+The statement is general in the polynomial, its degree, the coefficient ring,
+and the residue ring. The domain assumption ensures cancellation of the
+nonzero normalization factor. Induction on the existing certificate structure
+is enough; the argument does not require a separate bound on tree depth or a
+search-termination theorem.
+
+Then apply this result to `Example5.resData` and the already certified tree
+`Panayi.certXSqAddSix Example5.OK`, obtaining:
+
+For every x in `Example5.OK`, x² + 6 ≠ 0.
+
+This is a no-root statement in the ring of integers. Passing to all elements
+of the field and deducing non-isomorphism remain Step 4.
 
 ### Natural-language proof
 
-1. **Residue data.** View the integral generator √−3 as an element π of O.
-   Its defining relation gives π² = −3, and π ≠ 0 because 3 is nonzero in
-   the containing field. The previously certified maximal ideal is (π).
-   Composing the quotient map O → O/(π) with the existing residue-field
-   identification gives a ring homomorphism ρ : O → F₃ with kernel (π).
-   The representatives 0, 1, 2 reduce to their respective residues. In
-   particular, the representative of zero is exactly zero.
+Induct on the certificate, proving that validity implies absence of roots
+for every element of O.
 
-2. **Root node.** For H(X) = X² + 6, reduction gives X². All three residues
-   are accounted for:
+1. **Bare rejection.** A standalone `reject` is never valid, so this case
+   contradicts the validity hypothesis.
 
-   | Residue | Reduced value | Branch |
-   | --- | --- | --- |
-   | 0 | 0 | Continue with exponent 2 and polynomial Y² − 2. |
-   | 1 | 1 | Reject. |
-   | 2 | 1 | Reject. |
+2. **A node.** Suppose the node polynomial H has a root x in O. Let c = ρ(x).
+   The residue-data lemma gives x = rep(c) + πy for some y in O. Consider
+   the child at this residue.
 
-   At residue zero, the exact polynomial identity in O[Y] is
+3. **Rejected child.** Validity says that the reduction of H evaluated at c
+   is nonzero. But evaluation commutes with reduction, so this value equals
+   ρ(H(x)) = ρ(0) = 0, a contradiction.
 
-   H(0 + πY) = π²Y² + 6 = π²(Y² − 2),
+4. **Continuing child.** Validity provides a child polynomial G, a valid child
+   certificate, and the identity
 
-   using π² = −3. This is precisely the normalization condition required
-   by the existing tree.
+   H(rep(c) + πY) = π^m G(Y).
 
-3. **Child node.** The polynomial G(Y) = Y² − 2 has the following reduced
-   values:
+   Evaluating at y gives 0 = π^m G(y). Since π ≠ 0 and O is a domain,
+   π^m ≠ 0, so G(y) = 0. The induction hypothesis for the valid child rules
+   out that root, giving a contradiction.
 
-   | Residue | Reduced value | Branch |
-   | --- | --- | --- |
-   | 0 | 1 | Reject. |
-   | 1 | 2 | Reject. |
-   | 2 | 2 | Reject. |
+Every possible child leads to a contradiction, so H has no root in O.
+This proves the general theorem.
 
-   Every child branch has valid rejection evidence. Together with the root
-   rejections and normalization identity, this establishes validity of the
-   entire concrete certificate.
+For the example, `Example5.valid_certXSqAddSix` supplies its validity
+hypothesis. The tree's root polynomial is X² + 6, so the conclusion is
+x² + 6 ≠ 0 for every x in `Example5.OK`. The residue calculations from
+Step 2 are already contained in the validity proof.
 
 ### Completion criterion
 
-The concrete residue data D and a proof of
-`Panayi.Cert.Valid D (Panayi.certXSqAddSix O)` are present and pass Lean checking
-without proof gaps. The proof uses the existing field model and accounts for
-every residue at both nodes.
+There is a general soundness theorem for the existing `Cert.Valid` definition,
+and a concrete corollary excluding roots of X² + 6 in `Example5.OK` obtained
+from that theorem and the existing validity proof. Both pass Lean checking
+without proof gaps.
 
-The result of this step is certificate validity. General tree soundness and
-its application belong to Step 3; integrality of candidate roots and the final
-non-isomorphism theorem belong to Step 4. Sage and JSON work remain deferred.
+The general theorem is independent of the quadratic example and can be reused
+for later certificates. The existing definitions and mathematical claims
+retain their meaning. Refactoring, certificate generation, and Step 4 remain
+outside this step. Lean names and implementation choices are left to Claude.
 
 ### Useful references
 
-- The existing tree and validity conditions are in
-  [example4.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/PadicFields/example4.lean:90):
-  `Cert.Valid`, `Cert.valid_node_iff`, and `certXSqAddSix`.
-- The root relation, integral generator, maximal ideal, and residue field are
-  already available through `Example2.aeval_root3`, `Example2.isIntegral`,
-  `Example2.maximalIdealAbove_K'`, and `Example2.residueEquiv_K'` in
-  [example2.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/PadicFields/example2.lean).
-  `MassFormula.integralGen` packages the integral generator in the ring of
-  integers; its definition is in
-  [RootLifting.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/.lake/packages/MassFormula/MassFormula/RootLifting.lean:243).
-- `Ideal.Quotient.eq_zero_iff_mem` in
-  [Ideal/Quotient/Defs.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/.lake/packages/mathlib/Mathlib/RingTheory/Ideal/Quotient/Defs.lean:111)
-  describes the kernel of the quotient map.
-- `ZMod.val`, `ZMod.val_zero`, and `ZMod.natCast_zmod_val` in
-  [ZMod/Basic.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/.lake/packages/mathlib/Mathlib/Data/ZMod/Basic.lean)
-  describe the representatives 0, 1, 2 and their reductions.
+- In
+  [example4.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/PadicFields/example4.lean:58),
+  `ResidueData.exists_eq_rep_add_mul` gives the exhaustive residue decomposition.
+  `Cert.not_valid_reject`, `Cert.Valid.map_eval_ne_zero`,
+  `Cert.Valid.comp_eq`, and `Cert.Valid.child` expose the local facts.
+- `Polynomial.eval_map_apply`, `Polynomial.eval_comp`, and
+  `Polynomial.eval_C_mul` in
+  [Polynomial/Eval/Defs.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/.lake/packages/mathlib/Mathlib/Algebra/Polynomial/Eval/Defs.lean)
+  express evaluation under reduction, substitution, and multiplication by
+  a constant. `pow_ne_zero` and `mul_eq_zero` give the cancellation argument.
+- The concrete inputs are `Example5.resData` and
+  `Example5.valid_certXSqAddSix` in
+  [example5.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/PadicFields/example5.lean:98).
+  `Cert.poly_node` in `example4.lean` identifies a node's polynomial.
 
 ## Coordination
 
-Fable implements only the CURRENT step, using the other steps as context.
-On completion, Fable marks it READY FOR REVIEW and reports the changed files,
+Claude (currently Opus) implements only the CURRENT step, using the other steps as context.
+On completion, Claude marks it READY FOR REVIEW and reports the changed files,
 the mathematical definitions or statements added, and the Lean-check result.
-If a missing prerequisite requires expanding the scope, Fable reports the issue
+If a missing prerequisite requires expanding the scope, Claude reports the issue
 for discussion.
 
 The user brings the result back to GPT for review. After review and agreement,
