@@ -14,7 +14,7 @@ argument treats this pair within its shared (e, f) partition.
 | Step | Roadmap milestone | Status | Goal |
 | --- | --- | --- | --- |
 | 1 | 4 | COMPLETE | Define finite certificates and their local correctness conditions. |
-| 2 | 5 | **CURRENT** | Certify the existing tree for X² + 6 in K. |
+| 2 | 5 | **READY FOR REVIEW** | Certify the existing tree for X² + 6 in K. |
 | 3 | 6 | PENDING | Prove general tree soundness and apply it to the certificate. |
 | 4 | 7 | PENDING | Justify integrality of candidate roots and deduce non-isomorphism. |
 
