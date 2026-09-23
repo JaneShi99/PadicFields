@@ -14,4 +14,19 @@
 
 - We will partition fields by \((e,f)\) and use Panayi’s algorithm only within each partition. The theorem that differing invariants imply non-isomorphism is a one-time cost that reduces pairwise comparisons and certificates. Comparing every pair would avoid explicit invariant calculations for this step, but would still require certified field constructions and residue branching. To reduce field-specific proof code, we will prioritize reusable general lemmas and small certificates for each example.
 
-- 
+#### Sept 22
+- My Fable ran out, so example 5 and example 6 were both written by Opus.
+It would be valuable to ask 
+
+
+
+#### Sept 22
+- Meeting with David:
+- Who would find this project useful? - formalizing completeness statements in the LMFDB. For example, nobody has looked at those fields. So it serves as a way to know for sure these are all representatives of n-dimensional field extensions of Q_p.
+- The real bottleneck is those wildly ramified ones. The smaller wildly ramified ones are ok - but the really large ones contains thousands of fields. So the pairwise panayi will be the bottleneck. It will be O(n^2)
+- (Idea:) is there a way to pre-compute some data per Panayi tree and then reuse that data and speed up the pairwise computation? (This is worth exploring)
+- Another idea to speed up Panayi: use derivative/Hensel lifting, explicitly? 
+- Certifying factorization is correct, this saves all the branching. i.e. when the residue field is big, this saves the many residue field branches.
+- Factoring: if we can certify the factoring of the polynomials, it would just come down to certifying the factorization is correct. So it reduces to the irreducibility checks. For example, check out `rabin's irreudcibility test over finite field`
+- For a peace of mind, to check whether my opus did good quality coding, use Chris's mathlib quality check.
+- For now it's fine, but in the future, it would be useful to formalize David's ANTS paper, so it would take linear time. 
