@@ -42,15 +42,13 @@ theorem Cert.Valid.eval_ne_zero [IsDomain O] {D : ResidueData O k} {t : Cert O k
     obtain ⟨y, hy⟩ := D.exists_eq_rep_add_mul x
     rcases hchild : child (D.ρ x) with _ | ⟨G, m', child'⟩
     · -- a rejected branch: evaluation commutes with reduction
-      exact hv.map_eval_ne_zero hchild (by rw [eval_map, eval₂_at_apply, hx, map_zero])
+      exact hv.map_eval_ne_zero hchild (by rw [eval_map_apply, hx, map_zero])
     · -- a continuing branch: cancel `π ^ m` and recurse
       have h := congrArg (Polynomial.eval y) (hv.comp_eq hchild)
       rw [eval_comp, eval_add, eval_mul, eval_C, eval_C, eval_X, ← hy, hx, eval_mul, eval_C] at h
       have hG : G.eval y = 0 :=
         (mul_eq_zero.mp h.symm).resolve_left (pow_ne_zero _ D.π_ne_zero)
-      refine ih (D.ρ x) (hv.child hchild) y ?_
-      rw [hchild]
-      exact hG
+      exact ih (D.ρ x) (hv.child hchild) y (hchild ▸ hG)
 
 end PadicFields.Panayi
 
@@ -61,7 +59,6 @@ open PadicFields.Example5
 /-- The Panayi conclusion for the example: `X² + 6` has no root in the ring of integers of
 `ℚ₃(√−3)`. -/
 theorem no_root_X_sq_add_six (x : OK) : x ^ 2 + 6 ≠ 0 := by
-  have h := valid_certXSqAddSix.eval_ne_zero x
-  simpa [Panayi.certXSqAddSix] using h
+  simpa [Panayi.certXSqAddSix] using valid_certXSqAddSix.eval_ne_zero x
 
 end PadicFields.Example6

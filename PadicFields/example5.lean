@@ -30,9 +30,7 @@ abbrev OK : Type := MassFormula.integers Example2.K'
 def unif : OK := MassFormula.integralGen (Example2.isIntegral 3 Example2.aeval_root3)
 
 theorem root3_sq : Example2.root3 ^ 2 = -3 := by
-  have h := Example2.aeval_root3
-  simp [map_ofNat] at h
-  linear_combination h
+  simpa [map_ofNat, eq_neg_iff_add_eq_zero] using Example2.aeval_root3
 
 /-- The defining relation `π² = −3`. The two `Subtype.ext`s cross the coercions
 `OK → K' → SeparableClosure ℚ_[3]`, along which `π` is `root3` by definition. -/
@@ -46,33 +44,23 @@ def red : OK →+* ZMod 3 :=
   (Example2.residueEquiv_K' : _ ≃+* ZMod 3).toRingHom.comp
     (Ideal.Quotient.mk (MassFormula.maximalIdealAbove Example2.K'))
 
-theorem red_apply (x : OK) :
-    red x = Example2.residueEquiv_K' (Ideal.Quotient.mk _ x) :=
-  rfl
+theorem red_apply (x : OK) : red x = Example2.residueEquiv_K' (Ideal.Quotient.mk _ x) := rfl
 
-theorem ker_red : RingHom.ker red = Ideal.span {unif} := by
-  have hspan : Ideal.span {unif} = MassFormula.maximalIdealAbove Example2.K' :=
-    Example2.maximalIdealAbove_K'.symm
-  rw [hspan]
+/-- The kernel of reduction is the maximal ideal; milestone 2's `maximalIdealAbove_K'` identifies
+it with `(√−3)`. -/
+theorem ker_red : RingHom.ker red = MassFormula.maximalIdealAbove Example2.K' := by
   ext x
   rw [RingHom.mem_ker, red_apply, EmbeddingLike.map_eq_zero_iff, Ideal.Quotient.eq_zero_iff_mem]
 
 /-- The residue data of `OK`: uniformizer `√−3`, reduction to `𝔽₃`, representatives `0, 1, 2`. -/
+@[simps]
 def resData : Panayi.ResidueData OK (ZMod 3) where
   π := unif
   ρ := red
   rep c := (c.val : OK)
   ρ_rep c := by simp
-  ker_ρ := ker_red
+  ker_ρ := ker_red.trans Example2.maximalIdealAbove_K'
   π_ne_zero := unif_ne_zero
-
-@[simp] theorem resData_π : resData.π = unif := rfl
-
-@[simp] theorem resData_ρ : resData.ρ = red := rfl
-
-@[simp] theorem resData_rep (c : ZMod 3) : resData.rep c = (c.val : OK) := rfl
-
-@[simp] theorem resData_rep_zero : resData.rep 0 = 0 := by simp
 
 /-! ### The local conditions -/
 
@@ -85,26 +73,17 @@ theorem comp_identity :
   simp only [map_zero, zero_add, add_comp, pow_comp, X_comp, ofNat_comp, C_pow]
   linear_combination (2 : OK[X]) * C_unif_sq
 
-/-- Reduction of the root polynomial: `X² + 6` evaluates to `c² + 6` in `𝔽₃`. -/
-theorem eval_map_root (c : ZMod 3) : eval c ((X ^ 2 + 6 : OK[X]).map red) = c ^ 2 + 6 := by
-  simp
-
-/-- Reduction of the child polynomial: `Y² − 2` evaluates to `c² − 2` in `𝔽₃`. -/
-theorem eval_map_child (c : ZMod 3) : eval c ((X ^ 2 - 2 : OK[X]).map red) = c ^ 2 - 2 := by
-  simp
-
 /-- The certificate of `example4.lean` is valid for `OK`: this is the Panayi run showing that
 `X² + 6` has no root in the ring of integers of `ℚ₃(√−3)`. -/
 theorem valid_certXSqAddSix : Panayi.Cert.Valid resData (Panayi.certXSqAddSix OK) := by
   intro c
   rcases eq_or_ne c 0 with rfl | hc
-  · refine ⟨?_, fun c' => ?_⟩
-    · simpa using comp_identity
-    · simp only [resData_ρ, eval_map_child]
-      revert c'
-      decide
-  · simp only [hc, ↓reduceIte, resData_ρ, eval_map_root]
-    revert c
+  · -- residue `0` continues: the normalization identity, then `Y² − 2` has no root in `𝔽₃`
+    refine ⟨by simpa using comp_identity, fun c' => ?_⟩
+    suffices h : ∀ c : ZMod 3, c ^ 2 - 2 ≠ 0 by simpa using h c'
+    decide
+  · -- residues `1`, `2` are rejected: `X² + 6` reduces to `c² ≠ 0`
+    suffices h : ∀ c : ZMod 3, c ≠ 0 → c ^ 2 + 6 ≠ 0 by simpa [hc] using h c hc
     decide
 
 end PadicFields.Example5
