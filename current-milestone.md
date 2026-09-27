@@ -15,8 +15,8 @@ argument treats this pair within its shared (e, f) partition.
 | --- | --- | --- | --- |
 | 1 | 4 | COMPLETE | Define finite certificates and their local correctness conditions. |
 | 2 | 5 | COMPLETE | Certify the existing tree for X² + 6 in K. |
-| 3 | 6 | **READY FOR REVIEW** | Prove general tree soundness and apply it to the certificate. |
-| 4 | 7 | PENDING | Justify integrality of candidate roots and deduce non-isomorphism. |
+| 3 | 6 | COMPLETE | Prove general tree soundness and apply it to the certificate. |
+| 4 | 7 | **CURRENT** | Justify integrality of candidate roots and deduce non-isomorphism. |
 
 ## Overall natural-language proof
 
@@ -59,90 +59,91 @@ and the theorem `Example5.valid_certXSqAddSix`. It certifies every local
 condition of the existing tree, including the normalization identity and all
 rejections over `ZMod 3`.
 
-## Step 3 — CURRENT: tree soundness and its application
+## Step 3 — COMPLETE: tree soundness and its application
+
+The reviewed results in
+[example6.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/PadicFields/example6.lean)
+are `Panayi.Cert.Valid.eval_ne_zero`, the general soundness theorem, and
+`Example6.no_root_X_sq_add_six`, its application to our certificate.
+Thus x² + 6 ≠ 0 for every x in `Example5.OK`.
+
+## Step 4 — CURRENT: from no integral root to non-isomorphism
 
 ### Mathematical goal
 
-For any commutative integral domain O, commutative residue ring k, residue
-data D, and certificate t, prove:
+Let R = 𝒪[Q₃], K′ = `Example2.K'`, L′ = `Example2.L'`, and
+O_K = `Example5.OK` = `MassFormula.integers K'`.
 
-If `Panayi.Cert.Valid D t`, then `t.poly.eval x ≠ 0` for every x in O.
+Justify that any root of X² + 6 in K′ is integral over R. Together with
+Step 3, this gives x² + 6 ≠ 0 for every x in the whole field K′.
 
-The statement is general in the polynomial, its degree, the coefficient ring,
-and the residue ring. The domain assumption ensures cancellation of the
-nonzero normalization factor. Induction on the existing certificate structure
-is enough; the argument does not require a separate bound on tree depth or a
-search-termination theorem.
-
-Then apply this result to `Example5.resData` and the already certified tree
-`Panayi.certXSqAddSix Example5.OK`, obtaining:
-
-For every x in `Example5.OK`, x² + 6 ≠ 0.
-
-This is a no-root statement in the ring of integers. Passing to all elements
-of the field and deducing non-isomorphism remain Step 4.
+Then prove that no Q₃-algebra isomorphism L′ → K′ exists, and transfer this
+conclusion to the original fields `Example1.L` and `Example1.K`.
+An isomorphism in the opposite direction is also excluded, since it would
+have an inverse. The non-isomorphism claims concern Q₃-algebra isomorphisms,
+so the base field is fixed.
 
 ### Natural-language proof
 
-Induct on the certificate, proving that validity implies absence of roots
-for every element of O.
+1. **Every candidate root is integral.** Suppose x in K′ satisfies x² + 6 = 0.
+   The polynomial X² + 6 lies in R[X] and is monic. This polynomial and its
+   vanishing at x witness exactly the definition of integrality over R.
 
-1. **Bare rejection.** A standalone `reject` is never valid, so this case
-   contradicts the validity hypothesis.
+2. **The field has no such root.** The ring `MassFormula.integers K'` is
+   defined to be the integral closure of R in K′. Therefore x is an element
+   of O_K. Its relation x² + 6 = 0 also holds there, since the inclusion
+   O_K → K′ is injective. This contradicts
+   `Example6.no_root_X_sq_add_six`.
 
-2. **A node.** Suppose the node polynomial H has a root x in O. Let c = ρ(x).
-   The residue-data lemma gives x = rep(c) + πy for some y in O. Consider
-   the child at this residue.
+3. **An isomorphism would supply a root.** Let β be the generator √−6 of L′.
+   Its defining relation is β² + 6 = 0. If φ : L′ → K′ were a Q₃-algebra
+   isomorphism, applying φ to this relation would give
+   φ(β)² + 6 = 0 in K′. The no-root result rules this out.
 
-3. **Rejected child.** Validity says that the reduction of H evaluated at c
-   is nonzero. But evaluation commutes with reduction, so this value equals
-   ρ(H(x)) = ρ(0) = 0, a contradiction.
+4. **Return to the original fields.** The existing equivalences identify
+   `Example1.K` with K′ and `Example1.L` with L′. Composing any supposed
+   isomorphism between the original fields with these equivalences would
+   give the forbidden isomorphism between K′ and L′.
 
-4. **Continuing child.** Validity provides a child polynomial G, a valid child
-   certificate, and the identity
-
-   H(rep(c) + πY) = π^m G(Y).
-
-   Evaluating at y gives 0 = π^m G(y). Since π ≠ 0 and O is a domain,
-   π^m ≠ 0, so G(y) = 0. The induction hypothesis for the valid child rules
-   out that root, giving a contradiction.
-
-Every possible child leads to a contradiction, so H has no root in O.
-This proves the general theorem.
-
-For the example, `Example5.valid_certXSqAddSix` supplies its validity
-hypothesis. The tree's root polynomial is X² + 6, so the conclusion is
-x² + 6 ≠ 0 for every x in `Example5.OK`. The residue calculations from
-Step 2 are already contained in the validity proof.
+This completes the chain: valid certificate → no integral root → no field
+root → no Q₃-isomorphism. The argument uses the completed Panayi result and
+the defining relations of the fields.
 
 ### Completion criterion
 
-There is a general soundness theorem for the existing `Cert.Valid` definition,
-and a concrete corollary excluding roots of X² + 6 in `Example5.OK` obtained
-from that theorem and the existing validity proof. Both pass Lean checking
-without proof gaps.
+There is a no-root theorem for X² + 6 in K′, and non-isomorphism theorems for
+both the intermediate-field models and the original quotient fields. The
+latter can be expressed as `IsEmpty` statements for their Q₃-algebra
+equivalence types, in either orientation.
 
-The general theorem is independent of the quadratic example and can be reused
-for later certificates. The existing definitions and mathematical claims
-retain their meaning. Refactoring, certificate generation, and Step 4 remain
-outside this step. Lean names and implementation choices are left to Claude.
+The conclusions follow from `Example6.no_root_X_sq_add_six` and existing
+field constructions, without additional unproved assumptions, and pass Lean
+checking without proof gaps. This completes the current Part 1 example.
+Mass-formula calculations, Sage/JSON generation, and refactoring remain
+separate work. Lean names and implementation choices are left to Claude.
 
 ### Useful references
 
-- In
-  [example4.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/PadicFields/example4.lean:58),
-  `ResidueData.exists_eq_rep_add_mul` gives the exhaustive residue decomposition.
-  `Cert.not_valid_reject`, `Cert.Valid.map_eval_ne_zero`,
-  `Cert.Valid.comp_eq`, and `Cert.Valid.child` expose the local facts.
-- `Polynomial.eval_map_apply`, `Polynomial.eval_comp`, and
-  `Polynomial.eval_C_mul` in
-  [Polynomial/Eval/Defs.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/.lake/packages/mathlib/Mathlib/Algebra/Polynomial/Eval/Defs.lean)
-  express evaluation under reduction, substitution, and multiplication by
-  a constant. `pow_ne_zero` and `mul_eq_zero` give the cancellation argument.
-- The concrete inputs are `Example5.resData` and
-  `Example5.valid_certXSqAddSix` in
-  [example5.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/PadicFields/example5.lean:98).
-  `Cert.poly_node` in `example4.lean` identifies a node's polynomial.
+- The starting result is `Example6.no_root_X_sq_add_six` in
+  [example6.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/PadicFields/example6.lean:61).
+- Integrality is defined using a monic polynomial and its vanishing in
+  [IsIntegral/Defs.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/.lake/packages/mathlib/Mathlib/RingTheory/IntegralClosure/IsIntegral/Defs.lean:53).
+  `mem_integralClosure_iff` in
+  [IntegralClosure/Algebra/Basic.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/.lake/packages/mathlib/Mathlib/RingTheory/IntegralClosure/Algebra/Basic.lean:224)
+  identifies integral elements with membership in the integral closure.
+  `Polynomial.monic_X_pow_add_C` is the existing monicity result.
+- The source generator and its relation are `Example2.root6` and
+  `Example2.aeval_root6`; `Example2.L'` is the field it generates.
+  The equivalences `Example2.equiv_K` and `Example2.equiv_L` connect the
+  two field presentations. These are all in
+  [example2.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/PadicFields/example2.lean:232).
+- `Polynomial.aeval_algHom_apply` in
+  [Polynomial/AlgebraMap.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/.lake/packages/mathlib/Mathlib/Algebra/Polynomial/AlgebraMap.lean:413)
+  expresses preservation of polynomial relations under algebra homomorphisms.
+  Also, `Example3.integersEquiv` in
+  [example3.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/PadicFields/example3.lean:71)
+  already gives the equivalent direct route: a field isomorphism sends
+  integral elements to integral elements.
 
 ## Coordination
 
