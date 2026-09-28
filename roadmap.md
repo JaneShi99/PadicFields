@@ -44,10 +44,11 @@ Milestones for part 1:
 Milestones for part 2:
 
 Progress for our $p=3$, $n=2$ example: Part 1 is complete. The expected masses
-(`Example8`) and automorphism-group orders (`Example9`) are reviewed and complete.
-**Current:** evaluate the candidate weights and their sums using the proved
-orders, then compare with the expected masses. Completeness is the following
-step. The active goal and natural-language proof are in
+(`Example8`), automorphism-group orders (`Example9`), and candidate mass
+calculations and comparisons (`Example10`) are reviewed and complete.
+**Current:** prove that our two fields form a complete set of representatives
+of the totally ramified quadratic extensions. The unramified partition remains
+later work. The active goal and natural-language proof are in
 [current-milestone.md](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/current-milestone.md).
 
 - use a statement from imported mass formula, specifying its hypotheses, summation class, and weights. Check what is already proved in the repo and what assumptions we still need to establish.

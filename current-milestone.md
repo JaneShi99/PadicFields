@@ -22,8 +22,8 @@ partition will be handled after the current pair.
 | --- | --- | --- |
 | 1 | COMPLETE | Specialize the imported formula and establish the expected mass and discriminant exponents. |
 | 2 | COMPLETE | Prove that each candidate has exactly two Q₃-automorphisms. |
-| 3 | **READY FOR REVIEW** | Evaluate the candidates' contributions and compare with the expected mass. |
-| 4 | LATER | Combine distinctness, membership, and positivity to prove completeness in the totally ramified partition. |
+| 3 | COMPLETE | Evaluate the candidates' contributions and compare with the expected mass. |
+| 4 | **CURRENT** | Combine distinctness, membership, and positivity to prove completeness in the totally ramified partition. |
 
 ## The two calculations, in natural language
 
@@ -48,9 +48,9 @@ identity and conjugation, so w = 2. Hence the candidate sum is
 \frac{1}{2\cdot3^0}+\frac{1}{2\cdot3^0}=1.
 \]
 
-The automorphism counts are proved; evaluating the candidate sum is now the
-current step. Together with Part 1, equality of masses will exclude any further
-class in Step 4: it would contribute a strictly positive additional weight.
+The automorphism counts and candidate sums are proved. The current step is
+to establish completeness: any additional field would contribute a positive
+weight beyond the total allowed by the mass formula.
 
 ### How the third field fits the full calculation
 
@@ -124,92 +124,127 @@ closure. No ramification condition is needed by the general counting lemma.
 The review found no substantive issues, and the user's successful Lean check
 is accepted.
 
-## Step 3 — CURRENT: the candidate weights and their sum
+## Step 3 — COMPLETE: the candidate weights and their sum
+
+The reviewed implementation in
+[example10.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/PadicFields/example10.lean)
+proves:
+
+- `Example10.K'_ne_L'`: the intermediate-field models are distinct, using
+  the existing non-isomorphism theorem.
+- `Example10.weight_K'`, `weight_L'`, `discWeight_K'`, and `discWeight_L'`:
+  the individual normalized weights are 1/2 and the discriminant weights
+  are 1/6.
+- `Example10.sum_weight` and `sum_discWeight`: the finite candidate sums
+  are 1 and 1/3, using distinctness to count both fields once.
+- `Example10.sum_weight_eq_tsum` and `sum_discWeight_eq_tsum`: these agree
+  with the totals over any abstract complete representative set.
+
+The candidate calculation uses only the certified invariants. The mass
+formula enters only in the final comparison, with its representative-set
+hypothesis explicit. No completeness assumption about the candidates has
+been introduced. The review found no substantive issues, and the user's
+successful Lean check is accepted.
+
+## Step 4 — CURRENT: completeness of the totally ramified partition
 
 ### Mathematical goal
 
-Let C = {K′, L′} be our finite candidate collection, with each field occurring
-once. Both candidates belong to the totally ramified quadratic class, and
-Part 1 proves that they are not isomorphic, hence are distinct.
+Let Σ = `MassFormula.sigma ℚ_[3] 2` and C = {K′, L′}, with K′ and L′ the
+existing `Example2` intermediate fields. Prove that C is a complete set of
+representatives: every E in Σ is Q₃-isomorphic to exactly one member of C.
 
-For the two weights already used above, establish the individual values
+The formal endpoint is `MassFormula.IsRepresentativeSet 2 C`. Uniqueness
+concerns the representative field, not the isomorphism: each field has two
+automorphisms.
 
-\[
-\widetilde m(K′)=\widetilde m(L′)=\frac12,\qquad
-m(K′)=m(L′)=\frac16,
-\]
-
-and the finite sums
+For this example, there is a short proof of the stronger statement
 
 \[
-\sum_{E\in C}\widetilde m(E)=1,\qquad
-\sum_{E\in C}m(E)=\frac13.
+\Sigma=\{K′,L′\}
 \]
 
-Here the weights are exactly
-
-\[
-\widetilde m(E)=\frac{1}{w(E)3^{c(E)}},\qquad
-m(E)=\frac{1}{w(E)3^{d(E)}}.
-\]
-
-The arithmetic takes place in the nonnegative extended reals, as in the
-imported theorem and `Example8`. These are evaluations of the mass-formula
-weights at our actual fields, using the established invariants.
-
-Compare the candidate sums with the independently proved totals in
-`Example8`: for any full representative set R, its normalized sum is 1 and
-its discriminant-weighted sum is 1/3. Thus each candidate sum equals the
-corresponding total over R. This comparison keeps R abstract and does not
-assume that C is a full representative set.
+as sets of intermediate fields of the fixed separable closure. Together
+with the existing non-isomorphism result, it gives the representative-set
+claim and finishes completeness for the totally ramified quadratic class.
 
 ### Natural-language proof
 
-1. The membership certificates for K′ and L′ allow the general results of
-   Step 1 to give c = 0 and d = 1 for each field. Step 2 gives w = 2.
-2. Substitute these values into the full weights. Each normalized weight is
-   1/(2 · 3⁰) = 1/2, and each discriminant weight is 1/(2 · 3¹) = 1/6.
-3. The candidates are distinct: equality of the intermediate fields would
-   give a Q₃-algebra isomorphism, contradicting the existing non-isomorphism
-   theorem. Both therefore occur separately in the finite sum over C.
-4. The sums are 1/2 + 1/2 = 1 and 1/6 + 1/6 = 1/3. The expected-mass theorems
-   in `Example8` give the same two values for any full representative set R.
+The imported code also proves the first form of the mass formula, which
+sums over the embedded fields themselves and has no representative-set
+hypothesis:
 
-This calculation is independent of the mass theorem: the theorem supplies
-only the expected totals used in the final comparison. In particular, the
-imported theorem is not applied with C as its representative set; proving
-that C is exhaustive belongs to Step 4.
+\[
+\sum_{E\in\Sigma}\frac{1}{3^{c(E)}}=2.
+\]
+
+This is a convenient way to make the completeness argument unconditional.
+Its weights and total differ from the representative-set formula already
+used: for these quadratics they are 1 and 2, whereas the normalized weights
+per isomorphism class are 1/2 and total 1. The automorphism count 2 explains
+the relation between the two forms.
+
+1. **Every term is 1.** Step 1 proves c(E) = 0 for every E in Σ, so the first
+   formula simplifies to a sum of ones equal to 2.
+2. **Our pair already contributes 2.** The membership certificates place
+   K′ and L′ in Σ, and `Example10.K'_ne_L'` makes them distinct. Each has
+   weight 1 in this version of the formula.
+3. **A third field is impossible.** If some E in Σ were different from
+   both, the finite partial sum over {K′, L′, E} would be 3. A finite partial
+   sum of nonnegative terms cannot exceed the full sum, so this would imply
+   3 ≤ 2. Therefore every E in Σ equals K′ or L′, and Σ = C.
+4. **Pass to isomorphism classes.** Equality supplies an isomorphism to a
+   member of C. If E were isomorphic to both candidates, composing one
+   isomorphism with the inverse of the other would give an isomorphism
+   between K′ and L′, contradicting Part 1. Thus the representative is unique.
+
+The partial-sum argument works directly with nonnegative extended reals;
+finiteness of Σ is not needed in advance. In particular, no representative
+set containing the candidates has to be assumed or constructed before the
+mass argument. Once completeness is established, C satisfies the hypothesis
+of the representative-set formula used in Steps 1–3.
 
 ### Completion criterion
 
-The individual weights and finite candidate sums are proved from the
-existing invariants, with the candidates' distinctness and membership
-justified. Their agreement with the corresponding `Example8` totals is
-established without assuming completeness of C. The results pass Lean
-checking without proof gaps.
+There is an unconditional proof that C is a complete representative set for
+`MassFormula.sigma ℚ_[3] 2`, with existence and uniqueness of its representative
+for every member of that class. The stronger embedded-field classification
+above is a short route to this conclusion.
 
-This step ends with the mass comparison. The completeness argument and the
-unramified quadratic field remain later work. Lean names and implementation
-choices are left to Claude.
+The proof uses the imported mass formula, the established c = 0 result,
+class membership, and non-isomorphism. It does not assume completeness,
+an independently chosen full representative set, or the LMFDB field count.
+The results pass Lean checking without proof gaps.
+
+This completes Part 2 for the totally ramified quadratic partition, joining
+Part 1's distinctness with the mass calculation. Constructing the unramified
+quadratic field and proving completeness for all quadratic extensions remain
+later work. Lean names and implementation choices are left to Claude.
 
 ### Useful references
 
-- The proved automorphism counts are `Example9.w_K'` and `Example9.w_L'`:
-  [example9.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/PadicFields/example9.lean:30).
-- The general invariant calculations are `Example8.c_eq_zero` and
-  `Example8.d_eq_one`; the base residue cardinality is `Example8.q_eq`:
+- `MassFormula.tsum_one_div_q_pow_c` is the first mass formula. Its index
+  type is `sigma K n`, and its total is n:
+  [First.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/.lake/packages/MassFormula/MassFormula/First.lean:2687).
+  This theorem is already imported by the project.
+- `Example8.c_eq_zero` applies to every member of Σ, and `Example8.q_eq`
+  identifies the base residue cardinality:
   [example8.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/PadicFields/example8.lean:28).
-- The expected sums are `Example8.tsum_one_div_w_mul_three_pow_c` and
-  `Example8.tsum_one_div_w_mul_three_pow_d`:
-  [example8.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/PadicFields/example8.lean:55).
-- Class membership is `Example2.K'_mem_sigma` and `Example2.L'_mem_sigma`:
+- `ENNReal.sum_le_tsum` bounds any finite partial sum by the full sum:
+  [InfiniteSum/ENNReal.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/.lake/packages/mathlib/Mathlib/Topology/Algebra/InfiniteSum/ENNReal.lean:119).
+  `ENNReal.tsum_set_one` in the same file at line 636 also expresses a sum
+  of ones as the extended cardinality of its indexing set.
+- The two membership certificates are `Example2.K'_mem_sigma` and
+  `Example2.L'_mem_sigma`:
   [example2.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/PadicFields/example2.lean:268).
-- Non-isomorphism of the intermediate-field models is
-  `Example7.isEmpty_algEquiv_K'_L'`:
+  Distinctness is `Example10.K'_ne_L'`:
+  [example10.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/PadicFields/example10.lean:28).
+- `Example7.isEmpty_algEquiv_K'_L'` excludes two representatives for the
+  same class:
   [example7.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/PadicFields/example7.lean:47).
-- `Finset.sum_pair` evaluates a sum over two distinct elements. It is the
-  additive version of `Finset.prod_pair` in
-  [Finset/Basic.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/.lake/packages/mathlib/Mathlib/Algebra/BigOperators/Group/Finset/Basic.lean:85).
+- `MassFormula.IsRepresentativeSet` spells out membership and unique
+  representation:
+  [Defs.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/.lake/packages/MassFormula/MassFormula/Defs.lean:122).
 
 ## Coordination
 
