@@ -43,6 +43,13 @@ Milestones for part 1:
 
 Milestones for part 2:
 
+Progress for our $p=3$, $n=2$ example: Part 1 is complete. The expected masses
+(`Example8`) and automorphism-group orders (`Example9`) are reviewed and complete.
+**Current:** evaluate the candidate weights and their sums using the proved
+orders, then compare with the expected masses. Completeness is the following
+step. The active goal and natural-language proof are in
+[current-milestone.md](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/current-milestone.md).
+
 - use a statement from imported mass formula, specifying its hypotheses, summation class, and weights. Check what is already proved in the repo and what assumptions we still need to establish.
 - specialize the formula to our chosen example ($p=3$, $n=2$), including any required ramification or discriminant restrictions, and calculate the predicted total mass.
 - identify the weight contributed by each candidate field and certify the invariants used in that weight, including membership in the class being counted.
