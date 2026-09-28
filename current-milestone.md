@@ -20,8 +20,8 @@ partition will be handled after the current pair.
 
 | Step | Status | Goal |
 | --- | --- | --- |
-| 1 | **READY FOR REVIEW** | Specialize the imported formula and establish the expected mass and discriminant exponents. |
-| 2 | LATER | Prove that each candidate has exactly two Q₃-automorphisms. |
+| 1 | COMPLETE | Specialize the imported formula and establish the expected mass and discriminant exponents. |
+| 2 | **CURRENT** | Prove that each candidate has exactly two Q₃-automorphisms. |
 | 3 | LATER | Evaluate the candidates' contributions and compare with the expected mass. |
 | 4 | LATER | Combine distinctness, membership, and positivity to prove completeness in the totally ramified partition. |
 
@@ -48,9 +48,9 @@ identity and conjugation, so w = 2. Hence the candidate sum is
 \frac{1}{2\cdot3^0}+\frac{1}{2\cdot3^0}=1.
 \]
 
-The automorphism counts and this equality are later steps. Together with
-Part 1, equality of masses will exclude any further class: it would
-contribute a strictly positive additional weight.
+The automorphism counts are the current step; evaluating the candidate sum
+comes next. Together with Part 1, equality of masses will exclude any further
+class: it would contribute a strictly positive additional weight.
 
 ### How the third field fits the full calculation
 
@@ -86,70 +86,101 @@ LMFDB's discriminant exponent called c is our d; it is not the imported
 normalized c. The normalized c = d − 1 identity is used only in the
 totally ramified degree-two class.
 
-## Step 1 — CURRENT: the expected mass
+## Step 1 — COMPLETE: the expected mass
+
+The reviewed implementation is in
+[example8.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/PadicFields/example8.lean).
+It proves:
+
+- `Example8.q_eq` and `Example8.ringChar_residueField`: the base residue
+  cardinality and characteristic are both 3.
+- `Example8.c_eq_zero` and `Example8.d_eq_one`: every member of
+  `MassFormula.sigma ℚ_[3] 2` has c = 0 and d = 1. These apply to K′ and L′
+  through their existing membership theorems.
+- `Example8.tsum_one_div_w_mul_three_pow_c` and `Example8.tsum_one_div_w`:
+  the normalized mass over any complete representative set is 1.
+- `Example8.tsum_one_div_w_mul_three_pow_d`: the corresponding
+  discriminant-weighted mass is 1/3.
+
+The proof of d = 1 includes the lower bound d ≥ 1, so the natural-number
+subtraction in c is handled correctly. The representative set remains
+abstract: completeness of {K′, L′} and their automorphism counts are not
+assumed. The user's successful Lean check is accepted; this review concerns
+the statements and mathematical argument.
+
+## Step 2 — CURRENT: the automorphism counts
 
 ### Mathematical goal
 
-Establish that Q₃ has residue field cardinality 3 and residue characteristic 3.
-For every E in `MassFormula.sigma ℚ_[3] 2`, establish c(E) = 0 and d(E) = 1.
-In particular these conclusions apply to `Example2.K'` and `Example2.L'`.
-
-For any complete representative set R of this class, specialize the imported
-theorem to obtain
+Establish the reusable fact that a separable quadratic field extension E/F
+has exactly two F-automorphisms:
 
 \[
-\sum_{E\in R}\frac{1}{w(E)3^{c(E)}}
-=\sum_{E\in R}\frac{1}{w(E)}=1.
+|\operatorname{Aut}_F(E)|=[E:F]=2.
 \]
 
-The corresponding discriminant-weight sum is
+Apply this to our two fields to prove
 
 \[
-\sum_{E\in R}\frac{1}{w(E)3^{d(E)}}=\frac13.
+\operatorname{MassFormula.w}(K′)=2,\qquad
+\operatorname{MassFormula.w}(L′)=2,
 \]
 
-R remains an arbitrary complete representative set. Completeness of the
-specific pair {K′, L′} is the conclusion of Step 4, not a premise here.
+where K′ = `Example2.K'` and L′ = `Example2.L'` are the intermediate-field
+models used by the mass formula. Both have degree 2, and characteristic zero
+provides separability. This argument depends only on the quadratic extension,
+so it will also apply to the unramified quadratic field when that field is
+constructed later.
 
 ### Natural-language proof
 
-1. The existing residue-field equivalence identifies the residue field of Q₃
-   with ZMod 3. Its cardinality and characteristic are therefore both 3.
-2. If E belongs to the degree-two totally ramified class, the imported tame
-   criterion gives c(E) = 0 because 3 does not divide 2.
-3. The imported discriminant bound gives 1 ≤ d(E). Combined with
-   c(E) = d(E) + 1 − 2 = 0, this yields d(E) = 1. The bound justifies
-   interpreting the natural-number subtraction in the definition of c.
-4. Apply the imported mass formula to degree 2 and the abstract full
-   representative set R. Replacing the residue cardinality by 3 gives the
-   specialized formula; c(E) = 0 simplifies each normalized weight to 1/w(E).
-5. Since d(E) = 1, each discriminant weight is one third of that normalized
-   weight. Its sum is consequently 1/3.
+1. A quadratic extension is normal. A generator α has a minimal polynomial
+   X² + bX + c, and its other root −b − α also lies in E. Thus that polynomial
+   splits in E.
+2. Separability makes the two roots distinct. Together with normality, this
+   makes E/F a finite Galois extension. In our examples, separability follows
+   from the characteristic-zero base field Q₃.
+3. A finite Galois extension has as many base-field automorphisms as its
+   degree. The degree is 2, so the automorphism group has order 2.
+4. The previously proved degree statements apply this fact to K′ and L′.
+   `MassFormula.w` is exactly this automorphism count.
+
+Concretely, the two automorphisms are identity and conjugation. For X² + 3
+and X² + 6, conjugation sends the generator to its negative. Mathlib already
+contains the normality, Galois, and cardinality results behind this argument,
+so the proof path can stay short.
 
 ### Completion criterion
 
-The residue constants, the general c = 0 and d = 1 statements, and the
-two versions of the expected total are proved without proof gaps.
-The results apply to every full representative set of the specified class,
-without assuming that our pair is exhaustive or assuming its automorphism
-orders. This step requires no new field construction or explicit integral-basis
-discriminant computation. Lean names and proof choices are left to Claude.
+The two numerical conclusions `MassFormula.w Example2.K' = 2` and
+`MassFormula.w Example2.L' = 2` follow from a reusable quadratic-extension
+argument, without assuming the automorphism counts or completeness of the
+candidate list. The required separability and Galois hypotheses are justified.
+The results pass Lean checking without proof gaps.
+
+Step 3 will substitute these counts into the candidate weights; Step 4 will
+prove completeness. The present step ends with the automorphism counts.
+Lean names and implementation choices are left to Claude.
 
 ### Useful references
 
-- `Example2.residueFieldEquiv` identifies the base residue field with ZMod p:
-  [example2.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/PadicFields/example2.lean:61).
-  The same file has `K'_mem_sigma` and `L'_mem_sigma` at lines 268 and 271.
-- The definitions of `sigma`, `d`, `c`, `w`, and `IsRepresentativeSet` are in
-  [Defs.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/.lake/packages/MassFormula/MassFormula/Defs.lean:81).
-  In particular, `IsRepresentativeSet` includes exhaustiveness.
-- The tame criterion is `MassFormula.c_eq_zero_iff`:
-  [Tame.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/.lake/packages/MassFormula/MassFormula/Tame.lean:133).
-- The discriminant lower bound is `MassFormula.sub_one_le_d`:
-  [Discriminant.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/.lake/packages/MassFormula/MassFormula/Discriminant.lean:637).
-- The representative-set mass formula is `MassFormula.tsum_one_div_w_mul_q_pow_c`:
-  [Second.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/.lake/packages/MassFormula/MassFormula/Second.lean:81).
-  It uses nonnegative extended reals and is already imported by the project.
+- `Algebra.IsQuadraticExtension` records degree 2:
+  [StrongRankCondition.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/.lake/packages/mathlib/Mathlib/LinearAlgebra/Dimension/StrongRankCondition.lean:678).
+- `Algebra.IsQuadraticExtension.isGalois` supplies Galoisness for a separable
+  quadratic extension:
+  [Galois/Basic.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/.lake/packages/mathlib/Mathlib/FieldTheory/Galois/Basic.lean:766).
+  Its normality ingredient is `Algebra.IsQuadraticExtension.normal` in
+  [Normal/Basic.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/.lake/packages/mathlib/Mathlib/FieldTheory/Normal/Basic.lean:290).
+- `Algebra.IsSeparable.of_integral` supplies separability in characteristic zero:
+  [Separable.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/.lake/packages/mathlib/Mathlib/FieldTheory/Separable.lean:664).
+- `IsGalois.card_aut_eq_finrank` states that the natural-number cardinality
+  of the automorphism group equals the extension degree:
+  [Galois/Basic.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/.lake/packages/mathlib/Mathlib/FieldTheory/Galois/Basic.lean:109).
+- The degree of each intermediate-field model is already part of
+  `Example2.K'_mem_sigma` and `Example2.L'_mem_sigma`:
+  [example2.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/PadicFields/example2.lean:268).
+- `MassFormula.w` is `Nat.card` of the base-field algebra-equivalence type:
+  [Defs.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/.lake/packages/MassFormula/MassFormula/Defs.lean:115).
 
 ## Coordination
 
