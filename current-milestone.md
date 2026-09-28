@@ -21,7 +21,7 @@ partition will be handled after the current pair.
 | Step | Status | Goal |
 | --- | --- | --- |
 | 1 | COMPLETE | Specialize the imported formula and establish the expected mass and discriminant exponents. |
-| 2 | **CURRENT** | Prove that each candidate has exactly two Q₃-automorphisms. |
+| 2 | **READY FOR REVIEW** | Prove that each candidate has exactly two Q₃-automorphisms. |
 | 3 | LATER | Evaluate the candidates' contributions and compare with the expected mass. |
 | 4 | LATER | Combine distinctness, membership, and positivity to prove completeness in the totally ramified partition. |
 
