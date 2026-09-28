@@ -1,158 +1,162 @@
-# Part 1, milestones 4–7: Panayi certificates and non-isomorphism
+# Part 2: mass of the totally ramified quadratic extensions of Q₃
 
 ## Overall goal and starting point
 
-Certify the residue-branching argument showing that K = Q₃(√−3) and
-L = Q₃(√−6) are not isomorphic over Q₃.
+Show that K = Q₃(√−3) and L = Q₃(√−6) account for the entire mass of
+the totally ramified quadratic extensions of Q₃, and deduce completeness
+within this class.
 
-The first three milestones are complete: the fields are constructed, both have
-e = 2 and f = 1, and differing e or f implies non-isomorphism. The remaining
-argument treats this pair within its shared (e, f) partition.
+Part 1 is complete for this pair. Their degree and invariants e = 2, f = 1
+are certified, both intermediate-field models belong to `MassFormula.sigma`,
+and `Example7.isEmpty_algEquiv_K_L` proves non-isomorphism of the original
+quotient fields. The corresponding result for K′ and L′ is also available.
+
+There are three quadratic Q₃-fields in the LMFDB search: our two totally
+ramified fields and one unramified field with e = 1, f = 2. The imported
+mass formula sums only over totally ramified fields. The unramified
+partition will be handled after the current pair.
 
 ## Steps and status
 
-| Step | Roadmap milestone | Status | Goal |
-| --- | --- | --- | --- |
-| 1 | 4 | COMPLETE | Define finite certificates and their local correctness conditions. |
-| 2 | 5 | COMPLETE | Certify the existing tree for X² + 6 in K. |
-| 3 | 6 | COMPLETE | Prove general tree soundness and apply it to the certificate. |
-| 4 | 7 | **READY FOR REVIEW** | Justify integrality of candidate roots and deduce non-isomorphism. |
+| Step | Status | Goal |
+| --- | --- | --- |
+| 1 | **CURRENT** | Specialize the imported formula and establish the expected mass and discriminant exponents. |
+| 2 | LATER | Prove that each candidate has exactly two Q₃-automorphisms. |
+| 3 | LATER | Evaluate the candidates' contributions and compare with the expected mass. |
+| 4 | LATER | Combine distinctness, membership, and positivity to prove completeness in the totally ramified partition. |
 
-## Overall natural-language proof
+## The two calculations, in natural language
 
-A Q₃-isomorphism L → K would send √−6 to a root of H(X) = X² + 6.
-That root belongs to the ring of integers O_K because H is monic over Z₃.
+Write d(E) for the discriminant exponent and w(E) for the number of
+Q₃-automorphisms. For totally ramified degree-two fields, the imported
+exponent is c(E) = d(E) − 1. Its weight is
 
-With π = √−3, the maximal ideal of O_K is (π) and its residue field is F₃.
-Every integral element therefore has the form a + πy for some a in {0, 1, 2}
-and y in O_K. Reduction of H gives X², so residues 1 and 2 are rejected.
+\[
+\widetilde m(E)=\frac{1}{w(E)3^{c(E)}}.
+\]
 
-At residue 0, the exact identity
+**Expected total, independently of our list.** The imported representative-set
+formula says that the sum of these weights over all totally ramified
+quadratic isomorphism classes is 1. It does not require identifying those
+classes with our candidates first.
 
-H(πY) = π²(Y² − 2)
+**Our contribution, independently of the total.** Each candidate is tame,
+because 3 does not divide 2, so d = 1 and c = 0. Its only automorphisms are
+identity and conjugation, so w = 2. Hence the candidate sum is
 
-turns a hypothetical root into an integral root of Y² − 2. Its values at
-residues 0, 1, 2 are respectively 1, 2, 2 in F₃. All branches are rejected.
+\[
+\frac{1}{2\cdot3^0}+\frac{1}{2\cdot3^0}=1.
+\]
 
-The general proof follows this same reasoning by induction on a finite tree:
-every integral root must enter a branch; rejection contradicts its residue,
-while continuation produces a root at a smaller subtree. A valid certificate
-therefore rules out every integral root. The isomorphism cannot exist.
+The automorphism counts and this equality are later steps. Together with
+Part 1, equality of masses will exclude any further class: it would
+contribute a strictly positive additional weight.
 
-## Step 1 — COMPLETE: certificate definitions
+### How the third field fits the full calculation
 
-The reviewed definitions are in `PadicFields.Panayi` in
-[example4.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/PadicFields/example4.lean).
-They provide `ResidueData`, the exhaustive-branching lemma
-`exists_eq_rep_add_mul`, the tree `Cert`, its local validity predicate
-`Cert.Valid`, and the example tree shape `certXSqAddSix`.
+For a common weight valid across both partitions, use the discriminant weight
 
-The generic tree allows arbitrary residue types; the finiteness claim here
-applies to the chosen residue field `ZMod 3`.
+\[
+m(E)=\frac{1}{w(E)3^{d(E)}}.
+\]
 
-## Step 2 — COMPLETE: certify the quadratic example
+For our totally ramified quadratics, this is one third of the imported
+normalized weight. Thus the formula predicts total discriminant mass 1/3
+for that partition. Separately, the unique unramified quadratic extension
+has d = 0 and w = 2, giving mass 1/2. Every quadratic extension has ef = 2,
+so these are the only two partitions. The expected mass of all quadratic
+fields is therefore 1/3 + 1/2 = 5/6.
 
-The reviewed implementation in
-[example5.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/PadicFields/example5.lean)
-provides the concrete ring `Example5.OK`, its residue data `Example5.resData`,
-and the theorem `Example5.valid_certXSqAddSix`. It certifies every local
-condition of the existing tree, including the normalization identity and all
-rejections over `ZMod 3`.
+The three explicit fields give the same answer:
 
-## Step 3 — COMPLETE: tree soundness and its application
+| Defining polynomial | (e, f) | Polynomial discriminant | d | w | Discriminant weight |
+| --- | --- | --- | --- | --- | --- |
+| X² + 3 | (2, 1) | −12 | 1 | 2 | 1/6 |
+| X² + 6 | (2, 1) | −24 | 1 | 2 | 1/6 |
+| X² + 2X + 2 | (1, 2) | −4 | 0 | 2 | 1/2 |
 
-The reviewed results in
-[example6.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/PadicFields/example6.lean)
-are `Panayi.Cert.Valid.eval_ne_zero`, the general soundness theorem, and
-`Example6.no_root_X_sq_add_six`, its application to our certificate.
-Thus x² + 6 ≠ 0 for every x in `Example5.OK`.
+These polynomials give integral power bases locally: the first two are
+Eisenstein, and the third has irreducible reduction modulo 3. Thus their
+polynomial discriminants give the field discriminant exponents shown.
+The explicit sum is 1/6 + 1/6 + 1/2 = 5/6.
 
-## Step 4 — CURRENT: from no integral root to non-isomorphism
+This full calculation is context for later work. It uses uniqueness of the
+unramified extension in addition to the imported mass formula. Also, the
+LMFDB's discriminant exponent called c is our d; it is not the imported
+normalized c. The normalized c = d − 1 identity is used only in the
+totally ramified degree-two class.
+
+## Step 1 — CURRENT: the expected mass
 
 ### Mathematical goal
 
-Let R = 𝒪[Q₃], K′ = `Example2.K'`, L′ = `Example2.L'`, and
-O_K = `Example5.OK` = `MassFormula.integers K'`.
+Establish that Q₃ has residue field cardinality 3 and residue characteristic 3.
+For every E in `MassFormula.sigma ℚ_[3] 2`, establish c(E) = 0 and d(E) = 1.
+In particular these conclusions apply to `Example2.K'` and `Example2.L'`.
 
-Justify that any root of X² + 6 in K′ is integral over R. Together with
-Step 3, this gives x² + 6 ≠ 0 for every x in the whole field K′.
+For any complete representative set R of this class, specialize the imported
+theorem to obtain
 
-Then prove that no Q₃-algebra isomorphism L′ → K′ exists, and transfer this
-conclusion to the original fields `Example1.L` and `Example1.K`.
-An isomorphism in the opposite direction is also excluded, since it would
-have an inverse. The non-isomorphism claims concern Q₃-algebra isomorphisms,
-so the base field is fixed.
+\[
+\sum_{E\in R}\frac{1}{w(E)3^{c(E)}}
+=\sum_{E\in R}\frac{1}{w(E)}=1.
+\]
+
+The corresponding discriminant-weight sum is
+
+\[
+\sum_{E\in R}\frac{1}{w(E)3^{d(E)}}=\frac13.
+\]
+
+R remains an arbitrary complete representative set. Completeness of the
+specific pair {K′, L′} is the conclusion of Step 4, not a premise here.
 
 ### Natural-language proof
 
-1. **Every candidate root is integral.** Suppose x in K′ satisfies x² + 6 = 0.
-   The polynomial X² + 6 lies in R[X] and is monic. This polynomial and its
-   vanishing at x witness exactly the definition of integrality over R.
-
-2. **The field has no such root.** The ring `MassFormula.integers K'` is
-   defined to be the integral closure of R in K′. Therefore x is an element
-   of O_K. Its relation x² + 6 = 0 also holds there, since the inclusion
-   O_K → K′ is injective. This contradicts
-   `Example6.no_root_X_sq_add_six`.
-
-3. **An isomorphism would supply a root.** Let β be the generator √−6 of L′.
-   Its defining relation is β² + 6 = 0. If φ : L′ → K′ were a Q₃-algebra
-   isomorphism, applying φ to this relation would give
-   φ(β)² + 6 = 0 in K′. The no-root result rules this out.
-
-4. **Return to the original fields.** The existing equivalences identify
-   `Example1.K` with K′ and `Example1.L` with L′. Composing any supposed
-   isomorphism between the original fields with these equivalences would
-   give the forbidden isomorphism between K′ and L′.
-
-This completes the chain: valid certificate → no integral root → no field
-root → no Q₃-isomorphism. The argument uses the completed Panayi result and
-the defining relations of the fields.
+1. The existing residue-field equivalence identifies the residue field of Q₃
+   with ZMod 3. Its cardinality and characteristic are therefore both 3.
+2. If E belongs to the degree-two totally ramified class, the imported tame
+   criterion gives c(E) = 0 because 3 does not divide 2.
+3. The imported discriminant bound gives 1 ≤ d(E). Combined with
+   c(E) = d(E) + 1 − 2 = 0, this yields d(E) = 1. The bound justifies
+   interpreting the natural-number subtraction in the definition of c.
+4. Apply the imported mass formula to degree 2 and the abstract full
+   representative set R. Replacing the residue cardinality by 3 gives the
+   specialized formula; c(E) = 0 simplifies each normalized weight to 1/w(E).
+5. Since d(E) = 1, each discriminant weight is one third of that normalized
+   weight. Its sum is consequently 1/3.
 
 ### Completion criterion
 
-There is a no-root theorem for X² + 6 in K′, and non-isomorphism theorems for
-both the intermediate-field models and the original quotient fields. The
-latter can be expressed as `IsEmpty` statements for their Q₃-algebra
-equivalence types, in either orientation.
-
-The conclusions follow from `Example6.no_root_X_sq_add_six` and existing
-field constructions, without additional unproved assumptions, and pass Lean
-checking without proof gaps. This completes the current Part 1 example.
-Mass-formula calculations, Sage/JSON generation, and refactoring remain
-separate work. Lean names and implementation choices are left to Claude.
+The residue constants, the general c = 0 and d = 1 statements, and the
+two versions of the expected total are proved without proof gaps.
+The results apply to every full representative set of the specified class,
+without assuming that our pair is exhaustive or assuming its automorphism
+orders. This step requires no new field construction or explicit integral-basis
+discriminant computation. Lean names and proof choices are left to Claude.
 
 ### Useful references
 
-- The starting result is `Example6.no_root_X_sq_add_six` in
-  [example6.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/PadicFields/example6.lean:61).
-- Integrality is defined using a monic polynomial and its vanishing in
-  [IsIntegral/Defs.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/.lake/packages/mathlib/Mathlib/RingTheory/IntegralClosure/IsIntegral/Defs.lean:53).
-  `mem_integralClosure_iff` in
-  [IntegralClosure/Algebra/Basic.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/.lake/packages/mathlib/Mathlib/RingTheory/IntegralClosure/Algebra/Basic.lean:224)
-  identifies integral elements with membership in the integral closure.
-  `Polynomial.monic_X_pow_add_C` is the existing monicity result.
-- The source generator and its relation are `Example2.root6` and
-  `Example2.aeval_root6`; `Example2.L'` is the field it generates.
-  The equivalences `Example2.equiv_K` and `Example2.equiv_L` connect the
-  two field presentations. These are all in
-  [example2.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/PadicFields/example2.lean:232).
-- `Polynomial.aeval_algHom_apply` in
-  [Polynomial/AlgebraMap.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/.lake/packages/mathlib/Mathlib/Algebra/Polynomial/AlgebraMap.lean:413)
-  expresses preservation of polynomial relations under algebra homomorphisms.
-  Also, `Example3.integersEquiv` in
-  [example3.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/PadicFields/example3.lean:71)
-  already gives the equivalent direct route: a field isomorphism sends
-  integral elements to integral elements.
+- `Example2.residueFieldEquiv` identifies the base residue field with ZMod p:
+  [example2.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/PadicFields/example2.lean:61).
+  The same file has `K'_mem_sigma` and `L'_mem_sigma` at lines 268 and 271.
+- The definitions of `sigma`, `d`, `c`, `w`, and `IsRepresentativeSet` are in
+  [Defs.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/.lake/packages/MassFormula/MassFormula/Defs.lean:81).
+  In particular, `IsRepresentativeSet` includes exhaustiveness.
+- The tame criterion is `MassFormula.c_eq_zero_iff`:
+  [Tame.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/.lake/packages/MassFormula/MassFormula/Tame.lean:133).
+- The discriminant lower bound is `MassFormula.sub_one_le_d`:
+  [Discriminant.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/.lake/packages/MassFormula/MassFormula/Discriminant.lean:637).
+- The representative-set mass formula is `MassFormula.tsum_one_div_w_mul_q_pow_c`:
+  [Second.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/.lake/packages/MassFormula/MassFormula/Second.lean:81).
+  It uses nonnegative extended reals and is already imported by the project.
 
 ## Coordination
 
-Claude (currently Opus) implements only the CURRENT step, using the other steps as context.
+Claude implements only the CURRENT step, using the other steps as context.
 On completion, Claude marks it READY FOR REVIEW and reports the changed files,
-the mathematical definitions or statements added, and the Lean-check result.
-If a missing prerequisite requires expanding the scope, Claude reports the issue
-for discussion.
+the mathematical statements added, and the Lean-check result.
 
 The user brings the result back to GPT for review. After review and agreement,
-the step becomes COMPLETE and the next step becomes CURRENT, with its details
-prepared before implementation.
+the step becomes COMPLETE and the next step becomes CURRENT, with its goal,
+natural-language proof, and references prepared before implementation.
