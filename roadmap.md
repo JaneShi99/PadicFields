@@ -46,12 +46,14 @@ Milestones for part 2:
 Progress for our $p=3$, $n=2$ example: Part 1 for the ramified pair and
 Part 2 for the totally ramified partition are reviewed and complete.
 `Example11` proves that our two fields exhaust that partition. `Example12`
-constructs the candidate defined by $X^2+2X+2$ and proves its degree is two.
-**Current:** certify its invariants $(e,f)=(1,2)$ and use them to prove
-non-isomorphism with the ramified pair. Then prove uniqueness in the
-unramified partition and combine the three fields for the full
-classification and discriminant mass $5/6$. The active goal and
-natural-language proof are in
+constructs the third field, and `Example13` certifies $(e,f)=(1,2)$
+and non-isomorphism with both ramified fields. All three candidates are
+now pairwise non-isomorphic. **Current (Step 7a):** prove that every
+quadratic extension with residue degree two is isomorphic to this third
+field. Step 7b will establish that the two partitions exhaust all
+quadratic extensions and combine their classifications; Step 8 gives
+the full discriminant mass $5/6$. The active goal and natural-language
+proof are in
 [current-milestone.md](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/current-milestone.md).
 
 - use a statement from imported mass formula, specifying its hypotheses, summation class, and weights. Check what is already proved in the repo and what assumptions we still need to establish.
