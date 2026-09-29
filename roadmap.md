@@ -43,12 +43,14 @@ Milestones for part 1:
 
 Milestones for part 2:
 
-Progress for our $p=3$, $n=2$ example: Part 1 is complete. The expected masses
-(`Example8`), automorphism-group orders (`Example9`), and candidate mass
-calculations and comparisons (`Example10`) are reviewed and complete.
-**Current:** prove that our two fields form a complete set of representatives
-of the totally ramified quadratic extensions. The unramified partition remains
-later work. The active goal and natural-language proof are in
+Progress for our $p=3$, $n=2$ example: Part 1 for the ramified pair and
+Part 2 for the totally ramified partition are reviewed and complete.
+`Example11` proves that our two fields exhaust that partition.
+**Current:** construct the unramified candidate defined by $X^2+2X+2$
+and prove its degree is two. Then certify its invariants, prove uniqueness
+in the unramified partition, and combine the three fields for the full
+classification and discriminant mass $5/6$. The active goal and
+natural-language proof are in
 [current-milestone.md](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/current-milestone.md).
 
 - use a statement from imported mass formula, specifying its hypotheses, summation class, and weights. Check what is already proved in the repo and what assumptions we still need to establish.

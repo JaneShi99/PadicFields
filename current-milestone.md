@@ -1,10 +1,11 @@
-# Part 2: mass of the totally ramified quadratic extensions of Q₃
+# Part 2: mass and completeness for quadratic extensions of Q₃
 
 ## Overall goal and starting point
 
-Show that K = Q₃(√−3) and L = Q₃(√−6) account for the entire mass of
-the totally ramified quadratic extensions of Q₃, and deduce completeness
-within this class.
+The totally ramified quadratic partition is complete: K = Q₃(√−3) and
+L = Q₃(√−6) account for its entire mass, and `Example11` proves they are
+its only representatives. The next goal is to extend the example to all
+quadratic extensions of Q₃ by adding the unramified field.
 
 Part 1 is complete for this pair. Their degree and invariants e = 2, f = 1
 are certified, both intermediate-field models belong to `MassFormula.sigma`,
@@ -13,8 +14,9 @@ quotient fields. The corresponding result for K′ and L′ is also available.
 
 There are three quadratic Q₃-fields in the LMFDB search: our two totally
 ramified fields and one unramified field with e = 1, f = 2. The imported
-mass formula sums only over totally ramified fields. The unramified
-partition will be handled after the current pair.
+mass formula sums only over totally ramified fields. We now construct
+the unramified candidate; certifying its invariants and uniqueness follows
+in separate steps.
 
 ## Steps and status
 
@@ -23,7 +25,11 @@ partition will be handled after the current pair.
 | 1 | COMPLETE | Specialize the imported formula and establish the expected mass and discriminant exponents. |
 | 2 | COMPLETE | Prove that each candidate has exactly two Q₃-automorphisms. |
 | 3 | COMPLETE | Evaluate the candidates' contributions and compare with the expected mass. |
-| 4 | **READY FOR REVIEW** | Combine distinctness, membership, and positivity to prove completeness in the totally ramified partition. |
+| 4 | COMPLETE | Prove completeness in the totally ramified quadratic partition. |
+| 5 | **CURRENT** | Construct the candidate defined by X² + 2X + 2 and prove that its degree is two. |
+| 6 | LATER | Certify its invariants e = 1, f = 2, and distinguish it from the ramified pair. |
+| 7 | LATER | Prove uniqueness in the unramified partition and combine both partitions to classify all quadratic extensions. |
+| 8 | LATER | Certify the unramified candidate’s d = 0 and w = 2, then establish the full discriminant mass 5/6. |
 
 ## The two calculations, in natural language
 
@@ -48,9 +54,9 @@ identity and conjugation, so w = 2. Hence the candidate sum is
 \frac{1}{2\cdot3^0}+\frac{1}{2\cdot3^0}=1.
 \]
 
-The automorphism counts and candidate sums are proved. The current step is
-to establish completeness: any additional field would contribute a positive
-weight beyond the total allowed by the mass formula.
+The automorphism counts, candidate sums, and completeness of this partition
+are proved. Step 4 below records the completed argument; Step 5 starts the
+unramified candidate.
 
 ### How the third field fits the full calculation
 
@@ -146,105 +152,106 @@ hypothesis explicit. No completeness assumption about the candidates has
 been introduced. The review found no substantive issues, and the user's
 successful Lean check is accepted.
 
-## Step 4 — CURRENT: completeness of the totally ramified partition
+## Step 4 — COMPLETE: completeness of the totally ramified partition
+
+The reviewed implementation in
+[example11.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/PadicFields/example11.lean)
+proves:
+
+- `Example11.tsum_one`: the first mass formula becomes a sum of ones equal
+  to 2 over `MassFormula.sigma ℚ_[3] 2`.
+- `Example11.encard_sigma`: this set has extended cardinality 2.
+- `Example11.sigma_eq`: as embedded intermediate fields, its members are
+  exactly K′ and L′.
+- `Example11.isRepresentativeSet`: {K′, L′} is a complete set of
+  representatives for the totally ramified quadratic isomorphism classes.
+
+The proof is short: every field in this class has c = 0, so each contributes
+1 to the first mass formula, whose total is 2. Our two distinct fields
+belong to the class; equality of cardinalities proves that they exhaust it.
+Non-isomorphism then gives uniqueness of the representative. This counts
+representative fields, not isomorphisms between them.
+
+The argument assumes neither completeness nor the LMFDB count. It uses the
+first mass formula over embedded fields, with total 2; the representative-set
+formula still has normalized total 1. The review found no substantive issues,
+and the user's successful Lean check is accepted. This completes the
+ramified partition.
+
+## Step 5 — CURRENT: construct the unramified quadratic candidate
 
 ### Mathematical goal
 
-Let Σ = `MassFormula.sigma ℚ_[3] 2` and C = {K′, L′}, with K′ and L′ the
-existing `Example2` intermediate fields. Prove that C is a complete set of
-representatives: every E in Σ is Q₃-isomorphic to exactly one member of C.
+Let g(X) = X² + 2X + 2. Establish the third candidate in the same framework
+as the first pair:
 
-The formal endpoint is `MassFormula.IsRepresentativeSet 2 C`. Uniqueness
-concerns the representative field, not the isomorphism: each field has two
-automorphisms.
+- g is irreducible over Q₃, so U = Q₃[X]/(g) is a field of degree two.
+- For a root α in the fixed separable closure, U′ = Q₃(α) is an intermediate
+  field of degree two, with a Q₃-algebra equivalence U ≃ U′.
+- The defining root relation and minimal polynomial are available, and α
+  is integral over the base valuation ring 𝒪[Q₃].
 
-For this example, there is a short proof of the stronger statement
-
-\[
-\Sigma=\{K′,L′\}
-\]
-
-as sets of intermediate fields of the fixed separable closure. Together
-with the existing non-isomorphism result, it gives the representative-set
-claim and finishes completeness for the totally ramified quadratic class.
+U and U′ are descriptive names; Lean names and implementation choices are
+left to Claude. The target here is the field construction and degree. The
+claim that its invariants are e = 1, f = 2 belongs to Step 6.
 
 ### Natural-language proof
 
-The imported code also proves the first form of the mass formula, which
-sums over the embedded fields themselves and has no representative-set
-hypothesis:
+1. Reduce g modulo 3. At all possible residues,
+   \[
+   \bar g(0)=2,\qquad \bar g(1)=2,\qquad \bar g(2)=1.
+   \]
+   None is zero. A quadratic over a field is irreducible precisely when
+   it has no root, so the reduction is irreducible over 𝔽₃.
+2. g is monic with coefficients in ℤ₃. Irreducibility of its reduction
+   implies irreducibility over ℤ₃; Gauss's lemma then gives irreducibility
+   over its fraction field Q₃.
+3. g is irreducible and Q₃ has characteristic zero, so g is separable. It
+   therefore has a root
+   α in the separable closure. Since g is monic and irreducible, it is the
+   minimal polynomial of α. Hence [Q₃(α) : Q₃] = deg(g) = 2.
+4. Evaluation at α identifies Q₃[X]/(g) with Q₃(α). Finally, α satisfies
+   the same monic polynomial with coefficients in 𝒪[Q₃], which proves
+   integrality over that ring.
 
-\[
-\sum_{E\in\Sigma}\frac{1}{3^{c(E)}}=2.
-\]
-
-This is a convenient way to make the completeness argument unconditional.
-Its weights and total differ from the representative-set formula already
-used: for these quadratics they are 1 and 2, whereas the normalized weights
-per isomorphism class are 1/2 and total 1. The automorphism count 2 explains
-the relation between the two forms.
-
-1. **Every term is 1.** Step 1 proves c(E) = 0 for every E in Σ, so the first
-   formula simplifies to a sum of ones equal to 2.
-2. **Our pair already contributes 2.** The membership certificates place
-   K′ and L′ in Σ, and `Example10.K'_ne_L'` makes them distinct. Each has
-   weight 1 in this version of the formula.
-3. **A third field is impossible.** If some E in Σ were different from
-   both, the finite partial sum over {K′, L′, E} would be 3. A finite partial
-   sum of nonnegative terms cannot exceed the full sum, so this would imply
-   3 ≤ 2. Therefore every E in Σ equals K′ or L′, and Σ = C.
-4. **Pass to isomorphism classes.** Equality supplies an isomorphism to a
-   member of C. If E were isomorphic to both candidates, composing one
-   isomorphism with the inverse of the other would give an isomorphism
-   between K′ and L′, contradicting Part 1. Thus the representative is unique.
-
-The partial-sum argument works directly with nonnegative extended reals;
-finiteness of Σ is not needed in advance. In particular, no representative
-set containing the candidates has to be assumed or constructed before the
-mass argument. Once completeness is established, C satisfies the hypothesis
-of the representative-set formula used in Steps 1–3.
+The reusable mathematics is reduction of a monic polynomial followed by
+Gauss's lemma and the standard construction of a simple extension. The
+three residue evaluations are specific to this example.
 
 ### Completion criterion
 
-There is an unconditional proof that C is a complete representative set for
-`MassFormula.sigma ℚ_[3] 2`, with existence and uniqueness of its representative
-for every member of that class. The stronger embedded-field classification
-above is a short route to this conclusion.
-
-The proof uses the imported mass formula, the established c = 0 result,
-class membership, and non-isomorphism. It does not assume completeness,
-an independently chosen full representative set, or the LMFDB field count.
-The results pass Lean checking without proof gaps.
-
-This completes Part 2 for the totally ramified quadratic partition, joining
-Part 1's distinctness with the mass calculation. Constructing the unramified
-quadratic field and proving completeness for all quadratic extensions remain
-later work. Lean names and implementation choices are left to Claude.
+Both models of the candidate are established and identified, their degree
+is proved to be two, and the defining root relation, minimal polynomial,
+and integrality are certified without proof gaps. No ramification,
+uniqueness, or discriminant calculation is required for this step.
 
 ### Useful references
 
-- `MassFormula.tsum_one_div_q_pow_c` is the first mass formula. Its index
-  type is `sigma K n`, and its total is n:
-  [First.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/.lake/packages/MassFormula/MassFormula/First.lean:2687).
-  This theorem is already imported by the project.
-- `Example8.c_eq_zero` applies to every member of Σ, and `Example8.q_eq`
-  identifies the base residue cardinality:
-  [example8.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/PadicFields/example8.lean:28).
-- `ENNReal.sum_le_tsum` bounds any finite partial sum by the full sum:
-  [InfiniteSum/ENNReal.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/.lake/packages/mathlib/Mathlib/Topology/Algebra/InfiniteSum/ENNReal.lean:119).
-  `ENNReal.tsum_set_one` in the same file at line 636 also expresses a sum
-  of ones as the extended cardinality of its indexing set.
-- The two membership certificates are `Example2.K'_mem_sigma` and
-  `Example2.L'_mem_sigma`:
-  [example2.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/PadicFields/example2.lean:268).
-  Distinctness is `Example10.K'_ne_L'`:
-  [example10.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/PadicFields/example10.lean:28).
-- `Example7.isEmpty_algEquiv_K'_L'` excludes two representatives for the
-  same class:
-  [example7.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/PadicFields/example7.lean:47).
-- `MassFormula.IsRepresentativeSet` spells out membership and unique
-  representation:
-  [Defs.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/.lake/packages/MassFormula/MassFormula/Defs.lean:122).
+- The existing quotient-field construction and use of Gauss's lemma are
+  in [example1.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/PadicFields/example1.lean:46).
+  The root in the separable closure and the equivalence with the quotient
+  are illustrated in
+  [example2.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/PadicFields/example2.lean:209).
+- `PadicInt.toZMod` is the reduction homomorphism ℤ₃ → 𝔽₃:
+  [RingHoms.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/.lake/packages/mathlib/Mathlib/NumberTheory/Padics/RingHoms.lean:300).
+  `Polynomial.irreducible_of_degree_le_three_of_not_isRoot` gives the
+  small-degree irreducibility criterion:
+  [SpecificDegree.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/.lake/packages/mathlib/Mathlib/Algebra/Polynomial/SpecificDegree.lean:58).
+- `Polynomial.Monic.irreducible_of_irreducible_map` lifts irreducibility
+  from the residue field:
+  [Eval/Irreducible.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/.lake/packages/mathlib/Mathlib/Algebra/Polynomial/Eval/Irreducible.lean:42).
+  `Polynomial.Monic.irreducible_iff_irreducible_map_fraction_map` passes
+  from an integrally closed domain to its fraction field:
+  [GaussLemma.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/.lake/packages/mathlib/Mathlib/RingTheory/Polynomial/GaussLemma.lean:149).
+- `IsSepClosed.exists_aeval_eq_zero` supplies a root of a nonconstant
+  separable polynomial:
+  [IsSepClosed.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/.lake/packages/mathlib/Mathlib/FieldTheory/IsSepClosed.lean:169).
+- `IntermediateField.adjoinRootEquivAdjoin` identifies the quotient by a
+  minimal polynomial with the generated intermediate field:
+  [Adjoin/Basic.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/.lake/packages/mathlib/Mathlib/FieldTheory/IntermediateField/Adjoin/Basic.lean:417).
+  `IntermediateField.adjoin.finrank` in the same file at line 489 gives
+  its degree. The existing `Example2.minpoly_eq_of_field` illustrates the
+  monic irreducible minimal-polynomial argument.
 
 ## Coordination
 
