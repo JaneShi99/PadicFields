@@ -45,10 +45,11 @@ Milestones for part 2:
 
 Progress for our $p=3$, $n=2$ example: Part 1 for the ramified pair and
 Part 2 for the totally ramified partition are reviewed and complete.
-`Example11` proves that our two fields exhaust that partition.
-**Current:** construct the unramified candidate defined by $X^2+2X+2$
-and prove its degree is two. Then certify its invariants, prove uniqueness
-in the unramified partition, and combine the three fields for the full
+`Example11` proves that our two fields exhaust that partition. `Example12`
+constructs the candidate defined by $X^2+2X+2$ and proves its degree is two.
+**Current:** certify its invariants $(e,f)=(1,2)$ and use them to prove
+non-isomorphism with the ramified pair. Then prove uniqueness in the
+unramified partition and combine the three fields for the full
 classification and discriminant mass $5/6$. The active goal and
 natural-language proof are in
 [current-milestone.md](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/current-milestone.md).
