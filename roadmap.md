@@ -48,11 +48,12 @@ Part 2 for the totally ramified partition are reviewed and complete.
 `Example11` proves that our two fields exhaust that partition. `Example12`
 constructs the third field, and `Example13` certifies $(e,f)=(1,2)$
 and non-isomorphism with both ramified fields. All three candidates are
-now pairwise non-isomorphic. **Current (Step 7a):** prove that every
-quadratic extension with residue degree two is isomorphic to this third
-field. Step 7b will establish that the two partitions exhaust all
-quadratic extensions and combine their classifications; Step 8 gives
-the full discriminant mass $5/6$. The active goal and natural-language
+now pairwise non-isomorphic. `Example14` completes Step 7a: every
+quadratic extension with residue degree two is isomorphic to the third
+field. **Current (Step 7b):** establish that the two partitions exhaust
+all quadratic extensions and prove that our three fields are a complete
+set of representatives. Step 8 then certifies the unramified contribution
+and the full discriminant mass $5/6$. The active goal and natural-language
 proof are in
 [current-milestone.md](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/current-milestone.md).
 

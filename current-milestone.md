@@ -16,9 +16,10 @@ There are three quadratic Q₃-fields in the LMFDB search: our two totally
 ramified fields and one unramified field with e = 1, f = 2. The imported
 mass formula sums only over totally ramified fields. `Example12` constructs
 the third candidate, and `Example13` certifies its invariants e = 1, f = 2
-and its non-isomorphism with the ramified pair. The current goal is
-uniqueness in this unramified partition. The remaining completeness work
-is split into Steps 7a and 7b so that each has one focused endpoint.
+and its non-isomorphism with the ramified pair. `Example14` now proves
+uniqueness in the unramified quadratic partition. **Current (Step 7b):**
+prove that every quadratic extension belongs to one of these two
+partitions and hence is isomorphic to exactly one of our three candidates.
 
 ## Steps and status
 
@@ -30,8 +31,8 @@ is split into Steps 7a and 7b so that each has one focused endpoint.
 | 4 | COMPLETE | Prove completeness in the totally ramified quadratic partition. |
 | 5 | COMPLETE | Construct the candidate defined by X² + 2X + 2 and prove that its degree is two. |
 | 6 | COMPLETE | Certify its invariants e = 1, f = 2, and distinguish it from the ramified pair. |
-| 7a | **READY FOR REVIEW** | Prove that every quadratic extension with residue degree two is isomorphic to U′. |
-| 7b | LATER | Prove that the two partitions exhaust all quadratic extensions, then combine their classifications. |
+| 7a | COMPLETE | Prove that every quadratic extension with residue degree two is isomorphic to U′. |
+| 7b | **CURRENT** | Prove that the two partitions exhaust all quadratic extensions, then combine their classifications. |
 | 8 | LATER | Certify the unramified candidate’s d = 0 and w = 2, then establish the full discriminant mass 5/6. |
 
 ## The two calculations, in natural language
@@ -59,7 +60,8 @@ identity and conjugation, so w = 2. Hence the candidate sum is
 
 The automorphism counts, candidate sums, and completeness of this partition
 are proved. Steps 5 and 6 construct the unramified candidate and certify
-its invariants. Step 7a now proves uniqueness in that partition.
+its invariants; Step 7a proves uniqueness in that partition. Step 7b
+will prove that these partitions exhaust all quadratic extensions.
 
 ### How the third field fits the full calculation
 
@@ -223,112 +225,159 @@ before reading off either invariant. Its non-isomorphism statements use
 proof gaps were found; the user's successful Lean check is accepted.
 All three explicit candidates are now certified pairwise non-isomorphic.
 
-## Step 7a — CURRENT: uniqueness of the unramified quadratic field
+## Step 7a — COMPLETE: uniqueness of the unramified quadratic field
+
+The reviewed implementation in
+[example14.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/PadicFields/example14.lean)
+proves:
+
+- `isPrecomplete_of_basis`: precompleteness passes to any module with
+  a finite basis. For finite E/Q₃, `isAdicComplete_I` gives completeness
+  of its integral closure at I = 3B.
+- `maximalIdealAbove_eq`: for quadratic E with f = 2, the surjection
+  B/I → B/M has equally sized finite source and target, so M = I.
+- `exists_sq_add_one_eq_zero`: Hensel's lemma lifts a square root of −1
+  from the nine-element residue field. Subtracting 1 gives a root of
+  X² + 2X + 2.
+- `nonempty_algEquiv_U'`: [E:Q₃] = 2 and f(E/Q₃) = 2 imply
+  `Nonempty (E ≃ₐ[ℚ_[3]] Example12.U')`, with no extra hypotheses.
+
+The cardinality argument and change of root preserve the intended proof.
+Review of the shortened version found no substantive mathematical issues.
+Compilation was not rerun; the user's reported Lean checks are accepted.
+
+## Step 7b — CURRENT: completeness of the three-field list
 
 ### Mathematical goal
 
-Let E be any intermediate field of the fixed separable closure of Q₃.
-Prove that
+Let E be any intermediate field of the fixed separable closure of Q₃,
+with [E:Q₃] = 2. Prove the partition statement
 
 \[
-[E:Q₃]=2\quad\text{and}\quad f(E/Q₃)=2
-\quad\Longrightarrow\quad E\cong_{Q₃} U′.
+(e(E/Q₃),f(E/Q₃))=(2,1)\quad\text{or}\quad(1,2).
 \]
 
-Here f is the existing `Ideal.inertiaDeg` of
-`MassFormula.maximalIdealAbove E` over 𝒪[Q₃], and U′ is `Example12.U'`.
-The endpoint is `Nonempty (E ≃ₐ[ℚ_[3]] Example12.U')` under these two
-hypotheses. This proves that U′ represents the only isomorphism class in
-the residue-degree-two quadratic partition. Its ramification index is
-then one by isomorphism invariance and `Example13.ramificationIdx_U'`.
-Uniqueness concerns the field up to isomorphism, not a unique isomorphism.
+Then, for R = {K′, L′, U′}, prove
+
+\[
+\forall E,\ [E:Q₃]=2\ \Longrightarrow\
+\exists!\,F,\quad F\in R\ \land\ E\cong_{Q₃}F.
+\]
+
+Every member of R already has certified degree two. Here e is
+`MassFormula.ramificationIdx`, f is the existing `Ideal.inertiaDeg`
+of `MassFormula.maximalIdealAbove E`, and the representatives are
+`Example2.K'`, `Example2.L'`, and `Example12.U'`.
+Uniqueness concerns the representative, not the isomorphism.
+
+The imported `MassFormula.IsRepresentativeSet` concerns only totally
+ramified fields; the displayed statement is the goal for all quadratic
+extensions.
 
 ### Natural-language proof
 
-Write A = 𝒪[Q₃], m = (3), k = A/m ≅ 𝔽₃, B = `MassFormula.integers E`,
-I = mB, and M = `MassFormula.maximalIdealAbove E` = √I.
+Write A = 𝒪[Q₃], m = (3), B = `MassFormula.integers E`, I = mB,
+C = B/I, and M = `MassFormula.maximalIdealAbove E` = √I.
 
-1. **Identify the two quotient dimensions.** As in Step 6, B is finite
-   free of rank two over A, so dimₖ(B/I) = 2. The hypothesis f = 2 implies
-   that M is prime: the definition gives inertia degree zero for a
-   nonprime ideal. M contains the nonzero image of 3, so it is a nonzero
-   prime in the Dedekind domain B and is therefore maximal. Its contraction
-   is m. Thus f = 2 says dimₖ(B/M) = 2.
-2. **Show I = M.** The natural map B/I → B/M is surjective between
-   two-dimensional k-vector spaces, hence injective as well. Its kernel
-   is M/I, so M = I. Consequently B/I itself is the quadratic residue field.
-3. **Obtain root lifting in B.** A is complete for powers of m. A finite
-   A-basis of B makes Cauchy sequences and their limits coordinatewise,
-   so B is complete and separated for powers of I = mB. Hensel's lemma
-   therefore lifts any simple root modulo I to an actual root in B.
-   This completeness argument applies to any finite free A-algebra.
-4. **Lift a root of our polynomial.** The finite fields B/I and
-   k[X]/(X² + 2X + 2) both have degree two over k, hence are k-isomorphic.
-   Therefore g = X² + 2X + 2 has a root ā in B/I. This root is simple:
-   if 2ā + 2 = 0, then ā = −1, but g(−1) = 1. Lift ā to B and apply
-   Hensel's lemma to obtain β in B with g(β) = 0.
-5. **Turn the root into an isomorphism.** Evaluation at β gives a
-   Q₃-algebra map U = Q₃[X]/(g) → E. It is injective because U is a field,
-   and surjective because both fields have degree two over Q₃. Composing
-   the resulting equivalence with `Example12.equiv_U` identifies E with U′.
+1. **Use the infrastructure from 7a.** B is a Dedekind domain, finite
+   free of rank two over A, and complete at I. The ideal I is nonzero
+   and proper, and C is a finite nonzero ring. These facts hold without
+   assuming a value of f.
 
-The new mathematical ingredient is simple-root lifting in the integral
-closure. The dimension arguments and residue polynomial reuse the work
-of Steps 5 and 6. Lean names and implementation choices are left to Claude.
+2. **Lift idempotents.** If ā² = ā in C, it is a simple root of X² − X:
+   the derivative 2ā − 1 is a unit because (2ā − 1)² = 1. Hensel's lemma
+   lifts ā to b in B with b² = b. Since B is a domain, b = 0 or b = 1,
+   so ā = 0 or ā = 1. Hensel's lemma here applies at I without assuming
+   I is maximal.
+
+3. **Deduce locality and identify M.** A finite commutative nonzero ring
+   is a finite product of local rings. Two or more factors would give
+   an idempotent other than 0 and 1, so C has a unique maximal ideal.
+   Completeness puts I inside the Jacobson radical of B; hence every
+   maximal ideal of B contains I. The quotient correspondence gives a
+   unique maximal ideal of B. Every prime containing the nonzero ideal
+   I is maximal because B is Dedekind, so √I is precisely this maximal
+   ideal. Its contraction to A is m.
+
+4. **Apply the degree formula.** The fundamental identity sums e(Q)f(Q)
+   over all primes Q of B above m and gives rank_A(B) = 2. There is only
+   one such prime, M, so e(E/Q₃)f(E/Q₃) = 2. The only pairs of natural
+   factors are (2,1) and (1,2). Mathlib's modern formula has a comparison
+   theorem identifying its ramification index with the older definition
+   used by MassFormula in this Dedekind-domain setting.
+
+5. **Combine the classifications.** In the (2,1) case, E belongs to
+   `MassFormula.sigma ℚ_[3] 2`, so `Example11.sigma_eq` places it in
+   {K′, L′}. In the (1,2) case, `Example14.nonempty_algEquiv_U'` gives
+   E ≅ U′. Two isomorphisms from E to different candidates would compose
+   to an isomorphism between those candidates, contradicting their
+   already proved pairwise non-isomorphism.
+
+The new ingredient is locality of the integral closure, which turns the
+degree formula into a single product. The idempotent argument uses only
+completeness, the domain property, and a finite nonzero quotient, so it
+can be reused beyond the quadratic case. The finite-ring decomposition
+is an auxiliary argument to justify, not an extra assumption.
+Lean names and implementation choices are left to Claude.
 
 ### Completion criterion
 
-Every quadratic E with residue degree two is proved Q₃-isomorphic to U′.
-Completeness of B and the required root are proved from the stated
-hypotheses, rather than left as extra assumptions. Together with the
-already certified degree and residue degree of U′, this completes that
-partition.
+Both the partition and unique-representative statements are proved from
+[E:Q₃] = 2 alone. Locality, maximality of M, and ef = 2 are established
+within the proof; no positive-residue-degree hypothesis is left over.
+This proves completeness independently of the LMFDB count.
 
-Step 7b still needs to establish that every quadratic extension belongs
-to the (2,1) or (1,2) partition and combine their classifications. The
-full three-field completeness statement and mass calculation remain later
-steps.
+Step 8 still certifies d(U′) = 0 and w(U′) = 2 and establishes the full
+discriminant mass 5/6.
 
 ### Useful references
 
-- `Example13` illustrates the integral-closure and quotient-dimension
-  arguments, starting at
-  [example13.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/PadicFields/example13.lean:43).
-  Its `gRes`, `irreducible_gRes`, and `resEquiv` are already available;
-  its instances for B concern U′ specifically. The general results for
-  an arbitrary E are `IsIntegralClosure.finite`, `module_free`, `rank`,
-  and `isDedekindDomain` in
-  [IntegralClosure.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/.lake/packages/mathlib/Mathlib/RingTheory/DedekindDomain/IntegralClosure.lean:175).
-- `Ideal.inertiaDeg_of_not_isPrime` and `inertiaDeg_eq_of_isMaximal`
-  connect the hypothesis f = 2 to the quotient degree:
-  [Inertia.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/.lake/packages/mathlib/Mathlib/RingTheory/RamificationInertia/Inertia.lean:58).
-  `Ideal.IsPrime.isMaximal_of_ne_bot` gives maximality:
-  [KrullDimension/Basic.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/.lake/packages/mathlib/Mathlib/RingTheory/KrullDimension/Basic.lean:182).
-- `IsLocalRing.finrank_quotient_map` supplies dimₖ(B/I):
-  [LocalRing/Quotient.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/.lake/packages/mathlib/Mathlib/RingTheory/LocalRing/Quotient.lean:65).
-  `LinearMap.injective_iff_surjective_of_finrank_eq_finrank` handles both
-  equal-dimension arguments:
-  [FiniteDimensional/Lemmas.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/.lake/packages/mathlib/Mathlib/LinearAlgebra/FiniteDimensional/Lemmas.lean:197).
-- `MassFormula.isAdicComplete_integer` proves completeness of A:
-  [RootLifting.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/.lake/packages/MassFormula/MassFormula/RootLifting.lean:75).
-  The coefficientwise argument in `isPrecomplete_of_basis`, at line 188
-  of that file, is a proof reference; that helper is private. Separation
-  follows coordinatewise from separation of A as well.
-  `IsAdicComplete.map_algebraMap_iff` relates module completeness at m
-  to ring completeness at mB:
-  [AdicCompletion/Basic.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/.lake/packages/mathlib/Mathlib/RingTheory/AdicCompletion/Basic.lean:713).
-- `IsAdicComplete.henselianRing` gives the Henselian property from
-  completeness; `HenselianRing.is_henselian` lifts a simple residue root:
+- **Existing infrastructure:** `Example14` provides finite freeness,
+  finiteness of B/I, `I_ne_bot`, `I_ne_top`, and `isAdicComplete_I` for
+  arbitrary finite E/Q₃. Its final `nonempty_algEquiv_U'` is the f = 2
+  classification:
+  [example14.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/PadicFields/example14.lean:139).
+
+- **Idempotent lifting:** `HenselianRing.is_henselian` works at a general
+  ideal, and `IsAdicComplete.henselianRing` supplies its hypotheses:
   [Henselian.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/.lake/packages/mathlib/Mathlib/RingTheory/Henselian.lean:94).
-  The completeness instance is at line 170 in the same file.
-- `FiniteField.algEquivExtension` identifies finite extensions of the
-  same finite base field and degree. Comparing both degree-two residue
-  fields with this common extension gives the needed k-isomorphism:
-  [Finite/Extension.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/.lake/packages/mathlib/Mathlib/FieldTheory/Finite/Extension.lean:130).
-- `AdjoinRoot.liftAlgHom` supplies the map defined by a root:
-  [AdjoinRoot.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/.lake/packages/mathlib/Mathlib/RingTheory/AdjoinRoot.lean:323).
-  The final model equivalence is `Example12.equiv_U`:
-  [example12.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/PadicFields/example12.lean:100).
+  `IsIdempotentElem.iff_eq_zero_or_one` treats idempotents in a domain:
+  [Idempotent.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/.lake/packages/mathlib/Mathlib/Algebra/GroupWithZero/Idempotent.lean:37).
+
+- **Finite-ring decomposition:** `IsArtinianRing.quotNilradicalPowEquivPi`
+  decomposes a quotient by a power of the nilradical into factors indexed
+  by maximal ideals:
+  [Artinian/Module.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/.lake/packages/mathlib/Mathlib/RingTheory/Artinian/Module.lean:616).
+  `IsArtinianRing.isNilpotent_nilradical` makes a sufficiently high power
+  zero, giving a decomposition of C itself:
+  [Artinian/Ring.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/.lake/packages/mathlib/Mathlib/RingTheory/Artinian/Ring.lean:61).
+  A coordinate idempotent rules out two distinct maximal ideals.
+
+- **Pass from C to B:** `IsAdicComplete.le_jacobson_bot` ensures all
+  maximal ideals contain I:
+  [AdicCompletion/Basic.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/.lake/packages/mathlib/Mathlib/RingTheory/AdicCompletion/Basic.lean:880).
+  `IsLocalRing.of_unique_max_ideal` gives locality:
+  [LocalRing/Basic.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/.lake/packages/mathlib/Mathlib/RingTheory/LocalRing/Basic.lean:73).
+  `Ideal.radical_eq_sInf` and `Ideal.IsPrime.isMaximal_of_ne_bot` identify
+  √I with the unique maximal ideal; the latter is in
+  [KrullDimension/Basic.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/.lake/packages/mathlib/Mathlib/RingTheory/KrullDimension/Basic.lean:182).
+
+- **Degree formula:** `Ideal.sum_ramification_inertia_eq_finrank` applies
+  to a finite flat algebra:
+  [RamificationInertia/Basic.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/.lake/packages/mathlib/Mathlib/RingTheory/RamificationInertia/Basic.lean:72).
+  Freeness provides flatness; `IsIntegralClosure.rank` identifies
+  rank_A(B) with [E:Q₃]. The comparison
+  `Ideal.ramificationIdx'_eq_ramificationIdx'` uses the nonzero ideal I
+  to match MassFormula's old ramification index:
+  [Ramification.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/.lake/packages/mathlib/Mathlib/RingTheory/RamificationInertia/Ramification.lean:138).
+  The inertia degree in the modern formula is already the project's one.
+
+- **Final classification:** `Example11.sigma_eq` gives the ramified case:
+  [example11.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/PadicFields/example11.lean:41).
+  Pairwise non-isomorphism is in
+  [example7.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/PadicFields/example7.lean:43)
+  and
+  [example13.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/PadicFields/example13.lean:203).
 
 ## Coordination
 
