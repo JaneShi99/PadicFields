@@ -30,7 +30,7 @@ is split into Steps 7a and 7b so that each has one focused endpoint.
 | 4 | COMPLETE | Prove completeness in the totally ramified quadratic partition. |
 | 5 | COMPLETE | Construct the candidate defined by X² + 2X + 2 and prove that its degree is two. |
 | 6 | COMPLETE | Certify its invariants e = 1, f = 2, and distinguish it from the ramified pair. |
-| 7a | **CURRENT** | Prove that every quadratic extension with residue degree two is isomorphic to U′. |
+| 7a | **READY FOR REVIEW** | Prove that every quadratic extension with residue degree two is isomorphic to U′. |
 | 7b | LATER | Prove that the two partitions exhaust all quadratic extensions, then combine their classifications. |
 | 8 | LATER | Certify the unramified candidate’s d = 0 and w = 2, then establish the full discriminant mass 5/6. |
 
