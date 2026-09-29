@@ -27,7 +27,7 @@ current step certifies its invariants and separates it from the ramified pair.
 | 3 | COMPLETE | Evaluate the candidates' contributions and compare with the expected mass. |
 | 4 | COMPLETE | Prove completeness in the totally ramified quadratic partition. |
 | 5 | COMPLETE | Construct the candidate defined by X² + 2X + 2 and prove that its degree is two. |
-| 6 | **CURRENT** | Certify its invariants e = 1, f = 2, and distinguish it from the ramified pair. |
+| 6 | **READY FOR REVIEW** | Certify its invariants e = 1, f = 2, and distinguish it from the ramified pair. |
 | 7 | LATER | Prove uniqueness in the unramified partition and combine both partitions to classify all quadratic extensions. |
 | 8 | LATER | Certify the unramified candidate’s d = 0 and w = 2, then establish the full discriminant mass 5/6. |
 
