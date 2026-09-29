@@ -32,7 +32,7 @@ partitions and hence is isomorphic to exactly one of our three candidates.
 | 5 | COMPLETE | Construct the candidate defined by X² + 2X + 2 and prove that its degree is two. |
 | 6 | COMPLETE | Certify its invariants e = 1, f = 2, and distinguish it from the ramified pair. |
 | 7a | COMPLETE | Prove that every quadratic extension with residue degree two is isomorphic to U′. |
-| 7b | **CURRENT** | Prove that the two partitions exhaust all quadratic extensions, then combine their classifications. |
+| 7b | **READY FOR REVIEW** | Prove that the two partitions exhaust all quadratic extensions, then combine their classifications. |
 | 8 | LATER | Certify the unramified candidate’s d = 0 and w = 2, then establish the full discriminant mass 5/6. |
 
 ## The two calculations, in natural language
