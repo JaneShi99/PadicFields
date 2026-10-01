@@ -43,18 +43,17 @@ Milestones for part 1:
 
 Milestones for part 2:
 
-Progress for our $p=3$, $n=2$ example: Part 1 for the ramified pair and
-Part 2 for the totally ramified partition are reviewed and complete.
-`Example11` proves that our two fields exhaust that partition. `Example12`
-constructs the third field, and `Example13` certifies $(e,f)=(1,2)$
-and non-isomorphism with both ramified fields. All three candidates are
-now pairwise non-isomorphic. `Example14` completes Step 7a: every
-quadratic extension with residue degree two is isomorphic to the third
-field. **Current (Step 7b):** establish that the two partitions exhaust
-all quadratic extensions and prove that our three fields are a complete
-set of representatives. Step 8 then certifies the unramified contribution
-and the full discriminant mass $5/6$. The active goal and natural-language
-proof are in
+Progress for our $p=3$, $n=2$ example: the quadratic classification is
+reviewed and complete. `Example11` proves completeness of the ramified
+partition, `Example14` proves uniqueness in the unramified partition,
+and `Example15.existsUnique_algEquiv` proves that our three fields are
+exactly the quadratic isomorphism classes. The general mass formula is
+now the goal; the $5/6$ calculation will test it afterward, including the
+remaining certifications $d(U')=0$ and $w(U')=2$.
+
+**Current (G1):** generalize the embedding count: for any finite separable
+extension, the number of embedded copies times the number of automorphisms
+is its degree. The active goal, natural-language proof, and references are in
 [current-milestone.md](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/current-milestone.md).
 
 - use a statement from imported mass formula, specifying its hypotheses, summation class, and weights. Check what is already proved in the repo and what assumptions we still need to establish.
@@ -67,11 +66,14 @@ proof are in
 
 Milestones for generalizing part 1 and part 2:
 
+- first prove the general mass formula once: for a local field K with residue size q, the discriminant mass over K-isomorphism classes in an $(e,f)$ partition is $1/(f q^{f(e-1)})$. Prove the unramified-base reduction and the counting factor within this theorem; future certificates remain over K, with no per-certificate Frobenius-twist lists.
+- order (revised 2026-10-01): the embedding count (G1) first, then immediately a feasibility spike (G2a) on the local-field structure of a finite extension of a local field, which is the dominant risk — Tau Ceti appears to have it (PRs #7058, #5491; verify merge state and Mathlib pin against our v4.34.0); the alternatives are porting those files or refactoring MassFormula to a complete-DVR base. Only then: ef = degree in general, the unramified tower K_f, compatibility of the two structures on K_f, the general discriminant characterization (discIdeal = discriminant of an integral basis, also useful for d-certificates), discriminant scaling, and the reduction to imported Serre. Keep one bounded step current at a time; the step table is in current-milestone.md.
+- test the general theorem on our three quadratic fields over $\mathbb Q_3$: the partition targets are $1/3$ and $1/2$, and the candidate weights are $1/6$, $1/6$, and $1/2$.
 - use sage program to generalize part 1 and part 2 into more general inputs. Do it one at a time, and perform testing.
 - then put the sage program together
 
 ### Workflow: one milestone at a time
 
-- For now, agree on each statement, assumptions, and proof outline in natural language. Start with the first Part 1 milestone.
-- GPT drafts and Claude independently reviews, or vice versa. Keep one shared specification and resolve gaps before implementation.
-- Later, after approval, one model implements one lemma and the other reviews it. Avoid simultaneous edits to the same files. Require Lean checking without `sorry` and check that the statement matches the intended mathematics before moving on.
+- GPT prepares the current goal, assumptions, natural-language proof, and useful references. Claude chooses the Lean implementation.
+- Claude implements one current step and reports its Lean-check result. The user brings the result back to GPT for review.
+- GPT checks that the statement and proof match the intended mathematics, then prepares the next bounded step. Require Lean checking without `sorry` or added axioms before moving on.
