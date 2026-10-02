@@ -40,7 +40,7 @@ is spiked immediately after G1 instead of being left inside G2.
 
 | Step | Status | Goal |
 | --- | --- | --- |
-| G1 | **CURRENT** | Count the embedded copies of any finite separable extension: number of copies times number of automorphisms equals degree. |
+| G1 | **READY FOR REVIEW** | Count the embedded copies of any finite separable extension: number of copies times number of automorphisms equals degree. |
 | G2a | NEXT | Feasibility spike: a local-field structure (`ValuativeRel`, `UniformSpace`, `IsNonarchimedeanLocalField`) on a finite extension of a local field, so that imported Serre can be applied over K_f. Decide between adopting Tau Ceti, porting its files, or refactoring MassFormula to a complete-DVR base. Deliverable: a decision note plus a proof of concept on one extension (e.g. U′/Q₃). |
 | G2b | LATER | ef = [E : K] for any finite E over any local field K: generalize the Q₃-specific instances of example14/15 (the locality and idempotent lemmas are already base-independent). |
 | G2c | LATER | The unique embedded unramified field K_f of degree f; every E with residue degree f contains it and is totally ramified over it, and conversely. |
