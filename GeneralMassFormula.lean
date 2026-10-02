@@ -1,5 +1,6 @@
 import GeneralMassFormula.EmbeddingCount
 import GeneralMassFormula.LocalFieldExtension
+import GeneralMassFormula.DegreeFormula
 
 /-!
 # The general mass formula for extensions of a local field
