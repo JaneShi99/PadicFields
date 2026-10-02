@@ -62,7 +62,9 @@ is spiked immediately after G1 instead of being left inside G2.
   relation, `finiteExtension_valuativeExtension`, `finiteExtension_isValuativeTopology`,
   `finiteExtension_isNonarchimedeanLocalField`, uniqueness of the extended valuation, Galois
   invariance of the valuation, and `integerRing_eq_integralClosure` (`𝒪[M]` is the integral
-  closure of `𝒪[K]`) — the last is exactly G2d. It depends on Tau Ceti's own
+  closure of `𝒪[K]`) — this covers the ring-of-integers identification in G2d.
+  Maximal-ideal compatibility and `q(K_f) = q^f` remain separate obligations.
+  It depends on Tau Ceti's own
   `NormalizedValuation.lean` (557 lines), `ValuativeRel/Extension.lean`, `RootMonic.lean`.
   Tau Ceti also has `LocalField/InertiaDegree.lean`, `RamificationIndex.lean`,
   `FiniteExtension/IntermediateField.lean`, `FiniteExtension/Tower.lean` (relevant to G2b–G2c).
@@ -88,10 +90,12 @@ finite subextension of `SeparableClosure K`, checked on `ℚ₃`. Usage in G4:
 `letI := extValuativeRel K K_f; letI := extUniformSpace K K_f; haveI := ext_isUniformAddGroup K K_f;
 haveI := ext_isNonarchimedeanLocalField K K_f`, after which MassFormula's theorems apply over `K_f`.
 
-**Consequences for the plan.** G2d becomes a port of the second half of the same Tau Ceti file
-(`finiteExtensionNormedField_norm_le_one_iff` … `integerRing_eq_integralClosure`), plus
-`Valuation.le_one_of_root_monic` from `RootMonic.lean` (pure algebra): roughly 250 lines, no new
-mathematics. G2b–G2c should start by checking the Tau Ceti files named above.
+**Consequences for the plan.** The ring-of-integers part of G2d can use a port of the second
+half of the same Tau Ceti file (`finiteExtensionNormedField_norm_le_one_iff` …
+`integerRing_eq_integralClosure`), plus `Valuation.le_one_of_root_monic` from `RootMonic.lean`.
+G2d must also identify `𝓂[K_f]` with the maximal ideal used by MassFormula and prove
+`q(K_f) = q^f` from residue degree f. The ring-of-integers identification alone does not
+complete G2d. G2b–G2c should start by checking the Tau Ceti files named above.
 
 ## Revised ordering and risk notes (Claude, 2026-10-01)
 
