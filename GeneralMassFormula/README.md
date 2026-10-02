@@ -24,3 +24,6 @@ numbered `PadicFields/exampleN.lean` chain of the quadratic `ℚ₃` example.
   `PadicFields.Example15`) are imported from `PadicFields`; nothing in `PadicFields` imports this
   library.
 - Build: `lake build GeneralMassFormula` (also part of `lake build`).
+- `LocalFieldExtension.lean` is adapted from the Tau Ceti project
+  (`TauCeti/NumberTheory/LocalField/FiniteExtension/Basic.lean`, Copyright 2026 The Tau Ceti
+  contributors, Apache License 2.0); the attribution is kept in that file's header.

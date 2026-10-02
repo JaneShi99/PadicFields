@@ -33,15 +33,15 @@ test, d(U′) = 0 and w(U′) = 2 remain to be certified explicitly.
 
 ## Steps and status
 
-Only G1 is CURRENT. The ordering below follows the risk assessment of
+G1 is COMPLETE (accepted 2026-10-01, `GeneralMassFormula/EmbeddingCount.lean`); G2a is READY FOR REVIEW (decision note below). The ordering below follows the risk assessment of
 2026-10-01 (see "Revised ordering and risk notes"): the one item that can
 sink the approach — a local-field structure on the unramified base K_f —
 is spiked immediately after G1 instead of being left inside G2.
 
 | Step | Status | Goal |
 | --- | --- | --- |
-| G1 | **READY FOR REVIEW** | Count the embedded copies of any finite separable extension: number of copies times number of automorphisms equals degree. |
-| G2a | NEXT | Feasibility spike: a local-field structure (`ValuativeRel`, `UniformSpace`, `IsNonarchimedeanLocalField`) on a finite extension of a local field, so that imported Serre can be applied over K_f. Decide between adopting Tau Ceti, porting its files, or refactoring MassFormula to a complete-DVR base. Deliverable: a decision note plus a proof of concept on one extension (e.g. U′/Q₃). |
+| G1 | COMPLETE | Count the embedded copies of any finite separable extension: number of copies times number of automorphisms equals degree. |
+| G2a | **READY FOR REVIEW** | Feasibility spike: a local-field structure (`ValuativeRel`, `UniformSpace`, `IsNonarchimedeanLocalField`) on a finite extension of a local field, so that imported Serre can be applied over K_f. Decide between adopting Tau Ceti, porting its files, or refactoring MassFormula to a complete-DVR base. Deliverable: a decision note plus a proof of concept on one extension (e.g. U′/Q₃). |
 | G2b | LATER | ef = [E : K] for any finite E over any local field K: generalize the Q₃-specific instances of example14/15 (the locality and idempotent lemmas are already base-independent). |
 | G2c | LATER | The unique embedded unramified field K_f of degree f; every E with residue degree f contains it and is totally ramified over it, and conversely. |
 | G2d | LATER | Compatibility of the two structures on K_f: 𝒪[K_f] = integers K_f, 𝓂[K_f], q(K_f) = q^f. Depends on G2a. |
@@ -50,6 +50,48 @@ is spiked immediately after G1 instead of being left inside G2.
 | G4 | LATER | Transport the embedded-field version of Serre over K_f to the (e,f) partition over K, including the correspondence between the ambient separable closures and invariance of c, d, w. Depends on G2a–G2d. |
 | G5 | LATER | Regroup embedded fields into K-isomorphism classes via G1 and deduce the partition formula and its degree-n sum. |
 | G6 | LATER | Specialize to Q₃, n = 2: w(U′) = 2 is `Example9.natCard_algEquiv_eq_two`; d(U′) = 0 follows directly from the definition since discIdeal U′ contains the unit −4; recover 1/6 + 1/6 + 1/2 = 5/6. |
+
+## G2a — READY FOR REVIEW: decision note (Claude, 2026-10-01)
+
+**Findings.**
+- Our Mathlib is v4.34.0 (commit `5ed2965`, 2026-09-15); Tau Ceti pins Mathlib master at
+  `b63f6e8` (2026-09-27) with `warningAsError = true`. The two are 12 days apart.
+- Tau Ceti already has B1: `TauCeti/NumberTheory/LocalField/FiniteExtension/Basic.lean`
+  (PR #7058, merged 2026-09-17; PR #5491 was closed as a duplicate of it). It gives, for a
+  finite extension `M` of a local field `K`: the spectral-norm normed field, its valuative
+  relation, `finiteExtension_valuativeExtension`, `finiteExtension_isValuativeTopology`,
+  `finiteExtension_isNonarchimedeanLocalField`, uniqueness of the extended valuation, Galois
+  invariance of the valuation, and `integerRing_eq_integralClosure` (`𝒪[M]` is the integral
+  closure of `𝒪[K]`) — the last is exactly G2d. It depends on Tau Ceti's own
+  `NormalizedValuation.lean` (557 lines), `ValuativeRel/Extension.lean`, `RootMonic.lean`.
+  Tau Ceti also has `LocalField/InertiaDegree.lean`, `RamificationIndex.lean`,
+  `FiniteExtension/IntermediateField.lean`, `FiniteExtension/Tower.lean` (relevant to G2b–G2c).
+- The MassFormula author's TauCetiRoadmap PR #226 (open, awaiting review) restates the mass
+  formula inside Tau Ceti, depending on roadmap #189 (local fields and ramification); it cites
+  the MassFormula repository as a source and does not plan to upstream its code.
+
+**Decision: (B) port, with the dependency shrunk to Mathlib.** Depending on Tau Ceti (A) would
+force Mathlib master, re-porting the MassFormula compatibility patch, and `warningAsError`; the
+refactor (C) is unnecessary because (B) works. The port
+[LocalFieldExtension.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/GeneralMassFormula/LocalFieldExtension.lean)
+replaces Tau Ceti's normalized absolute value by Mathlib's `Valued.toNormedField` of the rank-one
+valuation, so it needs no Tau Ceti helper file: ~240 lines, builds in 19 s, standard axioms.
+
+**Deliverable (the proof of concept is general, not only `U'/ℚ₃`).** For any local field `K`
+and finite extension `M`: `nontriviallyNormedField K`, `extNormedField K M` (spectral norm),
+`extNormedField_norm_algebraMap`, `ext_completeSpace`, `ext_isUniformAddGroup`,
+`extValuativeRel K M`, `ext_valuativeExtension : ValuativeExtension K M`,
+`ext_isValuativeTopology`, `ext_isNontrivial`, and
+`ext_isNonarchimedeanLocalField : @IsNonarchimedeanLocalField M _ (extValuativeRel K M)
+(extTopology K M)`; `isNonarchimedeanLocalField_intermediateField` instantiates it for every
+finite subextension of `SeparableClosure K`, checked on `ℚ₃`. Usage in G4:
+`letI := extValuativeRel K K_f; letI := extUniformSpace K K_f; haveI := ext_isUniformAddGroup K K_f;
+haveI := ext_isNonarchimedeanLocalField K K_f`, after which MassFormula's theorems apply over `K_f`.
+
+**Consequences for the plan.** G2d becomes a port of the second half of the same Tau Ceti file
+(`finiteExtensionNormedField_norm_le_one_iff` … `integerRing_eq_integralClosure`), plus
+`Valuation.le_one_of_root_monic` from `RootMonic.lean` (pure algebra): roughly 250 lines, no new
+mathematics. G2b–G2c should start by checking the Tau Ceti files named above.
 
 ## Revised ordering and risk notes (Claude, 2026-10-01)
 
