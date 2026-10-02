@@ -51,9 +51,10 @@ exactly the quadratic isomorphism classes. The general mass formula is
 now the goal; the $5/6$ calculation will test it afterward, including the
 remaining certifications $d(U')=0$ and $w(U')=2$.
 
-**Current (G1):** generalize the embedding count: for any finite separable
-extension, the number of embedded copies times the number of automorphisms
-is its degree. The active goal, natural-language proof, and references are in
+**Current (G2e):** G1 and G2a–G2d are complete. Establish compatibility of the
+tower K ⊆ K_f ⊆ E and prove that f(E/K) = f exactly when E/K_f is totally
+ramified; under these conditions, [E : K_f] = e(E/K). The active goal,
+natural-language proof, and references are in
 [current-milestone.md](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/current-milestone.md).
 
 - use a statement from imported mass formula, specifying its hypotheses, summation class, and weights. Check what is already proved in the repo and what assumptions we still need to establish.
