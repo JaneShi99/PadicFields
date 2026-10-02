@@ -55,9 +55,12 @@ is spiked immediately after G1 instead of being left inside G2.
 
 **Why before G2c.** Uniqueness of the unramified field and the inclusion `K_f ≤ E` are proved
 by Hensel's lemma for roots modulo the maximal ideal of the integers of `E`. With G2a + G2d, the
-integers of `E` are `𝒪[E]` for a local-field structure on `E`, so Mathlib's
-`HenselianLocalRing 𝒪[E]`, `IsDiscreteValuationRing 𝒪[E]` and `Finite 𝓀[E]` are available for
-free; doing G2c first would have meant re-proving these for `integralClosure 𝒪[K] E` by hand.
+integers of `E` are `𝒪[E]` for the local-field structure supplied by G2a. With its compatible
+uniform structure, Mathlib provides `IsDiscreteValuationRing 𝒪[E]`, `Finite 𝓀[E]` and
+`IsAdicComplete 𝓂[E] 𝒪[E]`. Adic completeness supplies `HenselianRing 𝒪[E] 𝓂[E]` via
+`IsAdicComplete.henselianRing`, so G2c can use `HenselianRing.is_henselian` directly.
+`HenselianLocalRing 𝒪[E]` is not installed automatically; that interface would need a short
+bridge if required.
 
 **Deliverable** [BaseCompatibility.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/GeneralMassFormula/BaseCompatibility.lean)
 (port of the second half of Tau Ceti's `FiniteExtension/Basic.lean`, with Mathlib's
