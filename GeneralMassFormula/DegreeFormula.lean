@@ -167,6 +167,28 @@ theorem inertiaDeg_pos : 0 < (maximalIdealAbove E).inertiaDeg 𝒪[K] :=
   Nat.pos_of_ne_zero fun h => Module.finrank_pos.ne'
     (by rw [← ramificationIdx_mul_inertiaDeg E, h, mul_zero])
 
+instance isMaximal_maximalIdealAbove : (maximalIdealAbove E).IsMaximal := by
+  rw [maximalIdealAbove_eq]
+  exact IsLocalRing.maximalIdeal.isMaximal _
+
+instance liesOver_maximalIdealAbove : (maximalIdealAbove E).LiesOver 𝓂[K] :=
+  ⟨(IsLocalRing.maximalIdeal.isMaximal _).eq_of_le
+    (Ideal.comap_ne_top _ (isMaximal_maximalIdealAbove E).ne_top)
+    (Ideal.le_comap_map.trans (Ideal.comap_mono (I_le_maximalIdealAbove E)))⟩
+
+set_option synthInstance.maxHeartbeats 400000 in
+-- Instance search in `B ⧸ M`, a quotient of an `integralClosure` subtype, is expensive.
+/-- The residue field of `E` has dimension `f(E/K)` over that of `K`. -/
+theorem finrank_quotient_maximalIdealAbove :
+    Module.finrank (𝒪[K] ⧸ 𝓂[K]) (B E ⧸ maximalIdealAbove E) =
+      (maximalIdealAbove E).inertiaDeg 𝒪[K] :=
+  (Ideal.inertiaDeg_eq_of_isMaximal _ _).symm
+
+set_option synthInstance.maxHeartbeats 400000 in
+-- Instance search in `B ⧸ M`, a quotient of an `integralClosure` subtype, is expensive.
+instance : Module.Finite (𝒪[K] ⧸ 𝓂[K]) (B E ⧸ maximalIdealAbove E) :=
+  Module.finite_of_finrank_pos (by rw [finrank_quotient_maximalIdealAbove]; exact inertiaDeg_pos E)
+
 /-- A finite extension is totally ramified exactly when its residue degree is `1`. -/
 theorem isTotallyRamified_iff_inertiaDeg_eq_one :
     IsTotallyRamified E ↔ (maximalIdealAbove E).inertiaDeg 𝒪[K] = 1 := by

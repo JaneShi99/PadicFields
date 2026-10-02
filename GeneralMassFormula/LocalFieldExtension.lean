@@ -69,6 +69,12 @@ theorem normedField_norm_le_iff (x y : K) :
   letI := rankOne K
   Valued.toNormedField.norm_le_iff
 
+theorem normedField_norm_le_one_iff (x : K) :
+    letI := normedField K
+    ‖x‖ ≤ 1 ↔ valuation K x ≤ 1 :=
+  letI := rankOne K
+  Valued.toNormedField.norm_le_one_iff
+
 theorem normedField_norm_lt_one_iff (x : K) :
     letI := normedField K
     ‖x‖ < 1 ↔ valuation K x < 1 :=
