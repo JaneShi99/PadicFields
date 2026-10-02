@@ -1,7 +1,7 @@
 name = "PadicFields"
 version = "0.1.0"
 keywords = ["math"]
-defaultTargets = ["PadicFields"]
+defaultTargets = ["PadicFields", "GeneralMassFormula"]
 
 [leanOptions]
 pp.unicode.fun = true # pretty-prints `fun a ↦ b`
@@ -11,6 +11,9 @@ maxSynthPendingDepth = 3
 
 [[lean_lib]]
 name = "PadicFields"
+
+[[lean_lib]]
+name = "GeneralMassFormula"
 
 [[require]]
 name = "MassFormula"

@@ -94,6 +94,15 @@ Haar-measure core of `First.lean`, so scope it before choosing;
 (3) produce a proof of concept: `IsNonarchimedeanLocalField` for one
 explicit finite extension.
 
+**Implementation location.** The general theory lives in its own Lean
+library `GeneralMassFormula` (directory `GeneralMassFormula/`, root module
+`GeneralMassFormula.lean`, registered in `lakefile.toml`, namespace
+`GeneralMassFormula`), one file per step as listed in
+`GeneralMassFormula/README.md` (G1 = `EmbeddingCount.lean`, …). It imports
+the base-independent lemmas of `PadicFields` where needed; the numbered
+`PadicFields/exampleN.lean` chain stays the `ℚ₃` example and is not touched
+except as the G6 test case.
+
 **Other adjustments.** G3 is split because `MassFormula` characterizes d
 only for totally ramified L via an Eisenstein generator
 (`discIdeal_eq_span`, `associated_pow_d`); the general "discIdeal =
