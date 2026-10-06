@@ -15,7 +15,7 @@ numbered `PadicFields/exampleN.lean` chain of the quadratic `ℚ₃` example.
 | G2c | `Unramified.lean` (the embedded unramified `K_f`) |
 | G2d | `BaseCompatibility.lean` (`𝒪[K_f] = integers K_f`, `q(K_f) = q^f`) |
 | G3a | `Discriminant.lean` (`discIdeal` = discriminant of an integral basis) |
-| G3b | `DiscriminantScaling.lean` (`d(E/K) = f d(E/K_f)`) |
+| G3b | `DiscriminantTower.lean` (general algebra: the tower formula for discriminants, reduction modulo the maximal ideal, multiplicities in a DVR) and `DiscriminantScaling.lean` (`d(E/K) = f d(E/K_f)`) |
 | G4 | `Transport.lean` (Serre over `K_f` moved to the `(e, f)` partition over `K`) |
 | G5 | `Partition.lean` (the partition formula and its degree-`n` sum) |
 | G6 | `QuadraticTest.lean` (`ℚ₃`, `n = 2`: `5/6`) |

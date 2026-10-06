@@ -4,6 +4,10 @@ import GeneralMassFormula.DegreeFormula
 import GeneralMassFormula.BaseCompatibility
 import GeneralMassFormula.Unramified
 import GeneralMassFormula.Tower
+import GeneralMassFormula.Discriminant
+import GeneralMassFormula.DiscriminantTower
+import GeneralMassFormula.DiscriminantScaling
+import GeneralMassFormula.Transport
 
 /-!
 # The general mass formula for extensions of a local field

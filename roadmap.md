@@ -51,10 +51,9 @@ exactly the quadratic isomorphism classes. The general mass formula is
 now the goal; the $5/6$ calculation will test it afterward, including the
 remaining certifications $d(U')=0$ and $w(U')=2$.
 
-**Current (G2e):** G1 and G2a–G2d are complete. Establish compatibility of the
-tower K ⊆ K_f ⊆ E and prove that f(E/K) = f exactly when E/K_f is totally
-ramified; under these conditions, [E : K_f] = e(E/K). The active goal,
-natural-language proof, and references are in
+**Current (G4):** G1–G3 are complete; G4 awaits review. Its fixed target is
+transporting Serre's formula over K_f and proving the embedded (e,f) partition
+mass. G4–G6 are fixed under the user-approved roadmap contract in
 [current-milestone.md](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/current-milestone.md).
 
 - use a statement from imported mass formula, specifying its hypotheses, summation class, and weights. Check what is already proved in the repo and what assumptions we still need to establish.
@@ -75,6 +74,7 @@ Milestones for generalizing part 1 and part 2:
 
 ### Workflow: one milestone at a time
 
+- G4–G6 may not be added to, split, renamed, weakened, or replaced without the user's explicit approval. Helper lemmas and multiple sessions remain within the current milestone; partial work stays IN PROGRESS. Every handoff repeats this rule.
 - GPT prepares the current goal, assumptions, natural-language proof, and useful references. Claude chooses the Lean implementation.
 - Claude implements one current step and reports its Lean-check result. The user brings the result back to GPT for review.
-- GPT checks that the statement and proof match the intended mathematics, then prepares the next bounded step. Require Lean checking without `sorry` or added axioms before moving on.
+- GPT checks the proof and roadmap diff against the fixed targets; unauthorized subdivisions or weakened targets must be corrected before acceptance. Only after the full milestone is accepted does the next existing milestone become current. Require reported Lean checking without `sorry` or added axioms before moving on.
