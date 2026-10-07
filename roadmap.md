@@ -43,17 +43,19 @@ Milestones for part 1:
 
 Milestones for part 2:
 
-Progress for our $p=3$, $n=2$ example: the quadratic classification is
-reviewed and complete. `Example11` proves completeness of the ramified
-partition, `Example14` proves uniqueness in the unramified partition,
-and `Example15.existsUnique_algEquiv` proves that our three fields are
-exactly the quadratic isomorphism classes. The general mass formula is
-now the goal; the $5/6$ calculation will test it afterward, including the
-remaining certifications $d(U')=0$ and $w(U')=2$.
+Progress for our $p=3$, $n=2$ example: the existing quadratic classification,
+the general mass formula, and the three certified weights summing to $5/6$
+are reviewed and complete (G1–G6, accepted through 2026-10-07).
+`Example15.existsUnique_algEquiv` proves the classification using the
+ramified mass argument and unramified uniqueness. G6 uses that classification
+to compare the weights with the general formula; it does not derive the
+classification from the full $5/6$ mass.
 
-**Current (G4):** G1–G3 are complete; G4 awaits review. Its fixed target is
-transporting Serre's formula over K_f and proving the embedded (e,f) partition
-mass. G4–G6 are fixed under the user-approved roadmap contract in
+**Current: the existing Part 2 completeness requirement below.** Prove the
+reusable implication from matching mass to completeness, then apply it to our
+three fields using $5/6$, without assuming their earlier classification.
+This remains pending before Sage automation. G4–G6 retain their accepted scope;
+the goal and natural-language proof are in the current handoff in
 [current-milestone.md](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/current-milestone.md).
 
 - use a statement from imported mass formula, specifying its hypotheses, summation class, and weights. Check what is already proved in the repo and what assumptions we still need to establish.
@@ -62,7 +64,7 @@ mass. G4–G6 are fixed under the user-approved roadmap contract in
 - assuming the automorphism-group orders, write out the candidate fields' weighted sum and simplify it exactly; keep this calculation conditional until the orders are proved.
 - then figure out automorphism-group orders. For $x^2+3$ and $x^2+6$, start by showing that identity and conjugation are the only $\mathbb Q_3$-automorphisms, so each group has order $2$. Check existing Lean results before proving anything new.
 - substitute the proved orders into the sum and compare it with the predicted total mass. Use the theorem's full weights, not just reciprocal automorphism-group orders unless those are the prescribed weights.
-- once the masses agree, combine this with Part 1's pairwise non-isomorphism, class membership, and positivity of the weights to conclude completeness in that class.
+- once the masses agree, combine this with Part 1's pairwise non-isomorphism, class membership, and positivity of the weights to conclude completeness in that class. **CURRENT — pending for the full three-field list via $5/6$:** the completeness implication and its application are one goal; the candidate list must not already be assumed complete.
 
 Milestones for generalizing part 1 and part 2:
 

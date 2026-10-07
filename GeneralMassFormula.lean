@@ -9,6 +9,7 @@ import GeneralMassFormula.DiscriminantTower
 import GeneralMassFormula.DiscriminantScaling
 import GeneralMassFormula.Transport
 import GeneralMassFormula.Partition
+import GeneralMassFormula.QuadraticTest
 
 /-!
 # The general mass formula for extensions of a local field

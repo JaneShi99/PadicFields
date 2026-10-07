@@ -1,4 +1,4 @@
-# General mass formula — current Step G5
+# General mass formula — G1–G6 complete; current goal: completeness from mass
 
 ## Fixed roadmap contract — user instruction (2026-10-02)
 
@@ -54,15 +54,78 @@ This is the agreed design: prove the reduction once, then certify each
 Frobenius-twist lists. The embedded-field counting argument below accounts
 for the same factor 1/f as the Frobenius-orbit argument.
 
-The quadratic classification is already complete:
-`Example15.existsUnique_algEquiv` proves that every quadratic extension
-of Q₃ is isomorphic to exactly one of K′, L′, U′. The general theorem comes
-first; afterward, the three fields will test its specialization. In that
-test, d(U′) = 0 and w(U′) = 2 remain to be certified explicitly.
+The existing quadratic classification, general theorem, and quadratic mass test
+are complete. G6 also certifies d(U′) = 0 and w(U′) = 2. Its representative-set
+proof uses `Example15.existsUnique_algEquiv`, so its mass comparison does not
+establish completeness from the full 5/6 mass. That implication is the outstanding
+Part 2 requirement of `roadmap.md`, recorded as the current handoff below.
+
+## Current handoff — completeness from matching mass (existing roadmap goal)
+
+**Status: CURRENT — PENDING.** G1–G6 are accepted as written. The final Part 2
+bullet of [roadmap.md](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/roadmap.md)
+already requires matching mass, membership, distinctness, and positive weights
+to imply completeness. This handoff records that unfinished requirement; it does
+not reopen or subdivide G4–G6. Sage automation follows this goal.
+
+### Goal
+
+For a local field K, let C be a finite set of finite separable extensions in the
+class being counted (a fixed positive degree n, or a fixed positive (e,f) partition).
+Write m(E) = 1/(w_K(E) q^{d_K(E)}). If the candidates are pairwise non-isomorphic
+and their certified weights sum to the expected mass T, prove that every extension
+in the class is K-isomorphic to exactly one member of C. T is supplied by G5:
+\(\sum_{f\mid n}1/(f q^{n-f})\) for degree n, or \(1/(f q^{f(e-1)})\) for a partition.
+Candidate completeness is a conclusion, not a hypothesis.
+
+Apply this criterion to C = {K′, L′, U′}: the certified weights sum to 5/6, so every
+quadratic subextension of the separable closure of Q₃ is isomorphic to exactly one
+of them. The reusable implication and this application form one indivisible goal.
+
+### Natural-language proof
+
+1. Choose a complete set R of representatives of the counted isomorphism classes,
+   independently of C. The general mass theorem gives total mass T over R, with T finite.
+2. Match each candidate to its representative in R. Pairwise non-isomorphism makes
+   this map injective, and invariance of w and d preserves weights. Its finite image
+   therefore has mass T.
+3. A missing class would have a representative r outside that image. Its weight is
+   strictly positive: w(r) is a positive finite automorphism count, q > 1, and d(r)
+   is a natural number. Adding r gives a finite subsum strictly greater than T,
+   contradicting that the full sum over R is T. This needs no finiteness assumption
+   on the whole set of classes.
+4. Thus C is complete; pairwise non-isomorphism gives uniqueness. For Q₃, use the
+   already certified candidate sum 1/6 + 1/6 + 1/2 and the independently specialized
+   degree-2 target 1/3 + 1/2 = 5/6.
+
+### Proof boundary and useful references
+
+The new completeness proof must not depend on `Example15.existsUnique_algEquiv`,
+`Example14.nonempty_algEquiv_U'`, `Example11.sigma_eq`, or G6's representative-set
+and mass-total lemmas that use that classification. In particular,
+`QuadraticTest.tsum_degree_two` already assumes the list is complete through
+`isDegreeRepresentativeSet`; it cannot establish that completeness. Reusing the
+proved general mass formula, including its general unramified-field theory, is
+intended. This concerns theorem dependencies, not merely importing a file.
+
+- `GeneralMassFormula/Partition.lean`: representative-set definitions, existence
+  for partition representatives, invariance of w, and both G5 mass formulas.
+  Representatives for the degree-n class can likewise be chosen independently of C.
+- `GeneralMassFormula/EmbeddingCount.lean`: positive finite automorphism counts;
+  `GeneralMassFormula/Discriminant.lean`: invariance of d under K-isomorphism.
+- `GeneralMassFormula/QuadraticTest.lean`: the independent candidate calculation
+  `sum_discWeight`, the arithmetic target `sum_divisors_two`, and the certified
+  unramified invariants. Earlier examples supply candidate degrees and pairwise
+  non-isomorphism.
+
+Completion requires the reusable implication and the quadratic classification via
+5/6 with the stated proof dependence. Lean organization and proof choices are left
+to Claude. The existing embedded-field setting suffices; an abstract-extension
+wrapper and Sage work are outside this current goal.
 
 ## Steps and status
 
-G1 is COMPLETE (accepted 2026-10-01, `GeneralMassFormula/EmbeddingCount.lean`); G2a, G2b and G2d are COMPLETE (accepted 2026-10-01); G2c is COMPLETE (accepted 2026-10-01, `GeneralMassFormula/Unramified.lean`); G2e is COMPLETE (accepted 2026-10-02, `GeneralMassFormula/Tower.lean`); G3a is COMPLETE (accepted 2026-10-02, `GeneralMassFormula/Discriminant.lean`); G3b is COMPLETE (accepted 2026-10-02, `GeneralMassFormula/DiscriminantTower.lean` and `DiscriminantScaling.lean`); G4 is COMPLETE (accepted 2026-10-06, `GeneralMassFormula/Transport.lean`); G5 is READY FOR REVIEW (2026-10-06, `GeneralMassFormula/Partition.lean`). The ordering below follows the risk assessment of
+G1 is COMPLETE (accepted 2026-10-01, `GeneralMassFormula/EmbeddingCount.lean`); G2a, G2b and G2d are COMPLETE (accepted 2026-10-01); G2c is COMPLETE (accepted 2026-10-01, `GeneralMassFormula/Unramified.lean`); G2e is COMPLETE (accepted 2026-10-02, `GeneralMassFormula/Tower.lean`); G3a is COMPLETE (accepted 2026-10-02, `GeneralMassFormula/Discriminant.lean`); G3b is COMPLETE (accepted 2026-10-02, `GeneralMassFormula/DiscriminantTower.lean` and `DiscriminantScaling.lean`); G4 is COMPLETE (accepted 2026-10-06, `GeneralMassFormula/Transport.lean`); G5 is COMPLETE (accepted 2026-10-07, `GeneralMassFormula/Partition.lean`); G6 is COMPLETE (accepted 2026-10-07, `GeneralMassFormula/QuadraticTest.lean`). The ordering below follows the risk assessment of
 2026-10-01 (see "Revised ordering and risk notes"): the one item that can
 sink the approach — a local-field structure on the unramified base K_f —
 is spiked immediately after G1 instead of being left inside G2.
@@ -78,10 +141,48 @@ is spiked immediately after G1 instead of being left inside G2.
 | G3a | COMPLETE | General discriminant: discIdeal L is generated by the discriminant of any 𝒪[K]-basis of integers L (all finite L, not only totally ramified), and is invariant under K-isomorphism. Reusable for d-certificates. |
 | G3b | COMPLETE | Scaling: d(E/K) = f d(E/K_f) via the tower formula and v_K ∘ N_{K_f/K} = f v_{K_f} for unramified K_f/K. |
 | G4 | COMPLETE | Transport the embedded-field version of Serre over K_f to the (e,f) partition over K, including the correspondence between the ambient separable closures and invariance of c, d, w. Depends on G2a–G2e. |
-| G5 | **READY FOR REVIEW** | Regroup embedded fields into K-isomorphism classes via G1 and deduce the partition formula and its degree-n sum. |
-| G6 | LATER | Specialize to Q₃, n = 2: w(U′) = 2 is `Example9.natCard_algEquiv_eq_two`; d(U′) = 0 follows directly from the definition since discIdeal U′ contains the unit −4; recover 1/6 + 1/6 + 1/2 = 5/6. |
+| G5 | COMPLETE | Regroup embedded fields into K-isomorphism classes via G1 and deduce the partition formula and its degree-n sum. |
+| G6 | COMPLETE | Specialize to Q₃, n = 2: w(U′) = 2 is `Example9.natCard_algEquiv_eq_two`; d(U′) = 0 follows directly from the definition since discIdeal U′ contains the unit −4; recover 1/6 + 1/6 + 1/2 = 5/6. |
 
-## G5 — READY FOR REVIEW: the partition mass over `K`-isomorphism classes and the degree-`n` sum (Claude, 2026-10-06)
+## G6 — COMPLETE: the test on the quadratic extensions of `ℚ₃` (Claude, accepted 2026-10-07)
+
+G6 is indivisible; no replacement or subsidiary roadmap milestones were created.
+
+**Deliverable** [QuadraticTest.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/GeneralMassFormula/QuadraticTest.lean)
+(namespace `GeneralMassFormula.QuadraticTest`), on the three fields `K' = ℚ₃(√−3)`,
+`L' = ℚ₃(√−6)`, `U' = ℚ₃(√−1)` of `PadicFields` (Examples 2 and 12).
+
+- **Certified invariants.** `K'`, `L'`: `e = 2, f = 1` (Example 2), `d = 1` (Example 8),
+  `w = 2` (Example 9), weights `1/6` (`Example10.discWeight_K'`, `discWeight_L'`). `U'`:
+  `e = 1, f = 2` (Example 13); new here, `w_U' : w U' = 2` (`Example9.natCard_algEquiv_eq_two`)
+  and **`d_U' : d U' = 0`**: by G3a `discIdeal U'` is generated by the discriminant of an integral
+  basis, which is a unit by G3b's `isUnit_discr_of_isMaximal_map` because `𝓂 B` is maximal
+  (`Example13.isMaximal_I`); so `discIdeal U' = ⊤` (`discIdeal_U'`) and the multiplicity is `0`.
+  Hence the weight `discWeight_U' : 1 / (w U' · 3^{d U'}) = 1/2`.
+- **Membership and representatives.** `K', L' ∈ partition ℚ₃ 2 1`, `U' ∈ partition ℚ₃ 1 2`;
+  `isDegreeRepresentativeSet : IsDegreeRepresentativeSet ℚ₃ 2 {K', L', U'}` (this is
+  `Example15.existsUnique_algEquiv`); `isPartitionRepresentativeSet_ramified` for `{K', L'}` and
+  the `(2, 1)` partition and `isPartitionRepresentativeSet_unramified` for `{U'}` and the
+  `(1, 2)` partition (a quadratic extension is isomorphic to exactly one of the three, and the
+  residue degree, a `ℚ₃`-isomorphism invariant, excludes the wrong partition).
+- **Partition totals from the general theorem (G5).** `tsum_ramified : ∑' M : {K', L'},
+  1 / (w M · q^{d M}) = 1/3` and `tsum_unramified : ∑' M : {U'}, … = 1/2`, with `q ℚ₃ = 3`
+  (`Example8.q_eq`); these match the certified weights `1/6 + 1/6` (`Example10.sum_discWeight`,
+  `sum_discWeight_ramified_eq_tsum`) and `1/2` (`discWeight_U'`).
+- **Total `5/6`.** From the general theorem: **`tsum_degree_two : ∑' M : {K', L', U'},
+  1 / (w M · q^{d M}) = 5/6`**, the degree-2 sum `∑_{f ∣ 2} 1 / (f · 3^{2 − f}) = 1/3 + 1/2`
+  (`sum_divisors_two`). From the certified weights: **`sum_discWeight : ∑ E ∈ {K', L', U'},
+  1 / (w E · 3^{d E}) = 1/6 + 1/6 + 1/2 = 5/6`**. And the two are the same sum
+  (`sum_discWeight_eq_tsum`), so the general theorem is confirmed on the quadratic
+  extensions of `ℚ₃`.
+
+Lean check: `lake build` passes with no `sorry`; `#print axioms` on every declaration of the
+file shows only `propext`, `Classical.choice`, `Quot.sound`.
+
+G1–G6 are implemented and accepted. The broader roadmap still requires completeness
+from matching mass; see the current handoff above.
+
+## G5 — COMPLETE: the partition mass over `K`-isomorphism classes and the degree-`n` sum (Claude, accepted 2026-10-07)
 
 G5 is indivisible; no replacement or subsidiary roadmap milestones were created.
 
@@ -586,16 +687,16 @@ choices are left to Claude.
 
 ## Coordination
 
-Claude implements the whole of G5, using helper lemmas and multiple sessions as needed.
-Every handoff must include: “G5 is indivisible; do not create replacement or subsidiary
-roadmap milestones. Keep it IN PROGRESS until the partition mass over K-isomorphism classes
-and its degree-n sum are proved.”
+The current handoff is the outstanding Part 2 requirement: completeness from matching
+mass, followed by its application to the three quadratic fields via 5/6. G1–G6 stay COMPLETE.
+Every handoff must include: “The completeness implication and its 5/6 application are one
+indivisible goal; do not create replacement or subsidiary roadmap milestones. Partial work
+stays IN PROGRESS until both are proved without assuming the candidate list is complete.”
 
-Claude reports the statements added, changed files, remaining obligations, and Lean-check
-result. Mark G5 READY FOR REVIEW only when the full target is implemented. GPT checks the
-proof and roadmap diff against the fixed roadmap contract above, trusting the reported Lean
-check without running the toolchain. After acceptance, G5 becomes COMPLETE and the next
-existing milestone, G6, becomes current. The user handles commits.
+Claude reports the statements added, changed files, remaining obligations, proof dependencies,
+and Lean-check result. GPT reviews the full goal and roadmap changes, taking the reported
+compilation as given. This requirement remains open until that review accepts it; Sage
+automation follows afterward. The user handles commits.
 
 ## Completed quadratic example — reference
 
