@@ -8,6 +8,7 @@ import GeneralMassFormula.Discriminant
 import GeneralMassFormula.DiscriminantTower
 import GeneralMassFormula.DiscriminantScaling
 import GeneralMassFormula.Transport
+import GeneralMassFormula.Partition
 
 /-!
 # The general mass formula for extensions of a local field
