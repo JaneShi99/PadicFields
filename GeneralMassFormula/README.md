@@ -19,6 +19,7 @@ numbered `PadicFields/exampleN.lean` chain of the quadratic `ℚ₃` example.
 | G4 | `Transport.lean` (Serre over `K_f` moved to the `(e, f)` partition over `K`) |
 | G5 | `Partition.lean` (the partition formula and its degree-`n` sum) |
 | G6 | `QuadraticTest.lean` (`ℚ₃`, `n = 2`: `5/6`) |
+| Part 2 completeness | `Completeness.lean` (completeness from matching mass; the quadratic classification of `ℚ₃` from `5/6`) |
 
 - Results needed from the example chain (e.g. the base-independent locality lemmas of
   `PadicFields.Example15`) are imported from `PadicFields`; nothing in `PadicFields` imports this

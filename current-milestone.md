@@ -1,4 +1,4 @@
-# General mass formula — G1–G6 complete; current goal: completeness from mass
+# General mass formula — G1–G6 complete; current goal: completeness from mass (READY FOR REVIEW)
 
 ## Fixed roadmap contract — user instruction (2026-10-02)
 
@@ -62,11 +62,66 @@ Part 2 requirement of `roadmap.md`, recorded as the current handoff below.
 
 ## Current handoff — completeness from matching mass (existing roadmap goal)
 
-**Status: CURRENT — PENDING.** G1–G6 are accepted as written. The final Part 2
+**Status: READY FOR REVIEW (Claude, 2026-10-07).** G1–G6 are accepted as written. The final Part 2
 bullet of [roadmap.md](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/roadmap.md)
 already requires matching mass, membership, distinctness, and positive weights
 to imply completeness. This handoff records that unfinished requirement; it does
 not reopen or subdivide G4–G6. Sage automation follows this goal.
+
+### Implementation — READY FOR REVIEW (Claude, 2026-10-07)
+
+The completeness implication and its `5/6` application are one indivisible goal; no
+replacement or subsidiary roadmap milestones were created.
+
+**Deliverable** [Completeness.lean](/Users/Janes99/Desktop/LEAN-stuff/PadicFields/GeneralMassFormula/Completeness.lean).
+
+- **The criterion** (section "The criterion", for a local field `K`):
+  - `mem_of_sum_eq_tsum`: in `ℝ≥0∞`, if every term of a family is positive, the total is finite,
+    and a finite subfamily already has the total as its sum, then the subfamily is the whole
+    family (a missing term would make a finite subsum exceed the total:
+    `ENNReal.sum_le_tsum`, `ENNReal.add_le_add_iff_right`). No finiteness of the family is
+    assumed.
+  - `weight_pos`: `0 < 1 / (w E · q^{d E})` for every subextension (the denominator is a finite
+    natural number; no finite-dimensionality is needed); `weight_eq_of_algEquiv`: the weight is
+    a `K`-isomorphism invariant (G5's `w_eq_of_algEquiv`, G3a's `d_eq_of_algEquiv`).
+  - **`existsUnique_of_sum_eq_tsum`**: for a class `S` with a set `R` of representatives
+    (`∀ E ∈ S, ∃! M, M ∈ R ∧ Nonempty (E ≃ₐ[K] M)`) of total mass `T ≠ ⊤`, and a finite set
+    `C ⊆ S` of pairwise non-isomorphic candidates whose weights sum to `T`: every `E ∈ S` is
+    `K`-isomorphic to exactly one member of `C`. Proof: the candidates map injectively into `R`
+    (pairwise non-isomorphism), preserving weights, so the image has mass `T` and is all of `R`
+    by `mem_of_sum_eq_tsum`; uniqueness is pairwise non-isomorphism.
+  - With the masses of G5: `existsUnique_of_sum_eq_degree` (degree `n`, mass
+    `∑_{f ∣ n} 1 / (f q^{n − f})`) and `existsUnique_of_sum_eq_partition` (the `(e, f)`
+    partition, mass `1 / (f q^{f (e − 1)})`), the representative set being chosen independently
+    of the candidates (`exists_representativeSet` for any class closed under isomorphism, hence
+    `exists_isDegreeRepresentativeSet`; G5's `exists_isPartitionRepresentativeSet`); the mass is
+    finite since `f ≠ 0` and `q ≠ 0`.
+- **The application** (namespace `GeneralMassFormula.QuadraticTest`): `K', L', U'` are quadratic
+  (`finrank_eq_two`: Examples 2 and 12) and pairwise non-isomorphic (`eq_of_nonempty_algEquiv`:
+  Part 1's `Example7.isEmpty_algEquiv_K'_L'`/`L'_K'` by Panayi's algorithm, and `Example13`'s
+  ramification-index arguments for `U'`); their certified weights equal the degree-`2` mass
+  (`sum_discWeight_eq_sum_divisors`: G6's `sum_discWeight = 5/6` and `sum_divisors_two = 5/6`,
+  with `q ℚ₃ = 3`). Hence
+  **`existsUnique_algEquiv_of_mass (E) (hE : finrank ℚ₃ E = 2) : ∃! F, F ∈ {K', L', U'} ∧
+  Nonempty (E ≃ₐ[ℚ₃] F)`**, the classification of the quadratic extensions of `ℚ₃` from the
+  mass `5/6`, in the same form as `Example15.existsUnique_algEquiv`. Also the partition
+  versions: `existsUnique_algEquiv_of_mass_ramified` (`{K', L'}` from `1/6 + 1/6 = 1/3`) and
+  `existsUnique_algEquiv_of_mass_unramified` (`{U'}` from `1/2`).
+
+**Proof dependence** (checked mechanically by listing all constants the theorems transitively
+use, see the Lean check below): `existsUnique_algEquiv_of_mass` and the two partition versions
+use none of `Example15.existsUnique_algEquiv`, `Example14.nonempty_algEquiv_U'`,
+`Example11.sigma_eq`, nor G6's `isDegreeRepresentativeSet`, `isPartitionRepresentativeSet_*`,
+`tsum_degree_two`, `tsum_ramified`, `tsum_unramified`, `sum_discWeight_eq_tsum`,
+`sum_discWeight_ramified_eq_tsum`; no constant of `Example15`, `Example14` or `Example11` at
+all. What they use from G6 is `sum_discWeight` (the certified weights, through `d_U'`, `w_U'`,
+`discWeight_U'`, `K'_ne_U'`, `L'_ne_U'`), `sum_divisors_two`, `K'_mem_partition`,
+`L'_mem_partition`, `U'_mem_partition`, and `Example10.sum_discWeight`, `discWeight_K'`,
+`discWeight_L'`, `K'_ne_L'`.
+
+Lean check: `lake build` passes with no `sorry`; `#print axioms` on every declaration of the
+file shows only `propext`, `Classical.choice`, `Quot.sound`; the dependency listing above was
+produced by a Lean metaprogram over the compiled environment.
 
 ### Goal
 
