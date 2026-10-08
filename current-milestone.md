@@ -108,20 +108,36 @@ replacement or subsidiary roadmap milestones were created.
   versions: `existsUnique_algEquiv_of_mass_ramified` (`{K', L'}` from `1/6 + 1/6 = 1/3`) and
   `existsUnique_algEquiv_of_mass_unramified` (`{U'}` from `1/2`).
 
-**Proof dependence** (checked mechanically by listing all constants the theorems transitively
-use, see the Lean check below): `existsUnique_algEquiv_of_mass` and the two partition versions
-use none of `Example15.existsUnique_algEquiv`, `Example14.nonempty_algEquiv_U'`,
-`Example11.sigma_eq`, nor G6's `isDegreeRepresentativeSet`, `isPartitionRepresentativeSet_*`,
-`tsum_degree_two`, `tsum_ramified`, `tsum_unramified`, `sum_discWeight_eq_tsum`,
-`sum_discWeight_ramified_eq_tsum`; no constant of `Example15`, `Example14` or `Example11` at
-all. What they use from G6 is `sum_discWeight` (the certified weights, through `d_U'`, `w_U'`,
-`discWeight_U'`, `K'_ne_U'`, `L'_ne_U'`), `sum_divisors_two`, `K'_mem_partition`,
-`L'_mem_partition`, `U'_mem_partition`, and `Example10.sum_discWeight`, `discWeight_K'`,
-`discWeight_L'`, `K'_ne_L'`.
+**Proof dependence** (audited mechanically; script `scripts/DependencyAudit.lean`, result
+`scripts/dependency-audit.md`, run with `lake env lean scripts/DependencyAudit.lean` after
+`lake build`). The walk follows every constant reachable from the statement and the proof of a
+theorem, transitively through theorem proofs, definitions, instances and auxiliary lemmas
+(about 56,000 constants for `existsUnique_algEquiv_of_mass`); no constant without a readable
+body was met, other than axioms.
+
+- *Forbidden, none reachable* from `existsUnique_algEquiv_of_mass`, its two partition versions,
+  and the general criteria: `Example15.existsUnique_algEquiv`, `Example14.nonempty_algEquiv_U'`,
+  `Example11.sigma_eq`, and G6's `isDegreeRepresentativeSet`,
+  `isPartitionRepresentativeSet_*`, `tsum_degree_two`, `tsum_ramified`, `tsum_unramified`,
+  `sum_discWeight_eq_tsum`, `sum_discWeight_ramified_eq_tsum`. No constant of `Example11` is
+  reachable.
+- *Permitted general lemmas that are reachable* (through the degree formula
+  `ramificationIdx_mul_inertiaDeg` of `DegreeFormula.lean` and G5's mass theorems):
+  `Example14.isPrecomplete_of_basis`, `Example14.mem_smul_top_iff_of_basis`, the
+  `Finite (𝒪[ℚ₃] ⧸ 𝓂[ℚ₃])` instance of Example 14, and `Example15.isLocalRing_of_isIdempotentElem`,
+  `isLocalRing_of_quotient`, `eq_zero_or_eq_one_of_isIdempotentElem`, `isUnit_of_isUnit_mk` —
+  the base-independent completeness and locality lemmas behind `IsLocalRing (B E)`.
+- What is used from G6: `sum_discWeight` (through `d_U'`, `w_U'`, `discWeight_U'`, `K'_ne_U'`,
+  `L'_ne_U'`), `sum_divisors_two`, `K'_mem_partition`, `L'_mem_partition`, `U'_mem_partition`;
+  from Example 10: `sum_discWeight`, `discWeight_K'`, `discWeight_L'`, `K'_ne_L'`.
+
+An earlier version of this note claimed that no constant of Examples 14 and 15 was used; that
+was wrong. The first audit read bodies with `ConstantInfo.value?`, which in Lean v4.34 returns
+`none` for theorems, so it followed statements and definitions only and missed every dependency
+that goes through a proof. The corrected walk reads theorem proofs.
 
 Lean check: `lake build` passes with no `sorry`; `#print axioms` on every declaration of the
-file shows only `propext`, `Classical.choice`, `Quot.sound`; the dependency listing above was
-produced by a Lean metaprogram over the compiled environment.
+file shows only `propext`, `Classical.choice`, `Quot.sound`.
 
 ### Goal
 
