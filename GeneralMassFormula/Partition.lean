@@ -9,7 +9,7 @@ of size `q`.
 
 * **Invariance.** The `(e, f)` partition is closed under `K`-isomorphism
   (`mem_partition_of_algEquiv`): the degree is invariant, and the residue degree is
-  (`PadicFields.Example3.inertiaDeg_eq`), as is `w` (`w_eq_of_algEquiv`).
+  (`PadicFields.Invariants.inertiaDeg_eq`), as is `w` (`w_eq_of_algEquiv`).
 * **Representatives.** `IsPartitionRepresentativeSet K e f R` says that `R` consists of members of
   the partition and that every member of the partition is `K`-isomorphic to exactly one element
   of `R`; such sets exist (`exists_isPartitionRepresentativeSet`), and summing over one is
@@ -59,7 +59,7 @@ omit [IsUniformAddGroup K] in
 theorem mem_partition_of_algEquiv {e f : ℕ} (hE : E ∈ partition K e f) (ψ : E ≃ₐ[K] E') :
     E' ∈ partition K e f :=
   ⟨(finrank_eq_of_algEquiv ψ).symm.trans hE.1,
-    (PadicFields.Example3.inertiaDeg_eq ψ).symm.trans hE.2⟩
+    (PadicFields.Invariants.inertiaDeg_eq ψ).symm.trans hE.2⟩
 
 omit [IsUniformAddGroup K] in
 /-- The isomorphism class of a member of the partition lies in the partition. -/
@@ -225,7 +225,7 @@ theorem isPartitionRepresentativeSet_sep (n : ℕ)
     obtain ⟨M, ⟨hMR, hiso⟩, huniq⟩ := hR.2 E hEn
     refine ⟨M, ⟨⟨hMR, ?_⟩, hiso⟩, fun M' ⟨⟨hM'R, _⟩, hiso'⟩ => huniq M' ⟨hM'R, hiso'⟩⟩
     obtain ⟨ψ⟩ := hiso
-    exact (PadicFields.Example3.inertiaDeg_eq ψ).symm.trans hE.2
+    exact (PadicFields.Invariants.inertiaDeg_eq ψ).symm.trans hE.2
 
 /-- **The degree-`n` mass.** For any set `R` of representatives of the `K`-isomorphism classes of
 the extensions of degree `n > 0`,

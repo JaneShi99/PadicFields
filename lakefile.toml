@@ -1,7 +1,7 @@
 name = "PadicFields"
 version = "0.1.0"
 keywords = ["math"]
-defaultTargets = ["PadicFields", "GeneralMassFormula"]
+defaultTargets = ["PadicFields", "GeneralMassFormula", "Cases"]
 
 [leanOptions]
 pp.unicode.fun = true # pretty-prints `fun a ↦ b`
@@ -9,11 +9,16 @@ relaxedAutoImplicit = false
 weak.linter.mathlibStandardSet = true
 maxSynthPendingDepth = 3
 
+# Reusable libraries: no module of these may import a case module.
 [[lean_lib]]
 name = "PadicFields"
 
 [[lean_lib]]
 name = "GeneralMassFormula"
+
+# Case-specific libraries: one directory per case `(p, n)`, consuming the libraries above.
+[[lean_lib]]
+name = "Cases"
 
 [[require]]
 name = "MassFormula"

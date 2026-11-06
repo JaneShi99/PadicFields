@@ -12,14 +12,15 @@ fields by `(e, f)`. No finiteness or total-ramification hypothesis is needed.
 
 The first section transports ideals, primality, and `Ideal.inertiaDeg` along an arbitrary
 `R`-algebra isomorphism; Mathlib has the corresponding `Ideal.ramificationIdx'_map_eq` but no
-`inertiaDeg` version.
+`inertiaDeg` version. `isEmpty_algEquiv_of_equiv` transports non-isomorphism along identifications
+of two models of each field.
 -/
 
 noncomputable section
 
 open ValuativeRel
 
-namespace PadicFields.Example3
+namespace PadicFields.Invariants
 
 /-! ### Transport along an algebra isomorphism -/
 
@@ -61,6 +62,15 @@ theorem inertiaDeg_map (q : Ideal A) : (Ideal.map f q).inertiaDeg R = q.inertiaD
       (Ideal.comap_symm f.toRingEquiv).symm).toLinearEquiv.finrank_eq
 
 end Transport
+
+/-! ### Transport of non-isomorphism along identifications of two models -/
+
+/-- If `A ≅ A'` and `C ≅ C'`, then `A ≇ C` follows from `A' ≇ C'`. -/
+theorem isEmpty_algEquiv_of_equiv {R A A' C C' : Type*} [CommSemiring R] [Semiring A]
+    [Semiring A'] [Semiring C] [Semiring C'] [Algebra R A] [Algebra R A'] [Algebra R C]
+    [Algebra R C'] (h : IsEmpty (A' ≃ₐ[R] C')) (eA : A ≃ₐ[R] A') (eC : C ≃ₐ[R] C') :
+    IsEmpty (A ≃ₐ[R] C) :=
+  ⟨fun φ => h.false ((eA.symm.trans φ).trans eC)⟩
 
 /-! ### Invariance of `e` and `f` for subextensions of a valued field -/
 
@@ -109,4 +119,6 @@ theorem isEmpty_algEquiv_of_inertiaDeg_ne
       Ideal.inertiaDeg (MassFormula.maximalIdealAbove M) 𝒪[K]) : IsEmpty (L ≃ₐ[K] M) :=
   ⟨fun e => h (inertiaDeg_eq e)⟩
 
-end PadicFields.Example3
+end PadicFields.Invariants
+
+end

@@ -9,38 +9,39 @@ For each audited theorem, the script walks every constant reachable from its sta
 proof — theorem proofs, definitions, instances and auxiliary lemmas, transitively — and reports:
 
 * whether any of the forbidden classification results is reachable;
-* which constants of `PadicFields.Example11`, `Example14`, `Example15` are reachable (the
-  general-purpose completeness and locality lemmas of Examples 14 and 15, used by
-  `GeneralMassFormula.DegreeFormula`, are permitted; the classification results are not);
+* which constants of the case modules holding the earlier classification
+  (`Q3Deg2.RamifiedClassification`, `Q3Deg2.UnramifiedUniqueness`, `Q3Deg2.Classification`,
+  `Q3Deg2.MassTest`) are reachable: none is expected, since the audited case theorems do not even
+  import these modules;
 * the constants whose body is unavailable to the walk (only axioms are expected; anything else
   would make the audit incomplete).
 
 Note: in Lean v4.34, `ConstantInfo.value?` returns `none` for theorems, so a walk based on it
 only sees statements; the walk below matches on `ConstantInfo` directly to read theorem proofs.
 -/
-import GeneralMassFormula.Completeness
+import Cases.Q3Deg2
 
 open Lean
 
 /-- The classification results that must not be used. -/
 def forbidden : List Name :=
-  [``PadicFields.Example15.existsUnique_algEquiv,
-   ``PadicFields.Example14.nonempty_algEquiv_U',
-   ``PadicFields.Example11.sigma_eq,
-   ``GeneralMassFormula.QuadraticTest.isDegreeRepresentativeSet,
-   ``GeneralMassFormula.QuadraticTest.isPartitionRepresentativeSet_ramified,
-   ``GeneralMassFormula.QuadraticTest.isPartitionRepresentativeSet_unramified,
-   ``GeneralMassFormula.QuadraticTest.tsum_degree_two,
-   ``GeneralMassFormula.QuadraticTest.tsum_ramified,
-   ``GeneralMassFormula.QuadraticTest.tsum_unramified,
-   ``GeneralMassFormula.QuadraticTest.sum_discWeight_eq_tsum,
-   ``GeneralMassFormula.QuadraticTest.sum_discWeight_ramified_eq_tsum]
+  [``Q3Deg2.Classification.existsUnique_algEquiv,
+   ``Q3Deg2.UnramifiedUniqueness.nonempty_algEquiv_U',
+   ``Q3Deg2.RamifiedClassification.sigma_eq,
+   ``Q3Deg2.MassTest.isDegreeRepresentativeSet,
+   ``Q3Deg2.MassTest.isPartitionRepresentativeSet_ramified,
+   ``Q3Deg2.MassTest.isPartitionRepresentativeSet_unramified,
+   ``Q3Deg2.MassTest.tsum_degree_two,
+   ``Q3Deg2.MassTest.tsum_ramified,
+   ``Q3Deg2.MassTest.tsum_unramified,
+   ``Q3Deg2.MassTest.sum_discWeight_eq_tsum,
+   ``Q3Deg2.MassTest.sum_discWeight_ramified_eq_tsum]
 
 /-- The audited theorems. -/
 def audited : List Name :=
-  [``GeneralMassFormula.QuadraticTest.existsUnique_algEquiv_of_mass,
-   ``GeneralMassFormula.QuadraticTest.existsUnique_algEquiv_of_mass_ramified,
-   ``GeneralMassFormula.QuadraticTest.existsUnique_algEquiv_of_mass_unramified,
+  [``Q3Deg2.Completeness.existsUnique_algEquiv_of_mass,
+   ``Q3Deg2.Completeness.existsUnique_algEquiv_of_mass_ramified,
+   ``Q3Deg2.Completeness.existsUnique_algEquiv_of_mass_unramified,
    ``GeneralMassFormula.existsUnique_of_sum_eq_tsum,
    ``GeneralMassFormula.existsUnique_of_sum_eq_degree,
    ``GeneralMassFormula.existsUnique_of_sum_eq_partition]
@@ -49,8 +50,10 @@ def audited : List Name :=
 def probes : List Name :=
   [``GeneralMassFormula.tsum_one_div_w_mul_q_pow_d_degree,
    ``GeneralMassFormula.ramificationIdx_mul_inertiaDeg,
-   ``PadicFields.Example15.isLocalRing_of_isIdempotentElem,
-   ``PadicFields.Example14.isPrecomplete_of_basis]
+   ``PadicFields.AdicComplete.isLocalRing_of_isIdempotentElem,
+   ``PadicFields.AdicComplete.isPrecomplete_of_basis,
+   ``Q3Deg2.Certificate.valid_certXSqAddSix,
+   ``Q3Deg2.Unramified.ramificationIdx_U']
 
 /-- The body of a constant, when it has one. -/
 def bodyOf : ConstantInfo → Option Expr
@@ -99,8 +102,12 @@ def collect (env : Environment) (start : Name) : NameSet × List Name := Id.run 
     IO.println s!"reachable constants: {used.length}"
     IO.println s!"forbidden results reachable: {bad}"
     IO.println s!"sanity probes reachable: {probes.map fun p => (p, deps.contains p)}"
-    IO.println s!"Example11 constants reachable: {ex `PadicFields.Example11}"
-    IO.println s!"Example14 constants reachable: {ex `PadicFields.Example14}"
-    IO.println s!"Example15 constants reachable: {ex `PadicFields.Example15}"
+    IO.println s!"RamifiedClassification constants reachable: {ex `Q3Deg2.RamifiedClassification}"
+    IO.println s!"UnramifiedUniqueness constants reachable: {ex `Q3Deg2.UnramifiedUniqueness}"
+    IO.println s!"Classification constants reachable: {ex `Q3Deg2.Classification}"
+    IO.println s!"MassTest constants reachable: {ex `Q3Deg2.MassTest}"
+    let caseMods := (used.filterMap fun c =>
+      (env.getModuleFor? c).filter fun m => m.getRoot == `Cases).eraseDups
+    IO.println s!"case modules reachable: {caseMods}"
     IO.println s!"constants without a readable body (axioms excluded): {missing}"
     IO.println ""

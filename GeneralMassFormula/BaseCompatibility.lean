@@ -1,5 +1,6 @@
 import GeneralMassFormula.LocalFieldExtension
 import GeneralMassFormula.DegreeFormula
+import PadicFields.Invariants
 
 /-!
 # The two structures on a finite extension of a local field agree
@@ -220,7 +221,7 @@ theorem map_maximalIdeal : Ideal.map (integerEquiv E) 𝓂[E] = maximalIdealAbov
 /-- The residue degree of `𝓂[E]` over `𝒪[K]` is MassFormula's residue degree. -/
 theorem inertiaDeg_maximalIdeal :
     𝓂[E].inertiaDeg 𝒪[K] = (maximalIdealAbove E).inertiaDeg 𝒪[K] := by
-  rw [← map_maximalIdeal E, PadicFields.Example3.inertiaDeg_map]
+  rw [← map_maximalIdeal E, PadicFields.Invariants.inertiaDeg_map]
 
 /-- The ramification index of `𝓂[E]` over `𝓂[K]` is MassFormula's ramification index. -/
 theorem ramificationIdx'_maximalIdeal : Ideal.ramificationIdx' 𝓂[K] 𝓂[E] = ramificationIdx E := by

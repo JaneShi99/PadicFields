@@ -9,7 +9,6 @@ import GeneralMassFormula.DiscriminantTower
 import GeneralMassFormula.DiscriminantScaling
 import GeneralMassFormula.Transport
 import GeneralMassFormula.Partition
-import GeneralMassFormula.QuadraticTest
 import GeneralMassFormula.Completeness
 
 /-!
@@ -21,7 +20,10 @@ a nonarchimedean local field,
 
 `∑ 1 / (w_K(E) q^{d_K(E)}) = 1 / (f q^{f(e−1)})`,
 
-over `K`-isomorphism classes. The plan, step table and risk notes are in `current-milestone.md`
-at the project root; each step lands as one file `GeneralMassFormula/<Step>.lean`, imported here.
-The quadratic example over `ℚ₃` stays in the `PadicFields` library and is the test case (G6).
+over `K`-isomorphism classes. Each step is one file `GeneralMassFormula/<Step>.lean`, imported
+here; `Completeness.lean` adds the criterion "completeness from matching mass". The library builds
+on the reusable local-field theory of `PadicFields` (`Invariants`, `AdicComplete`) and on the
+imported `MassFormula`; it contains no case-specific objects and imports nothing from the `Cases`
+library. The case `(p, n) = (3, 2)`, which tests the formula (G6) and derives the classification of
+the quadratic extensions of `ℚ₃` from the mass `5/6`, is `Cases.Q3Deg2`.
 -/

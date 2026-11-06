@@ -1,4 +1,4 @@
-import GeneralMassFormula.QuadraticTest
+import GeneralMassFormula.Partition
 
 /-!
 # Completeness from matching mass
@@ -18,15 +18,9 @@ class, is a complete list of the `K`-isomorphism classes.
   `∑_{f ∣ n} 1 / (f q^{n − f})`) and `existsUnique_of_sum_eq_partition` (the `(e, f)` partition,
   mass `1 / (f q^{f (e − 1)})`), with representative sets chosen independently of the candidates
   (`exists_isDegreeRepresentativeSet`, G5's `exists_isPartitionRepresentativeSet`).
-* **The quadratic extensions of `ℚ₃` from the mass.** `K', L', U'` are quadratic, pairwise
-  non-isomorphic (Part 1: `Example7`, `Example13`), and their certified weights
-  `1/6 + 1/6 + 1/2` (G6's `sum_discWeight`) equal the degree-`2` mass `1/3 + 1/2` (G6's
-  `sum_divisors_two`); so **`QuadraticTest.existsUnique_algEquiv_of_mass`**: every quadratic
-  subextension of the separable closure of `ℚ₃` is isomorphic to exactly one of them. The proof
-  does not use the earlier classification (`Example15.existsUnique_algEquiv`,
-  `Example14.nonempty_algEquiv_U'`, `Example11.sigma_eq`) nor G6's representative-set and
-  mass-total lemmas. The partition versions `existsUnique_algEquiv_of_mass_ramified` (`{K', L'}`
-  from `1/3`) and `existsUnique_algEquiv_of_mass_unramified` (`{U'}` from `1/2`) are included.
+* **Application.** The case `(p, n) = (3, 2)` applies these criteria in
+  `Cases/Q3Deg2/Completeness.lean`: the three quadratic extensions of `ℚ₃`, pairwise
+  non-isomorphic with certified weights `1/6 + 1/6 + 1/2 = 5/6`, are all the quadratic extensions.
 -/
 
 noncomputable section
@@ -182,125 +176,6 @@ theorem existsUnique_of_sum_eq_partition (e f : ℕ) (he : 0 < e) [NeZero f]
       (mul_ne_zero (Nat.cast_ne_zero.2 (NeZero.ne f)) (pow_ne_zero _ hq0))
   exact existsUnique_of_sum_eq_tsum hR.2 C hCm hC hT (tsum_one_div_w_mul_q_pow_d e f he R hR)
     hsum
-
-/-! ### The quadratic extensions of `ℚ₃`, from the mass `5/6` -/
-
-namespace QuadraticTest
-
-open PadicFields
-
-open scoped Classical in
-/-- The three candidates are pairwise non-isomorphic: Part 1 (`Example7`, Panayi's algorithm) for
-`K'` and `L'`, and the ramification index (`Example13`) for `U'`. -/
-theorem eq_of_nonempty_algEquiv :
-    ∀ E ∈ ({Example2.K', Example2.L', Example12.U'} : Finset _),
-      ∀ E' ∈ ({Example2.K', Example2.L', Example12.U'} : Finset _),
-        Nonempty (E ≃ₐ[ℚ_[3]] E') → E = E' := by
-  intro E hE E' hE' h
-  simp only [Finset.mem_insert, Finset.mem_singleton] at hE hE'
-  rcases hE with rfl | rfl | rfl <;> rcases hE' with rfl | rfl | rfl
-  · rfl
-  · exact (Example7.isEmpty_algEquiv_K'_L'.false (Classical.choice h)).elim
-  · exact (Example13.isEmpty_algEquiv_K'_U'.false (Classical.choice h)).elim
-  · exact (Example7.isEmpty_algEquiv_L'_K'.false (Classical.choice h)).elim
-  · rfl
-  · exact (Example13.isEmpty_algEquiv_L'_U'.false (Classical.choice h)).elim
-  · exact (Example13.isEmpty_algEquiv_U'_K'.false (Classical.choice h)).elim
-  · exact (Example13.isEmpty_algEquiv_U'_L'.false (Classical.choice h)).elim
-  · rfl
-
-open scoped Classical in
-/-- The three candidates are quadratic. -/
-theorem finrank_eq_two :
-    ∀ E ∈ ({Example2.K', Example2.L', Example12.U'} : Finset _), finrank ℚ_[3] E = 2 := by
-  intro E hE
-  simp only [Finset.mem_insert, Finset.mem_singleton] at hE
-  rcases hE with rfl | rfl | rfl
-  · exact (mem_sigma.1 Example2.K'_mem_sigma).1
-  · exact (mem_sigma.1 Example2.L'_mem_sigma).1
-  · exact Example12.finrank_U'
-
-open scoped Classical in
-/-- The certified weights `1/6 + 1/6 + 1/2` are the degree-`2` mass `1/3 + 1/2` of the general
-theorem (both are `5/6`). -/
-theorem sum_discWeight_eq_sum_divisors :
-    ∑ E ∈ ({Example2.K', Example2.L', Example12.U'} : Finset _),
-        1 / ((w E : ℝ≥0∞) * (q ℚ_[3] : ℝ≥0∞) ^ d E) =
-      ∑ f ∈ Nat.divisors 2, 1 / ((f : ℝ≥0∞) * (q ℚ_[3] : ℝ≥0∞) ^ (2 - f)) := by
-  rw [Example8.q_eq, Nat.cast_ofNat, sum_discWeight, sum_divisors_two]
-
-/-- **The classification of the quadratic extensions of `ℚ₃`, from the mass.** Every quadratic
-subextension of the separable closure of `ℚ₃` is `ℚ₃`-isomorphic to exactly one of
-`K' = ℚ₃(√−3)`, `L' = ℚ₃(√−6)`, `U' = ℚ₃(√−1)`: the three are pairwise non-isomorphic and their
-certified weights sum to the degree-`2` mass `5/6`. The earlier classification
-(`Example15.existsUnique_algEquiv`) is not used. -/
-theorem existsUnique_algEquiv_of_mass (E : IntermediateField ℚ_[3] (SeparableClosure ℚ_[3]))
-    (hE : finrank ℚ_[3] E = 2) :
-    ∃! F, F ∈ ({Example2.K', Example2.L', Example12.U'} :
-      Set (IntermediateField ℚ_[3] (SeparableClosure ℚ_[3]))) ∧ Nonempty (E ≃ₐ[ℚ_[3]] F) := by
-  classical
-  have h := existsUnique_of_sum_eq_degree 2 two_pos _ finrank_eq_two eq_of_nonempty_algEquiv
-    sum_discWeight_eq_sum_divisors E hE
-  simpa only [Finset.mem_insert, Finset.mem_singleton, Set.mem_insert_iff,
-    Set.mem_singleton_iff] using h
-
-open scoped Classical in
-/-- The `(2, 1)` partition from the mass `1/3`: every totally ramified quadratic subextension is
-isomorphic to exactly one of `K'`, `L'` (`Example11.sigma_eq` is not used). -/
-theorem existsUnique_algEquiv_of_mass_ramified
-    (E : IntermediateField ℚ_[3] (SeparableClosure ℚ_[3])) (hE : E ∈ partition ℚ_[3] 2 1) :
-    ∃! F, F ∈ ({Example2.K', Example2.L'} :
-      Set (IntermediateField ℚ_[3] (SeparableClosure ℚ_[3]))) ∧ Nonempty (E ≃ₐ[ℚ_[3]] F) := by
-  have hmem : ∀ F ∈ ({Example2.K', Example2.L'} : Finset _), F ∈ partition ℚ_[3] 2 1 := by
-    intro F hF
-    simp only [Finset.mem_insert, Finset.mem_singleton] at hF
-    rcases hF with rfl | rfl
-    · exact K'_mem_partition
-    · exact L'_mem_partition
-  have hpair : ∀ F ∈ ({Example2.K', Example2.L'} : Finset _),
-      ∀ F' ∈ ({Example2.K', Example2.L'} : Finset _), Nonempty (F ≃ₐ[ℚ_[3]] F') → F = F' := by
-    intro F hF F' hF' h
-    simp only [Finset.mem_insert, Finset.mem_singleton] at hF hF'
-    rcases hF with rfl | rfl <;> rcases hF' with rfl | rfl
-    · rfl
-    · exact (Example7.isEmpty_algEquiv_K'_L'.false (Classical.choice h)).elim
-    · exact (Example7.isEmpty_algEquiv_L'_K'.false (Classical.choice h)).elim
-    · rfl
-  have hsum : ∑ F ∈ ({Example2.K', Example2.L'} : Finset _),
-      1 / ((w F : ℝ≥0∞) * (q ℚ_[3] : ℝ≥0∞) ^ d F) =
-        1 / (((1 : ℕ) : ℝ≥0∞) * (q ℚ_[3] : ℝ≥0∞) ^ (1 * (2 - 1))) := by
-    rw [Example8.q_eq, Nat.cast_ofNat, Example10.sum_discWeight]
-    norm_num
-  have h := existsUnique_of_sum_eq_partition 2 1 two_pos _ hmem hpair hsum E hE
-  simpa only [Finset.mem_insert, Finset.mem_singleton, Set.mem_insert_iff,
-    Set.mem_singleton_iff] using h
-
-open scoped Classical in
-/-- The `(1, 2)` partition from the mass `1/2`: every unramified quadratic subextension is
-isomorphic to `U'` (`Example14.nonempty_algEquiv_U'` is not used). -/
-theorem existsUnique_algEquiv_of_mass_unramified
-    (E : IntermediateField ℚ_[3] (SeparableClosure ℚ_[3])) (hE : E ∈ partition ℚ_[3] 1 2) :
-    ∃! F, F ∈ ({Example12.U'} : Set (IntermediateField ℚ_[3] (SeparableClosure ℚ_[3]))) ∧
-      Nonempty (E ≃ₐ[ℚ_[3]] F) := by
-  have hmem : ∀ F ∈ ({Example12.U'} : Finset _), F ∈ partition ℚ_[3] 1 2 := by
-    intro F hF
-    rw [Finset.mem_singleton] at hF
-    rw [hF]
-    exact U'_mem_partition
-  have hpair : ∀ F ∈ ({Example12.U'} : Finset _), ∀ F' ∈ ({Example12.U'} : Finset _),
-      Nonempty (F ≃ₐ[ℚ_[3]] F') → F = F' := by
-    intro F hF F' hF' _
-    rw [Finset.mem_singleton] at hF hF'
-    rw [hF, hF']
-  have hsum : ∑ F ∈ ({Example12.U'} : Finset _),
-      1 / ((w F : ℝ≥0∞) * (q ℚ_[3] : ℝ≥0∞) ^ d F) =
-        1 / (((2 : ℕ) : ℝ≥0∞) * (q ℚ_[3] : ℝ≥0∞) ^ (2 * (1 - 1))) := by
-    rw [Example8.q_eq, Nat.cast_ofNat, Finset.sum_singleton, discWeight_U']
-    norm_num
-  have h := existsUnique_of_sum_eq_partition 1 2 one_pos _ hmem hpair hsum E hE
-  simpa only [Finset.mem_singleton, Set.mem_singleton_iff] using h
-
-end QuadraticTest
 
 end GeneralMassFormula
 

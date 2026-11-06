@@ -36,3 +36,6 @@ It would be valuable to ask
 We considered two options: **(1)** prove the general mass formula once, then certify each \((e,f)\) partition over \(\mathbb Q_p\); or **(2)** apply the totally ramified formula over each unramified base \(K_f\), carrying Frobenius-twist bookkeeping in the certificates. In this case the total mass would be 1. We only deal with the totally ramified sum.
 
 We chose **Option 1** because LMFDB lists \(\mathbb Q_p\)-isomorphism classes. It puts the relative-to-absolute counting argument into one reusable theorem, leaving certificates to verify candidate invariants, pairwise non-isomorphism, and a mass equality. This requires more initial formalization but makes automation simpler and more uniform.
+
+### Oct 20th
+- instead of O(n^2) Panayi's algorithm, maybe we could do O(n) or have some symbolic stuff going on... So this precomputes some aspects of the Panayi tree?

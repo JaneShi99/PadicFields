@@ -17,9 +17,12 @@ reduction of `H` does not vanish at `c`; a child `node G _ _` claims the exact i
 the root `y` of `G`. `Valid D t` records these local conditions, and `t.poly` is the node
 polynomial. Node polynomials need not be monic, and no maximality of `m c` is required.
 
-The intended soundness statement, proved in a later step, is: if `O` is a domain and `Valid D t`,
+The soundness statement, proved in `Soundness.lean`, is: if `O` is a domain and `Valid D t`,
 then `t.poly` has no root in `O`. Its local ingredients are `ResidueData.exists_eq_rep_add_mul`
 (every element is a representative plus a multiple of `π`) and the two branch conditions.
+
+A case supplies the tree (produced by a generator), the residue data of its ring of integers, and
+a proof of `Valid`; the branch conditions are decidable computations in the residue field.
 -/
 
 noncomputable section
@@ -128,14 +131,6 @@ theorem Valid.child {H : O[X]} {m : k → ℕ} {child : k → Cert O k}
   (((valid_node_iff D H m child).1 hv c).2 G m' child' hc).2
 
 end Cert
-
-/-- The shape of the certificate for `X² + 6` over a ring with residue field `𝔽₃`: residues `1`
-and `2` are rejected; at residue `0` the substitution `X = π Y` divided by `π ^ 2` leads to
-`Y² − 2`, all of whose residues are rejected. Its validity in the ring of integers of
-`ℚ₃(√−3)` is a later step. -/
-def certXSqAddSix (O : Type u) [CommRing O] : Cert O (ZMod 3) :=
-  .node (X ^ 2 + 6) (fun _ => 2) fun c =>
-    if c = 0 then .node (X ^ 2 - 2) (fun _ => 0) (fun _ => .reject) else .reject
 
 end PadicFields.Panayi
 

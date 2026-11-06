@@ -126,7 +126,7 @@ theorem inertiaDeg_maximalIdealAbove_of_algEquiv (ψ : E' ≃ₐ[L] M) :
   have hmap : Ideal.map (integerEquivOfAlgEquiv ψ) 𝓂[E'] = IsLocalRing.maximalIdeal (B M) :=
     IsLocalRing.map_maximalIdeal_of_surjective (integerEquivOfAlgEquiv ψ : 𝒪[E'] →+* B M)
       (integerEquivOfAlgEquiv ψ).surjective
-  rw [maximalIdealAbove_eq, ← hmap, PadicFields.Example3.inertiaDeg_map]
+  rw [maximalIdealAbove_eq, ← hmap, PadicFields.Invariants.inertiaDeg_map]
 
 end AlgEquivTransport
 

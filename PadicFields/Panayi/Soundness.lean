@@ -1,4 +1,4 @@
-import PadicFields.example5
+import PadicFields.Panayi.Certificate
 
 /-!
 # Soundness of Panayi certificates
@@ -16,11 +16,9 @@ one the root must enter, because `ResidueData.exists_eq_rep_add_mul` writes `x =
   domain, `G.eval y = 0`, which the induction hypothesis for the valid child forbids.
 
 Nothing here bounds the depth of the tree or shows that a certificate can be found: finiteness is
-built into `Cert`, and search is left to the generator.
-
-Applying this to `Example5.valid_certXSqAddSix` yields `Example6.no_root_X_sq_add_six`: the
-polynomial `X² + 6` has no root in the ring of integers of `ℚ₃(√−3)`. Passing from the ring of
-integers to the whole field, and deducing non-isomorphism, is the next step.
+built into `Cert`, and search is left to the generator. A case applies this to a concrete valid
+certificate to show that a defining polynomial has no root in a ring of integers, hence (as the
+polynomial is monic over the base) none in the field, hence that two fields are not isomorphic.
 -/
 
 open Polynomial
@@ -51,14 +49,3 @@ theorem Cert.Valid.eval_ne_zero [IsDomain O] {D : ResidueData O k} {t : Cert O k
       exact ih (D.ρ x) (hv.child hchild) y (hchild ▸ hG)
 
 end PadicFields.Panayi
-
-namespace PadicFields.Example6
-
-open PadicFields.Example5
-
-/-- The Panayi conclusion for the example: `X² + 6` has no root in the ring of integers of
-`ℚ₃(√−3)`. -/
-theorem no_root_X_sq_add_six (x : OK) : x ^ 2 + 6 ≠ 0 := by
-  simpa [Panayi.certXSqAddSix] using valid_certXSqAddSix.eval_ne_zero x
-
-end PadicFields.Example6

@@ -1,19 +1,21 @@
-import PadicFields.example15
+import MassFormula
+import PadicFields.AdicComplete
 
 /-!
 # The degree formula `e f = [E : K]` for a finite extension of a local field
 
-Step G2b of the general mass formula: the results of `PadicFields/example14.lean` and
-`example15.lean` on the ring of integers of a finite extension, stated for an arbitrary
-nonarchimedean local field `K` in place of `ℚ₃`. Let `E` be a finite-dimensional intermediate
+Step G2b of the general mass formula: the structure of the ring of integers of a finite
+extension of an arbitrary nonarchimedean local field `K`, from the general completeness and
+locality lemmas of `PadicFields/AdicComplete.lean`. Let `E` be a finite-dimensional intermediate
 field of the separable closure of `K`, `A = 𝒪[K]` with maximal ideal `𝓂 = 𝓂[K]`,
 `B = MassFormula.integers E`, `I = 𝓂 B` and `M = maximalIdealAbove E = √I`.
 
 * `B` is a Dedekind domain, free of rank `[E : K]` over `A`; `B ⧸ I` is a finite nontrivial
   `𝓀[K]`-algebra of dimension `[E : K]` (`finrank_quotient`); `B` is `I`-adically complete
   (`isAdicComplete_I`).
-* `B` is local (`IsLocalRing (B E)`): the idempotent-lifting argument of `example15.lean`, whose
-  lemmas are already base-independent. Its maximal ideal is `M` (`maximalIdealAbove_eq`).
+* `B` is local (`IsLocalRing (B E)`): the idempotent-lifting argument of `AdicComplete.lean`
+  (`isLocalRing_of_isIdempotentElem`, `isLocalRing_of_quotient`). Its maximal ideal is `M`
+  (`maximalIdealAbove_eq`).
 * Mathlib's degree formula `∑ e(Q) f(Q) = rank_A B` over the primes `Q` of `B` above `𝓂` has the
   single term `Q = M`, which gives `e(E/K) f(E/K) = [E : K]` (`ramificationIdx_mul_inertiaDeg`)
   with MassFormula's `ramificationIdx` and `Ideal.inertiaDeg`. In particular `e, f ≥ 1`, and `E`
@@ -113,15 +115,15 @@ theorem isAdicComplete_I : IsAdicComplete (I E) (B E) where
   toIsHausdorff := IsHausdorff.of_isDomain _ (I_ne_top E)
   toIsPrecomplete :=
     (IsPrecomplete.map_algebraMap_iff (R := 𝒪[K]) (S := B E) (M := B E)).2
-      (PadicFields.Example14.isPrecomplete_of_basis _ (Module.Free.chooseBasis 𝒪[K] (B E)))
+      (PadicFields.AdicComplete.isPrecomplete_of_basis _ (Module.Free.chooseBasis 𝒪[K] (B E)))
 
 set_option synthInstance.maxHeartbeats 400000 in
 -- Same reason.
 theorem isLocalRing_quotient : IsLocalRing (B E ⧸ I E) :=
   have : IsArtinianRing (B E ⧸ I E) := isArtinian_of_finite
   have := isAdicComplete_I E
-  PadicFields.Example15.isLocalRing_of_isIdempotentElem (S := B E ⧸ I E) fun _ =>
-    PadicFields.Example15.eq_zero_or_eq_one_of_isIdempotentElem (I E)
+  PadicFields.AdicComplete.isLocalRing_of_isIdempotentElem (S := B E ⧸ I E) fun _ =>
+    PadicFields.AdicComplete.eq_zero_or_eq_one_of_isIdempotentElem (I E)
 
 set_option synthInstance.maxHeartbeats 400000 in
 -- Same reason.
@@ -129,7 +131,7 @@ set_option synthInstance.maxHeartbeats 400000 in
 instance : IsLocalRing (B E) :=
   have := isAdicComplete_I E
   have := isLocalRing_quotient E
-  PadicFields.Example15.isLocalRing_of_quotient (I E)
+  PadicFields.AdicComplete.isLocalRing_of_quotient (I E)
 
 /-- `maximalIdealAbove E` is the maximal ideal of the local Dedekind domain `B`. -/
 theorem maximalIdealAbove_eq : maximalIdealAbove E = IsLocalRing.maximalIdeal (B E) := by

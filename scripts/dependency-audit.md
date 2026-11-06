@@ -1,37 +1,48 @@
-# Dependency audit — completeness from matching mass (2026-10-07)
+# Dependency audit — completeness from matching mass (2026-10-20, after the library/case separation)
 
 Produced by `lake env lean scripts/DependencyAudit.lean` (Lean v4.34.0, after `lake build`).
-The script walks every constant reachable from the statement and the proof of each theorem,
-transitively through theorem proofs, definitions, instances and auxiliary lemmas.
+The script imports the case root `Cases.Q3Deg2` and walks every constant reachable from the
+statement and the proof of each theorem, transitively through theorem proofs, definitions,
+instances and auxiliary lemmas.
 
-Forbidden results (checked for every audited theorem): `Example15.existsUnique_algEquiv`,
-`Example14.nonempty_algEquiv_U'`, `Example11.sigma_eq`, and G6's
-`QuadraticTest.isDegreeRepresentativeSet`, `isPartitionRepresentativeSet_ramified`,
-`isPartitionRepresentativeSet_unramified`, `tsum_degree_two`, `tsum_ramified`,
-`tsum_unramified`, `sum_discWeight_eq_tsum`, `sum_discWeight_ramified_eq_tsum`.
+Forbidden results (checked for every audited theorem): the earlier classification
+`Q3Deg2.Classification.existsUnique_algEquiv`, `Q3Deg2.UnramifiedUniqueness.nonempty_algEquiv_U'`,
+`Q3Deg2.RamifiedClassification.sigma_eq`, and G6's `Q3Deg2.MassTest.isDegreeRepresentativeSet`,
+`isPartitionRepresentativeSet_ramified`, `isPartitionRepresentativeSet_unramified`,
+`tsum_degree_two`, `tsum_ramified`, `tsum_unramified`, `sum_discWeight_eq_tsum`,
+`sum_discWeight_ramified_eq_tsum` (before the separation: `Example15.existsUnique_algEquiv`,
+`Example14.nonempty_algEquiv_U'`, `Example11.sigma_eq` and `GeneralMassFormula.QuadraticTest.*`).
 
-| Theorem | reachable constants | forbidden reachable | `Example11` | `Example14` (permitted) | `Example15` (permitted) | bodies unavailable |
-| --- | --- | --- | --- | --- | --- | --- |
-| `QuadraticTest.existsUnique_algEquiv_of_mass` | 56421 | none | none | `isPrecomplete_of_basis`, `mem_smul_top_iff_of_basis`, the `Finite (𝒪[ℚ₃] ⧸ 𝓂[ℚ₃])` instance | `isLocalRing_of_isIdempotentElem`, `isLocalRing_of_quotient`, `eq_zero_or_eq_one_of_isIdempotentElem`, `isUnit_of_isUnit_mk` | none |
-| `QuadraticTest.existsUnique_algEquiv_of_mass_ramified` | 56230 | none | none | `isPrecomplete_of_basis`, `mem_smul_top_iff_of_basis` | the same four | none |
-| `QuadraticTest.existsUnique_algEquiv_of_mass_unramified` | 56136 | none | none | as for `existsUnique_algEquiv_of_mass` | the same four | none |
-| `existsUnique_of_sum_eq_tsum` | 34124 | none | none | none | none | none |
-| `existsUnique_of_sum_eq_degree` | 55244 | none | none | `isPrecomplete_of_basis`, `mem_smul_top_iff_of_basis` | the same four | none |
-| `existsUnique_of_sum_eq_partition` | 55205 | none | none | `isPrecomplete_of_basis`, `mem_smul_top_iff_of_basis` | the same four | none |
+| Theorem | reachable constants | forbidden reachable | constants of `RamifiedClassification`, `UnramifiedUniqueness`, `Classification`, `MassTest` | case modules reachable | bodies unavailable |
+| --- | --- | --- | --- | --- | --- |
+| `Q3Deg2.Completeness.existsUnique_algEquiv_of_mass` | 56407 | none | none | `Fields`, `Ramified`, `Unramified`, `Certificate`, `Weights`, `Completeness` | none |
+| `Q3Deg2.Completeness.existsUnique_algEquiv_of_mass_ramified` | 56234 | none | none | `Fields`, `Ramified`, `Certificate`, `Weights`, `Completeness` | none |
+| `Q3Deg2.Completeness.existsUnique_algEquiv_of_mass_unramified` | 56125 | none | none | `Fields`, `Unramified`, `Weights`, `Completeness` | none |
+| `GeneralMassFormula.existsUnique_of_sum_eq_tsum` | 34124 | none | none | none | none |
+| `GeneralMassFormula.existsUnique_of_sum_eq_degree` | 55244 | none | none | none | none |
+| `GeneralMassFormula.existsUnique_of_sum_eq_partition` | 55205 | none | none | none | none |
 
-The permitted `Example14`/`Example15` constants are the base-independent completeness and
-locality lemmas used by `GeneralMassFormula.DegreeFormula` (`isAdicComplete_I`,
-`isLocalRing_quotient`, the instance `IsLocalRing (B E)`), reached through the degree formula
-`ramificationIdx_mul_inertiaDeg` and G5's mass theorems. None of the classification results is
-reachable, and no constant of `Example11` is.
+The three general theorems reach no case module at all (their counts are unchanged from the
+2026-10-07 audit: 34124, 55244, 55205). The three case theorems reach only the case modules that
+supply the fields, their invariants, the Panayi certificate and the weights; the modules holding
+the earlier classification (`RamifiedClassification`, `UnramifiedUniqueness`, `Classification`,
+`MassTest`) are not imported by `Cases/Q3Deg2/Completeness.lean` and contribute no constant.
 
 Sanity probes (reachable through proofs only): `GeneralMassFormula.ramificationIdx_mul_inertiaDeg`,
-`PadicFields.Example15.isLocalRing_of_isIdempotentElem`, `PadicFields.Example14.isPrecomplete_of_basis`
-are reachable from the five theorems that use the general mass formula, and
-`tsum_one_div_w_mul_q_pow_d_degree` from the two degree-2 theorems — as expected.
+`PadicFields.AdicComplete.isLocalRing_of_isIdempotentElem` and
+`PadicFields.AdicComplete.isPrecomplete_of_basis` (the completeness and locality lemmas behind the
+degree formula, formerly `Example15`/`Example14`) are reachable from the five theorems that use
+the general mass formula; `tsum_one_div_w_mul_q_pow_d_degree` from the two degree-2 theorems;
+`Q3Deg2.Certificate.valid_certXSqAddSix` (the Panayi run) from the two theorems that separate
+`K'` from `L'`; `Q3Deg2.Unramified.ramificationIdx_U'` from the two theorems that involve `U'`
+together with `K'`, `L'` — all as expected. No constant without a readable body (other than
+axioms) was encountered.
 
-Why the first audit (2026-10-07, earlier) missed the permitted dependencies: it read bodies with
+Import boundary (`lake env lean scripts/ImportBoundary.lean`, same date): the import closure of
+the reusable roots `PadicFields` and `GeneralMassFormula` contains 10779 modules, of which 8 are
+`PadicFields.*`, 13 are `GeneralMassFormula.*`, and none is a `Cases.*` module.
+
+Why the first audit (2026-10-07, earlier) missed dependencies: it read bodies with
 `ConstantInfo.value?`, which in Lean v4.34 returns `none` for theorems (only definitions have a
-"value" for reduction), so the walk followed statements and definitions only and reported about
-4000 constants per theorem. The script now matches on `ConstantInfo` directly and reads theorem
-proofs; no constant without a readable body (other than axioms) was encountered.
+"value" for reduction), so the walk followed statements and definitions only. The script matches
+on `ConstantInfo` directly and reads theorem proofs.
