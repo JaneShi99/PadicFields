@@ -1,5 +1,48 @@
 ### This is human written
 
+### Status: paused (2026-11-06)
+
+The user has paused the project and is not moving forward with the generalization. (Section
+written by Claude at the user's request; the reasons are the user's.)
+
+Reasons:
+
+1. **A deterministic program that generates certificates for every $(n,p)$ is too ambitious.**
+   The plan below ("use sage program to generalize part 1 and part 2") would need a generator
+   that produces, for every grid point $(n,p)$, the candidate fields, their invariants, their
+   automorphism counts and all Panayi trees, together with Lean proofs that each one is valid.
+2. **One long certificate file per $(n,p)$ would be a massive amount of slop**, especially in the
+   ramified cases, because the number of Panayi certificates grows quadratically in the number of
+   fields that share the same invariants.
+
+Supporting numbers at the time of pausing:
+
+- Reusable library: 4,287 lines (`PadicFields/` 853 and `GeneralMassFormula/` 3,434), plus the
+  external `MassFormula` dependency (8,606 lines).
+- The single case $(p,n)=(3,2)$, the easiest nontrivial one (3 fields, 1 Panayi pair):
+  `Cases/Q3Deg2/` is 1,435 lines, of which 913 are on the route to the final classification;
+  `Certificate.lean` alone is 150 lines for one depth-2 Panayi tree, written by hand. The
+  per-field invariants and weights cost about 210 lines per field.
+- Panayi pairs (pairs of fields with equal $e$, $f$ and discriminant exponent $c$, from LMFDB):
+
+  | $(p,n)$ | fields | Panayi pairs |
+  | --- | --- | --- |
+  | $(3,2)$ | 3 | 1 |
+  | $(2,4)$ | 59 | 298 |
+  | $(3,6)$ | 75 | 432 |
+  | $(3,9)$ | 795 | 28,150 |
+  | $(2,8)$ | 1,823 | 121,548 |
+  | $(2,12)$ | 5,493 | 1,346,264 |
+
+  At 30–150 lines per pair this is roughly 9k–45k lines for $(2,4)$ and millions of lines for
+  $(2,8)$, before the per-field proofs, and the wildly ramified cases need deeper trees than
+  degree 2.
+
+Where the work stopped: the $\mathbb Q_3$ quadratic classification is proved from the general
+mass formula through $5/6$ (`Q3Deg2.Completeness.existsUnique_algEquiv_of_mass`), with the
+reusable libraries separated from the case library. The Sage generalization milestones at the
+end of "Milestones for generalizing part 1 and part 2" were not started.
+
 ### Part 1 non-isomorphism work over $\mathbb Q_p$:
 
 - partition candidate fields by ramification indices and residue field degrees $(e,f)$; a difference in either invariant implies non-isomorphism
