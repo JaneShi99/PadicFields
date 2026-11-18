@@ -39,3 +39,14 @@ We chose **Option 1** because LMFDB lists \(\mathbb Q_p\)-isomorphism classes. I
 
 ### Oct 20th
 - instead of O(n^2) Panayi's algorithm, maybe we could do O(n) or have some symbolic stuff going on... So this precomputes some aspects of the Panayi tree?
+
+
+
+### David also suggested something else
+
+This was his original response:
+
+1. Formalize the proof of a mass formula (I think there are links in our Lucant paper).
+2. Now you need to either formalize our ANTS paper (showing that if two fields have different chosen defining polynomials then they are not isomorphic) or formalize other invariants and then do pairwise isomorphism tests using Panayi's algorithm (this might be easier to formalize, but won't scale as well for p=2, n=16).
+
+https://antsmath.org/ANTSXVII/papers/antsxvii-guardia-i-rubies_jones_keating_pauli_roberts_roe-paper.pdf
