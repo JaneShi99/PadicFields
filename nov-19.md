@@ -1,0 +1,367 @@
+# Verifying the LMFDB p-adic field lists: notes of 19 November 2026
+
+Shared notes between the user and Claude: methods, measurements and estimates as of this date.
+
+**Status: IN PROGRESS.** Exploratory prototype in the `Enumeration/` library. The milestone
+targets G4–G6 and their completion criteria are unchanged and may not be added to, split,
+renamed, weakened or replaced without the user's approval. The roadmap files are untouched.
+
+Every number carries a label:
+
+- **[proved]**: a kernel-checked Lean theorem in the repository, standard axioms only.
+- **[measured]**: timed or counted on this machine (20 cores, 14 GB) with throwaway scripts.
+- **[estimated]**: from a cost model; may be off by 3–10× beyond n = 12.
+- **[untested]**: an idea nobody has tried.
+
+## 1. Goal and vocabulary
+
+Prove in Lean 4 that the LMFDB's lists of p-adic fields are complete and without repeats. For
+each of the 1,058 pairs (n, p), with n = 1..23 and the 46 primes p < 200, every extension of ℚ_p
+of degree n must be isomorphic to exactly one listed field. There are 1,393,286 fields.
+
+- **Pair (n, p)**: the extensions of ℚ_p of degree n. Cases are always named by their pair.
+- **Class (e, f)**: the fields of a pair with ramification index e and residue degree f; n = e·f.
+- **q = p^f**: the size of the residue field. **D**: the different exponent of a field.
+- **Unramified**: e = 1. **Tame**: e > 1 and p does not divide e. **Wild**: p divides e.
+- The LMFDB gives a field by a polynomial ν of degree f for its unramified part ℚ_p(ζ), an
+  Eisenstein polynomial of degree e over ℚ_p(ζ), and its number of automorphisms.
+
+| Kind of class | Classes | Fields | Note |
+|---|---|---|---|
+| Unramified | 1,058 | 1,058 | one field each |
+| Tame | 2,373 | 6,855 | at most 23 fields per class |
+| Wild, f = 1 | 31 | 1,156,312 | largest: 765,088 fields in (n, p) = (16, 2) |
+| Wild, f > 1 | 34 | 229,061 | |
+
+1,027 pairs have p not dividing n and so no wild class. The other 31 pairs have one.
+
+## 2. The common frame
+
+Two facts give completeness of a class:
+
+1. **Root bounds.** For each listed field t and listed polynomial j, an upper bound on the number
+   of roots of j in field t: zero for j ≠ t, so no two listed fields are isomorphic, and w_t for
+   j = t, so field t has at most w_t automorphisms.
+2. **Mass formula.** The sum of 1/(w_t · q^D_t) over the listed fields equals 1/(f · q^(e−1)).
+   Serre's mass formula (in the repository's `GeneralMassFormula`) gives the same value for the
+   sum over *all* fields of the class, so nothing is missing and every bound is exact.
+
+Only upper bounds are needed, so no root is ever constructed. The methods below differ only in
+how they get the root bounds.
+
+## 3. Wild classes: one tree per field, candidates found in a trie
+
+**The tree.** One run per listed field t, with π a root of its polynomial. Every root of a listed
+polynomial in the field is a uniformizer, so the checker walks all uniformizers digit by digit.
+A node at depth m is a uniformizer π′ known up to π^(m+1), held as its minimal polynomial χ. Its
+children are π′ + γ·π′^(m+1), one per residue γ. At each node:
+
+1. Compute V such that χ(β) has valuation at least V for every uniformizer β in the node's region.
+2. A listed polynomial with a root there must agree with χ on its first V digits. This is the one
+   mathematical input (Proposition 6.6 (1) of the ANTS XVII paper *Distinguished defining
+   polynomials for extensions of p-adic fields*).
+3. Look up the listed polynomials that agree: the *survivors*. If there are none, the node is
+   dead. If the region can hold at most one root of each survivor and only t survives, it is a
+   leaf. Otherwise descend.
+
+The run succeeds if the number of leaves is the LMFDB's automorphism count. For f > 1 there are
+f trees per field, one per automorphism of the base. No tree is stored: the kernel recomputes it.
+
+**The trie.** The first checker filtered the whole list at every node, so a class cost quadratic
+time. The trie is keyed by the p-adic digits of the coefficients, lowest digits first, so finding
+the survivors is one walk down a prefix. The checker validates the trie, and its soundness is
+**[proved]** (`Trie.lookup_spec`).
+
+**[measured]** Kernel, (n, p) = (8, 2), class (8, 1), 1,544 fields:
+
+| | List filter | Trie |
+|---|---|---|
+| Field 0 | 59 s, 12 GB | about 1 s |
+| Field 700 | not finished in 600 s | 17 s, 5.5 GB |
+| Sample of 16 fields | not run | about 10 s per field |
+
+Both lookups give identical leaves on all 2,468 fields of nine classes with f = 1. Pairs coded A
+in section 6 do not need the trie; B pairs do; for C and D it is essential.
+
+**What a tree costs [measured].** Work per node grows with q, since every residue is tried.
+Kernel memory grows with the work inside one theorem (about 0.25 GB per second), so each field
+gets its own theorem. The kernel is 200–270× slower than Lean's interpreter.
+
+Kernel, wild classes with f > 1, one theorem per field:
+
+| (n, p) | Class (e, f) | Fields | Time | Peak memory |
+|---|---|---|---|---|
+| (4, 2) | (2, 2) | 10 | 5 s | 0.8 GB |
+| (6, 2) | (2, 3) | 14 | 43 s | 1.8 GB |
+| (6, 3) | (3, 2) | 21 | 177 s | 4.3 GB |
+| (8, 2) | (2, 4) | 22 | 287 s | 6.5 GB |
+| (8, 2) | (4, 2) | 256 | 5–36 s per field (8 sampled) | 1–8 GB; one field ran out at 12 GB |
+
+For f = 1 the kernel takes 0.8 s per field in (n, p) = (4, 2) class (4, 1) and 2.3 s in (5, 5)
+class (5, 1). Interpreter, whole class: (8, 2) class (4, 2) 28 s; (9, 3) class (3, 3) 13 s;
+(10, 2) class (2, 5) 9 s; (12, 2) class (2, 6) 54 s; (12, 3) class (3, 4) 170 s.
+
+**Twelve hard classes** are wild with q ≥ 100. All have e = p, they hold 6,589 fields, and none
+was run. They are marked * in section 6.
+
+## 4. The "." pairs: irreducibility test and power test
+
+These 1,027 pairs have only unramified and tame classes. Trees are the wrong tool: 1,263 tame
+classes have q > 1,000, up to 199^11. **[measured]** In the interpreter, the tree for (n, p) =
+(22, 199) class (22, 1) did not finish in 300 s.
+
+**Unramified class.** The only field is ℚ_p(ζ), so it suffices that ν is irreducible modulo p
+(Rabin's test). **[proved]** `irreducible_of_irredOK`: the library's test implies
+irreducibility. **[measured]** That test is too slow for large p: p = 199 with all f ≤ 23 was
+killed after 208 s at 8.7 GB. On packed arithmetic (below) all 1,012 polynomials with f ≥ 2 take
+185 s in total. The packed test is not proved.
+
+**Tame class: the power test, once per field.** All 6,855 tame LMFDB polynomials are binomials
+x^e + p·a with a a unit (checked by a query). Let g = gcd(e, q − 1) and χ(a) = a^((q−1)/g) in the
+residue field.
+
+- Fields j and t can be isomorphic only if χ(a_j) = χ(a_t)^(p^i) for some i.
+- Field t has at most g × #{i < f : χ(a_t)^(p^i) = χ(a_t)} automorphisms.
+- The mass condition becomes: the sum of 1/w_t is 1/f.
+
+**[measured]** A Python check reproduces the LMFDB's automorphism counts, non-isomorphism and
+mass on all 2,373 tame classes. **None of this is proved or in the library.**
+
+Methods tried:
+
+1. One power per pair of fields and per twist.
+2. One power per field; conjugates by further p-th powers.
+3. One power per field; then each χ(a) is written as z^r for one fixed root of unity z, and only
+   the integers r modulo g are compared.
+4. Method 3, with the power computed through a norm to a smaller field.
+5. Method 3 on **packed arithmetic**: a residue-field element is one natural number (its
+   coefficients in base B, a power of 2 above 2fp²), so a multiplication is one big-number
+   multiplication plus a short reduction. The kernel is slow per list element and fast on big
+   numbers.
+
+**[measured]** Kernel, worst tame class, (n, p) = (22, 199), class (2, 11), q = 199^11:
+
+| Method | Time (net of 0.9 s start-up) | Memory |
+|---|---|---|
+| Tree | not feasible | n/a |
+| 1. Per pair and twist | over 87 s, killed | 13 GB |
+| 2. Per field, conjugates by powers | 8.4 s | 3.1 GB |
+| 3. Per field, integers mod g | 4.7 s | 1.8 GB |
+| 4. Method 3 with norm shortcut | 1.5 s | 0.9 GB |
+| 5. Method 3, packed | 0.2 s | no extra |
+
+**[measured]** Kernel, all 2,373 tame classes, one file per prime, one theorem per class:
+
+| Method | Total time | Peak memory |
+|---|---|---|
+| 2. Per field, conjugates by powers | 29 min | 3.6 GB |
+| 3. Per field, integers mod g | 13 min | 2.0 GB |
+| 5. Method 3, packed | 112 s (71 s net of start-up) | 0.8 GB |
+
+The data is about 6 KB per prime, 280 KB in all. Of 84 test inputs, the 12 correct ones passed
+and the 72 wrong ones failed (wrong automorphism count, duplicate field, missing field, non-unit
+constant).
+
+**Claude's recommendation:** method 5, and packed arithmetic for the irreducibility test too.
+**[estimated]** shared proof work, done once: 900–1,350 lines.
+
+## 5. How the methods combine
+
+The final theorem of a class needs only the root bounds of section 2, wherever they come from.
+The plan is to state the assembly once against that interface and plug in the irreducibility
+test (unramified), the power test (tame) or the tree (wild). Classes that are partly tame and
+partly wild, such as e = 6 for p = 2, already work with trees.
+
+## 6. The (n, p) table
+
+Rows are n, columns are p. All 1,058 pairs are covered.
+
+```
+ n \ p   2  3  5  7 11 13 17 19 23  29..199
+  1      .  .  .  .  .  .  .  .  .     .
+  2      A  .  .  .  .  .  .  .  .     .
+  3      .  A  .  .  .  .  .  .  .     .
+  4      A  .  .  .  .  .  .  .  .     .
+  5      .  .  A  .  .  .  .  .  .     .
+  6      A  A  .  .  .  .  .  .  .     .
+  7      .  .  .  A  .  .  .  .  .     .
+  8      B  .  .  .  .  .  .  .  .     .
+  9      .  B  .  .  .  .  .  .  .     .
+ 10      B  .  B  .  .  .  .  .  .     .
+ 11      .  .  .  .  B  .  .  .  .     .
+ 12      C  B  .  .  .  .  .  .  .     .
+ 13      .  .  .  .  .  B  .  .  .     .
+ 14      B  .  .  C  .  .  .  .  .     .
+ 15      .  C  C  .  .  .  .  .  .     .
+ 16      D  .  .  .  .  .  .  .  .     .
+ 17      .  .  .  .  .  .  C  .  .     .
+ 18      C  D  .  .  .  .  .  .  .     .
+ 19      .  .  .  .  .  .  .  C  .     .
+ 20      D  .  C  .  .  .  .  .  .     .
+ 21      .  C  .  C  .  .  .  .  .     .
+ 22      C  .  .  .  C  .  .  .  .     .
+ 23      .  .  .  .  .  .  .  .  C     .
+```
+
+| Code | Pairs | Fields | Best way | Status |
+|---|---|---|---|---|
+| `.` | 1,027 | 7,843 | Irreducibility test for the unramified class, power test for the rest | Under 1 s and under 1 KB per pair, start-up memory only |
+| A | 7 | 274 | Tree for the wild classes | Works with today's checker |
+| B | 8 | 4,261 | Tree | Works once each field's check is split to cap memory; under a CPU-day each |
+| C | 13 | 45,607 | Tree | Also needs the speed-ups of section 9 |
+| D | 3 | 1,335,301 | None in the kernel | Years of CPU; needs the user's decision (section 7) |
+
+In every A–D pair the unramified and tame classes still use the two cheap tests. Only the
+classes listed below use trees.
+
+**[estimated]** The 31 pairs with wild classes. Times are single-core kernel CPU. Classes marked
+* are the twelve hard ones.
+
+| (n, p) | Fields | Tree classes (e, f) | Source size | Kernel today | After speed-ups | Memory per field | Code |
+|---|---|---|---|---|---|---|---|
+| (2, 2) | 7 | (2,1) | 1 KB | 1 s | 1 s | 1 GB | A |
+| (3, 3) | 10 | (3,1) | 1 KB | 2 s | 1 s | 1 GB | A |
+| (4, 2) | 59 | (4,1) (2,2) | 9 KB | 39 s | 18 s | 1 GB | A |
+| (5, 5) | 26 | (5,1) | 5 KB | 1 min | 14 s | 1 GB | A |
+| (6, 2) | 47 | (6,1) (2,3) | 7 KB | 2 min | 34 s | 2 GB | A |
+| (6, 3) | 75 | (6,1) (3,2) | 13 KB | 5 min | 1 min | 3 GB | A |
+| (7, 7) | 50 | (7,1) | 11 KB | 8 min | 2 min | 3 GB | A |
+| (8, 2) | 1,823 | (8,1) (4,2) (2,4) | 0.4 MB | 6 h | 3 h | 5 GB, one field over 12 | B |
+| (9, 3) | 795 | (9,1) (3,3) | 0.2 MB | 4 h | 1.5 h | 16 GB | B |
+| (10, 2) | 158 | (10,1) (2,5) | 31 KB | 45 min | 12 min | 12 GB | B |
+| (10, 5) | 258 | (10,1) (5,2) | 66 KB | 5 h | 30 min | 42 GB | B |
+| (11, 11) | 122 | (11,1) | 38 KB | 3 h | 19 min | 21 GB | B |
+| (12, 2) | 5,493 | (12,1) (6,2) (4,3) (2,6) | 1 MB | 3 days | 22 h | 33 GB | C |
+| (12, 3) | 785 | (12,1) (6,2) (3,4) | 0.2 MB | 20 h | 3 h | 84 GB | B |
+| (13, 13) | 170 | (13,1) | 60 KB | 8 h | 47 min | 44 GB | B |
+| (14, 2) | 590 | (14,1) (2,7)* | 0.1 MB | 13 h | 3 h | 89 GB | B |
+| (14, 7) | 654 | (14,1) (7,2) | 0.2 MB | 3 days | 4 h | over 100 GB | C |
+| (15, 3) | 1,172 | (15,1) (3,5)* | 0.3 MB | 4 days | 10 h | over 100 GB | C |
+| (15, 5) | 1,012 | (15,1) (5,3)* | 0.3 MB | 7 days | 9 h | over 100 GB | C |
+| (16, 2) | 890,111 | (16,1) (8,2) (4,4) (2,8)* | 277 MB | 5 years | 2 years | over 100 GB | D |
+| (17, 17) | 290 | (17,1) | 0.1 MB | 2 days | 3 h | over 100 GB | C |
+| (18, 2) | 2,991 | (18,1) (6,3) (2,9)* | 0.8 MB | 10 days | 35 h | over 100 GB | C |
+| (18, 3) | 130,647 | (18,1) (9,2) (6,3) (3,6)* | 44 MB | 2 years | 4 months | over 100 GB | D |
+| (19, 19) | 362 | (19,1) | 0.2 MB | 4 days | 6 h | over 100 GB | C |
+| (20, 2) | 314,543 | (20,1) (10,2) (4,5) (2,10)* | 101 MB | 3 years | 10 months | over 100 GB | D |
+| (20, 5) | 7,587 | (20,1) (10,2) (5,4)* | 3 MB | 8 months | 11 days | over 100 GB | C |
+| (21, 3) | 10,004 | (21,1) (3,7)* | 3 MB | 1 year | 19 days | over 100 GB | C |
+| (21, 7) | 3,784 | (21,1) (7,3)* | 2 MB | 7 months | 8 days | over 100 GB | C |
+| (22, 2) | 8,942 | (22,1) (2,11)* | 3 MB | 4 months | 11 days | over 100 GB | C |
+| (22, 11) | 2,346 | (22,1) (11,2)* | 1 MB | 5 months | 5 days | over 100 GB | C |
+| (23, 23) | 530 | (23,1) | 0.3 MB | 14 days | 18 h | over 100 GB | C |
+
+How to read it:
+
+- **Kernel today**: a cost model fitted to the classes actually timed (n ≤ 9). Seconds per field
+  ≈ 0.00088 × q × e^2.5 × (largest D), times 3.75 × f² when f > 1. Nothing with n ≥ 10 was run
+  in the kernel.
+- **After speed-ups**: divided by a guessed factor of 2 to 40, larger for larger q. The speed-ups
+  are untested (section 9).
+- **Memory per field**: for an unsplit check, about 0.8 GB + 0.25 GB per second. "Over 100 GB"
+  means the check must be split, not that the pair is impossible.
+- **Source size**: the Lean data. All trees: about 440 MB, of which 422 MB in the D pairs.
+  Everything tame and unramified: under 1 MB.
+- **Compiled size [measured]**: about 14 KB per field in today's list format; about the source
+  size if the data is stored as packed strings.
+
+## 7. `native_decide` for C and D
+
+`native_decide` runs the checker as a program instead of inside the kernel.
+
+- **Trust.** Two extra axioms, `Lean.ofReduceBool` and `Lean.trustCompiler`: one trusts Lean's
+  compiler to run the checker correctly. The proof that the checker is sound stays kernel-checked.
+- **Speed.** By default the checker would run in Lean's interpreter. Precompiling the library
+  should be faster; the factor 10 below is a guess. *Both points need confirming on a real run.*
+- It needs neither memory splitting nor the speed-ups. It does not shrink the data.
+
+**[estimated]** C pairs, CPU time interpreted (kernel estimate ÷ 235):
+
+| (n, p) | Fields | CPU time | | (n, p) | Fields | CPU time |
+|---|---|---|---|---|---|---|
+| (12, 2) | 5,493 | 20 min | | (23, 23) | 530 | 1.5 h |
+| (14, 7) | 654 | 20 min | | (20, 5) | 7,587 | 1 day |
+| (15, 3) | 1,172 | 25 min | | (21, 3) | 10,004 | 1.5 days |
+| (15, 5) | 1,012 | 45 min | | (21, 7) | 3,784 | 21 h |
+| (17, 17) | 290 | 10 min | | (22, 2) | 8,942 | 12 h |
+| (18, 2) | 2,991 | 1 h | | (22, 11) | 2,346 | 15 h |
+| (19, 19) | 362 | 25 min | | **All of C** | 45,607 | **about 5 days** |
+
+Precompiled, all of C would take about 12 CPU-hours.
+
+**[estimated]** D pairs on this machine:
+
+| (n, p) | Fields | CPU, interpreted | Parallel jobs that fit | Wall-clock, interpreted | Wall-clock, precompiled |
+|---|---|---|---|---|---|
+| (16, 2) | 890,111 | 8 days | about 6 | 1.3 days | 3 h |
+| (20, 2) | 314,543 | 5 days | about 10 | 12 h | 1.2 h |
+| (18, 3) | 130,647 | 3 days | about 14 | 5 h | 0.5 h |
+
+- Memory limits the parallelism: each job loads its whole class.
+- The data must be packed strings: in list format (16, 2) alone would compile to about 12 GB.
+- Downloading and compiling the 422 MB of data is not included.
+- Worst case of the model (10×): three weeks interpreted, two days precompiled.
+
+**Claude's recommendation; the user has not decided.**
+
+- D: `native_decide` is the only route found that finishes.
+- C: start on `native_decide`, then move pairs to the kernel, cheapest first. The theorem
+  statement is the same either way, so the choice is per pair and reversible. The eight pairs
+  under 2 h above are realistic kernel targets (about 4.5 kernel CPU-days after speed-ups). The
+  other five (about 54 kernel CPU-days) probably stay on `native_decide`.
+- Moving C to the kernel raises the kernel-checked share from 0.9 % to 4.2 % of the fields, and
+  from 1,042 to 1,055 of the 1,058 pairs.
+
+## 8. State of the Lean library
+
+- **[proved]** `complete_sigma`: a list of Eisenstein polynomials of degree e over ℚ_p that passes
+  the checker represents every totally ramified extension of degree e exactly once. Seven
+  instances, all with f = 1: (n, p) = (2, 2), (4, 2), (6, 2), (2, 3), (3, 3), (6, 3), (5, 5).
+- No pair is complete yet, because the classes with f > 1 are missing. For f > 1 the checker and
+  its soundness are **[proved]** generic in the base ring. Six items remain, listed in order in
+  the status section of `Enumeration.lean`. The first two identify ℚ_p(ζ) as the unramified
+  extension and place a listed field in its class.
+- After that: all classes of (n, p) = (4, 2) together, proposed milestone text, and the link to
+  the LMFDB's absolute polynomials.
+- Git: branch `enumeration-prototype`. The f > 1 work (36 files) is uncommitted and builds.
+- The experiment scripts are in a temporary folder that a reboot clears. By the user's choice
+  they are not committed.
+
+## 9. Untested ideas
+
+1. **Split one field's check** into several theorems to cap kernel memory. Needed from B up.
+2. **Skip dead children** (second half of Proposition 6.6). Counted, not implemented: child
+   polynomials computed would drop from 83,000 to 25,226 in (n, p) = (8, 2) class (8, 1), and
+   from 51,914 to 8,055 in (9, 3) class (9, 1).
+3. **Linear solve for the hard classes.** At a node the surviving residues satisfy a linear
+   equation over 𝔽_p in f unknowns; solve it instead of trying all p^f residues.
+4. **Packed arithmetic for trees**, and **packed strings for the data** with a verified decoder.
+
+## 10. Decisions
+
+Made by the user:
+
+1. Per-field trees with a verified checker, closed by the mass formula.
+2. Kernel-checked wherever feasible; measured numbers before `native_decide` on the D pairs.
+3. Prototype in a separate library; roadmap files untouched until (n, p) = (4, 2) works end to end.
+4. Tame classes do not use trees.
+5. Classes with f > 1 first, skipping dead children second; no long-list class such as
+   (n, p) = (8, 2) in the library until the user has reassessed.
+6. No generated per-case proofs; ask before very large Lean files or long computations.
+7. **Pause since 19 November:** no coding, no big runs, estimates only, until lifted.
+
+Open:
+
+1. `native_decide` for the D pairs? For the C pairs, all or some?
+2. Build the power test (method 5) into the library after the first two remaining items of
+   section 8?
+3. When to skip dead children. Claude suggests after (n, p) = (4, 2) is complete.
+
+## 11. Corrections to earlier claims
+
+- "Pairs with short lists are easy" was wrong: tree cost grows with q.
+- The first tame test was per pair of fields; the per-field test replaced it.
+- "About a CPU-week" for the D pairs under `native_decide` is now 16 CPU-days interpreted, or
+  1–2 precompiled.
+- "Nine of the 13 C pairs contain a hard class" should read eight; the ninth is the B pair
+  (n, p) = (14, 2).
