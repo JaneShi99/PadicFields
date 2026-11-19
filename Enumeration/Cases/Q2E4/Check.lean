@@ -84,10 +84,10 @@ def ws3 : List Nat := [4, 4, 2, 2, 2, 2, 2, 2, 4, 4, 1, 1]
 /-- The LMFDB's automorphism counts. -/
 def ws : List Nat := ws0 ++ ws1 ++ ws2 ++ ws3
 
-set_option maxRecDepth 8192 in
+set_option maxRecDepth 1000000 in
 /-- A trie of `listed`: each leaf gives the index, the different exponent and the coefficients
 of a listed polynomial; each node gives a bound for the different exponents below it. -/
-def trie : Trie :=
+def trie : Trie Nat :=
   .node 11 [
    .node 11 [
     .node 11 [
@@ -225,20 +225,26 @@ def trie : Trie :=
           .leaf 46 6 [2, 0, 2, 2]]],
         .leaf 47 4 [2, 2, 0, 0]]]]]]]
 
-theorem classOK_listed : classOK 2 8 4 listed ws = true := by decide +kernel
-
-theorem trieOK_listed : trieOK 2 8 4 listed trie = true := by decide +kernel
-
-theorem check0 : checkTargets 2 8 4 64 trie listed 0 ws0 = true :=
+theorem classOK_listed : classOK (natBase 2 8) 2 1 8 4 listed ws = true :=
   by decide +kernel
 
-theorem check1 : checkTargets 2 8 4 64 trie listed 12 ws1 = true :=
+theorem trieOK_listed : trieOK (natBase 2 8) 8 4 listed trie = true :=
   by decide +kernel
 
-theorem check2 : checkTargets 2 8 4 64 trie listed 24 ws2 = true :=
+theorem check0 :
+    checkTargets (natBase 2 8) 8 4 64 [id] trie listed 0 ws0 = true :=
   by decide +kernel
 
-theorem check3 : checkTargets 2 8 4 64 trie listed 36 ws3 = true :=
+theorem check1 :
+    checkTargets (natBase 2 8) 8 4 64 [id] trie listed 12 ws1 = true :=
+  by decide +kernel
+
+theorem check2 :
+    checkTargets (natBase 2 8) 8 4 64 [id] trie listed 24 ws2 = true :=
+  by decide +kernel
+
+theorem check3 :
+    checkTargets (natBase 2 8) 8 4 64 [id] trie listed 36 ws3 = true :=
   by decide +kernel
 
 end Enumeration.Q2E4

@@ -127,10 +127,10 @@ def ws : List Nat :=
   ws12 ++ ws13 ++ ws14 ++ ws15 ++ ws16 ++ ws17 ++ ws18 ++ ws19 ++ ws20 ++ ws21 ++ ws22 ++ ws23 ++
   ws24
 
-set_option maxRecDepth 8192 in
+set_option maxRecDepth 1000000 in
 /-- A trie of `listed`: each leaf gives the index, the different exponent and the coefficients
 of a listed polynomial; each node gives a bound for the different exponents below it. -/
-def trie : Trie :=
+def trie : Trie Nat :=
   .node 9 [
    .node 9 [
     .node 9 [
@@ -171,83 +171,110 @@ def trie : Trie :=
          .leaf 23 5 [5, 15, 0, 0, 0],
          .leaf 24 5 [5, 20, 0, 0, 0]]]]]]]]
 
-theorem classOK_listed : classOK 5 6 5 listed ws = true := by decide +kernel
-
-theorem trieOK_listed : trieOK 5 6 5 listed trie = true := by decide +kernel
-
-theorem check0 : checkTargets 5 6 5 56 trie listed 0 ws0 = true :=
+theorem classOK_listed : classOK (natBase 5 6) 5 1 6 5 listed ws = true :=
   by decide +kernel
 
-theorem check1 : checkTargets 5 6 5 56 trie listed 1 ws1 = true :=
+theorem trieOK_listed : trieOK (natBase 5 6) 6 5 listed trie = true :=
   by decide +kernel
 
-theorem check2 : checkTargets 5 6 5 56 trie listed 2 ws2 = true :=
+theorem check0 :
+    checkTargets (natBase 5 6) 6 5 56 [id] trie listed 0 ws0 = true :=
   by decide +kernel
 
-theorem check3 : checkTargets 5 6 5 56 trie listed 3 ws3 = true :=
+theorem check1 :
+    checkTargets (natBase 5 6) 6 5 56 [id] trie listed 1 ws1 = true :=
   by decide +kernel
 
-theorem check4 : checkTargets 5 6 5 56 trie listed 4 ws4 = true :=
+theorem check2 :
+    checkTargets (natBase 5 6) 6 5 56 [id] trie listed 2 ws2 = true :=
   by decide +kernel
 
-theorem check5 : checkTargets 5 6 5 56 trie listed 5 ws5 = true :=
+theorem check3 :
+    checkTargets (natBase 5 6) 6 5 56 [id] trie listed 3 ws3 = true :=
   by decide +kernel
 
-theorem check6 : checkTargets 5 6 5 56 trie listed 6 ws6 = true :=
+theorem check4 :
+    checkTargets (natBase 5 6) 6 5 56 [id] trie listed 4 ws4 = true :=
   by decide +kernel
 
-theorem check7 : checkTargets 5 6 5 56 trie listed 7 ws7 = true :=
+theorem check5 :
+    checkTargets (natBase 5 6) 6 5 56 [id] trie listed 5 ws5 = true :=
   by decide +kernel
 
-theorem check8 : checkTargets 5 6 5 56 trie listed 8 ws8 = true :=
+theorem check6 :
+    checkTargets (natBase 5 6) 6 5 56 [id] trie listed 6 ws6 = true :=
   by decide +kernel
 
-theorem check9 : checkTargets 5 6 5 56 trie listed 9 ws9 = true :=
+theorem check7 :
+    checkTargets (natBase 5 6) 6 5 56 [id] trie listed 7 ws7 = true :=
   by decide +kernel
 
-theorem check10 : checkTargets 5 6 5 56 trie listed 10 ws10 = true :=
+theorem check8 :
+    checkTargets (natBase 5 6) 6 5 56 [id] trie listed 8 ws8 = true :=
   by decide +kernel
 
-theorem check11 : checkTargets 5 6 5 56 trie listed 11 ws11 = true :=
+theorem check9 :
+    checkTargets (natBase 5 6) 6 5 56 [id] trie listed 9 ws9 = true :=
   by decide +kernel
 
-theorem check12 : checkTargets 5 6 5 56 trie listed 12 ws12 = true :=
+theorem check10 :
+    checkTargets (natBase 5 6) 6 5 56 [id] trie listed 10 ws10 = true :=
   by decide +kernel
 
-theorem check13 : checkTargets 5 6 5 56 trie listed 13 ws13 = true :=
+theorem check11 :
+    checkTargets (natBase 5 6) 6 5 56 [id] trie listed 11 ws11 = true :=
   by decide +kernel
 
-theorem check14 : checkTargets 5 6 5 56 trie listed 14 ws14 = true :=
+theorem check12 :
+    checkTargets (natBase 5 6) 6 5 56 [id] trie listed 12 ws12 = true :=
   by decide +kernel
 
-theorem check15 : checkTargets 5 6 5 56 trie listed 15 ws15 = true :=
+theorem check13 :
+    checkTargets (natBase 5 6) 6 5 56 [id] trie listed 13 ws13 = true :=
   by decide +kernel
 
-theorem check16 : checkTargets 5 6 5 56 trie listed 16 ws16 = true :=
+theorem check14 :
+    checkTargets (natBase 5 6) 6 5 56 [id] trie listed 14 ws14 = true :=
   by decide +kernel
 
-theorem check17 : checkTargets 5 6 5 56 trie listed 17 ws17 = true :=
+theorem check15 :
+    checkTargets (natBase 5 6) 6 5 56 [id] trie listed 15 ws15 = true :=
   by decide +kernel
 
-theorem check18 : checkTargets 5 6 5 56 trie listed 18 ws18 = true :=
+theorem check16 :
+    checkTargets (natBase 5 6) 6 5 56 [id] trie listed 16 ws16 = true :=
   by decide +kernel
 
-theorem check19 : checkTargets 5 6 5 56 trie listed 19 ws19 = true :=
+theorem check17 :
+    checkTargets (natBase 5 6) 6 5 56 [id] trie listed 17 ws17 = true :=
   by decide +kernel
 
-theorem check20 : checkTargets 5 6 5 56 trie listed 20 ws20 = true :=
+theorem check18 :
+    checkTargets (natBase 5 6) 6 5 56 [id] trie listed 18 ws18 = true :=
   by decide +kernel
 
-theorem check21 : checkTargets 5 6 5 56 trie listed 21 ws21 = true :=
+theorem check19 :
+    checkTargets (natBase 5 6) 6 5 56 [id] trie listed 19 ws19 = true :=
   by decide +kernel
 
-theorem check22 : checkTargets 5 6 5 56 trie listed 22 ws22 = true :=
+theorem check20 :
+    checkTargets (natBase 5 6) 6 5 56 [id] trie listed 20 ws20 = true :=
   by decide +kernel
 
-theorem check23 : checkTargets 5 6 5 56 trie listed 23 ws23 = true :=
+theorem check21 :
+    checkTargets (natBase 5 6) 6 5 56 [id] trie listed 21 ws21 = true :=
   by decide +kernel
 
-theorem check24 : checkTargets 5 6 5 56 trie listed 24 ws24 = true :=
+theorem check22 :
+    checkTargets (natBase 5 6) 6 5 56 [id] trie listed 22 ws22 = true :=
+  by decide +kernel
+
+theorem check23 :
+    checkTargets (natBase 5 6) 6 5 56 [id] trie listed 23 ws23 = true :=
+  by decide +kernel
+
+theorem check24 :
+    checkTargets (natBase 5 6) 6 5 56 [id] trie listed 24 ws24 = true :=
   by decide +kernel
 
 end Enumeration.Q5E5

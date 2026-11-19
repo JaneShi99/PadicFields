@@ -36,10 +36,10 @@ def ws0 : List Nat := [1, 1, 1, 1, 3, 3, 3, 1, 1]
 /-- The LMFDB's automorphism counts. -/
 def ws : List Nat := ws0
 
-set_option maxRecDepth 8192 in
+set_option maxRecDepth 1000000 in
 /-- A trie of `listed`: each leaf gives the index, the different exponent and the coefficients
 of a listed polynomial; each node gives a bound for the different exponents below it. -/
-def trie : Trie :=
+def trie : Trie Nat :=
   .node 5 [
    .node 5 [
     .node 5 [
@@ -60,11 +60,14 @@ def trie : Trie :=
        .leaf 7 3 [3, 3, 0],
        .leaf 8 3 [3, 6, 0]]]]]]
 
-theorem classOK_listed : classOK 3 6 3 listed ws = true := by decide +kernel
+theorem classOK_listed : classOK (natBase 3 6) 3 1 6 3 listed ws = true :=
+  by decide +kernel
 
-theorem trieOK_listed : trieOK 3 6 3 listed trie = true := by decide +kernel
+theorem trieOK_listed : trieOK (natBase 3 6) 6 3 listed trie = true :=
+  by decide +kernel
 
-theorem check0 : checkTargets 3 6 3 40 trie listed 0 ws0 = true :=
+theorem check0 :
+    checkTargets (natBase 3 6) 6 3 40 [id] trie listed 0 ws0 = true :=
   by decide +kernel
 
 end Enumeration.Q3E3

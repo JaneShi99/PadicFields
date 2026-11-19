@@ -8,7 +8,7 @@ import Mathlib.Tactic.Linarith
 /-!
 # What the checker's bookkeeping computes
 
-Statements about natural numbers and lists only:
+Statements about natural numbers, codes and lists only:
 
 * `le_vp_iff`: `vp p c n` is the largest `k ≤ c` with `p ^ k ∣ n`; `vp_mod`: it only depends on
   `n` modulo `p ^ c`.
@@ -16,7 +16,8 @@ Statements about natural numbers and lists only:
 * `levelBound_le`, `levelBound_le_term`: `levelBound` is at most `e * c` and at most each term
   `e * v_p(C(i, j) χ_i) + (i - j) + (m + 1) j`.
 * `discExp_eq_term`: `discExp`, when below `e * c`, is attained at some index.
-* `agrees_of_forall`: the coefficientwise congruences imply `agrees`.
+* `agrees_of_forall`, `forall_of_agrees`: `agrees` is the conjunction of the coefficientwise
+  congruences.
 * `collect_count`: `collect` concatenates, so counts add up.
 -/
 
@@ -55,6 +56,8 @@ theorem vp_mod {p : ℕ} (hp : 1 < p) (c n : ℕ) : vp p c (n % p ^ c) = vp p c 
   have key : ∀ k ≤ c, (k ≤ vp p c (n % p ^ c) ↔ k ≤ vp p c n) := fun k hk => by
     rw [le_vp_iff hp c _ k hk, le_vp_iff hp c _ k hk, Nat.dvd_mod_iff (pow_dvd_pow p hk)]
   exact le_antisymm ((key _ (vp_le p c _)).1 le_rfl) ((key _ (vp_le p c _)).2 le_rfl)
+
+/-! ### Lists -/
 
 /-! ### Lists -/
 
@@ -131,58 +134,63 @@ theorem isPascal_pascalRows (e : ℕ) : IsPascal (pascalRows e [1]) e := by
 
 /-! ### `rowBound` and `levelBound` -/
 
-theorem rowBound_le_acc (p c M e m i a : ℕ) : ∀ (bs : List ℕ) (j acc : ℕ),
-    rowBound p c M e m i a j bs acc ≤ acc
-  | [], _, _ => le_rfl
-  | _ :: bs, j, _ => (rowBound_le_acc p c M e m i a bs (j + 1) _).trans (min_le_left _ _)
+section Bounds
 
-theorem rowBound_le_term (p c M e m i a : ℕ) : ∀ (bs : List ℕ) (j acc k : ℕ), k < bs.length →
-    rowBound p c M e m i a j bs acc ≤
-      e * vp p c ((bs.getD k 0 * a) % M) + (i - (j + k)) + (m + 1) * (j + k)
+variable {σ : Type} (Bs : Base σ)
+
+theorem rowBound_le_acc (e m i : ℕ) (a : σ) : ∀ (bs : List ℕ) (j acc : ℕ),
+    rowBound Bs e m i a j bs acc ≤ acc
+  | [], _, _ => le_rfl
+  | _ :: bs, j, _ => (rowBound_le_acc e m i a bs (j + 1) _).trans (min_le_left _ _)
+
+theorem rowBound_le_term (e m i : ℕ) (a : σ) : ∀ (bs : List ℕ) (j acc k : ℕ), k < bs.length →
+    rowBound Bs e m i a j bs acc ≤
+      e * Bs.vp (Bs.ops.nsmul (bs.getD k 0) a) + (i - (j + k)) + (m + 1) * (j + k)
   | b :: bs, j, acc, 0, _ => by
     simpa [rowBound] using
-      (rowBound_le_acc p c M e m i a bs (j + 1) _).trans (min_le_right _ _)
+      (rowBound_le_acc Bs e m i a bs (j + 1) _).trans (min_le_right _ _)
   | b :: bs, j, acc, k + 1, hk => by
-    have h := rowBound_le_term p c M e m i a bs (j + 1) (min acc
-      (e * vp p c ((b * a) % M) + (i - j) + (m + 1) * j)) k (by simpa using hk)
+    have h := rowBound_le_term e m i a bs (j + 1) (min acc
+      (e * Bs.vp (Bs.ops.nsmul b a) + (i - j) + (m + 1) * j)) k (by simpa using hk)
     have hjk : j + 1 + k = j + (k + 1) := by omega
     rw [hjk] at h
     simpa [rowBound] using h
 
-theorem levelBoundAux_le_acc (p c M e m : ℕ) : ∀ (as : List ℕ) (rs : List (List ℕ)) (i acc : ℕ),
-    levelBoundAux p c M e m i as rs acc ≤ acc
+theorem levelBoundAux_le_acc (e m : ℕ) : ∀ (as : List σ) (rs : List (List ℕ)) (i acc : ℕ),
+    levelBoundAux Bs e m i as rs acc ≤ acc
   | [], _, _, _ => by simp [levelBoundAux]
   | _ :: _, [], _, _ => by simp [levelBoundAux]
   | a :: as, r :: rs, i, acc => by
     rw [levelBoundAux]
-    exact (levelBoundAux_le_acc p c M e m as rs (i + 1) _).trans (rowBound_le_acc ..)
+    exact (levelBoundAux_le_acc e m as rs (i + 1) _).trans (rowBound_le_acc ..)
 
-theorem levelBoundAux_le_term (p c M e m : ℕ) :
-    ∀ (as : List ℕ) (rs : List (List ℕ)) (i₀ acc k j : ℕ), k < as.length → k < rs.length →
+theorem levelBoundAux_le_term (e m : ℕ) (d : σ) :
+    ∀ (as : List σ) (rs : List (List ℕ)) (i₀ acc k j : ℕ), k < as.length → k < rs.length →
       j < (rs.getD k []).tail.length →
-      levelBoundAux p c M e m i₀ as rs acc ≤
-        e * vp p c (((rs.getD k []).tail.getD j 0 * as.getD k 0) % M) + (i₀ + k - (1 + j)) +
-          (m + 1) * (1 + j)
+      levelBoundAux Bs e m i₀ as rs acc ≤
+        e * Bs.vp (Bs.ops.nsmul ((rs.getD k []).tail.getD j 0) (as.getD k d)) +
+          (i₀ + k - (1 + j)) + (m + 1) * (1 + j)
   | a :: as, r :: rs, i₀, acc, 0, j, _, _, hj => by
     rw [levelBoundAux]
-    refine (levelBoundAux_le_acc p c M e m as rs (i₀ + 1) _).trans ?_
-    simpa using rowBound_le_term p c M e m i₀ a r.tail 1 acc j (by simpa using hj)
+    refine (levelBoundAux_le_acc Bs e m as rs (i₀ + 1) _).trans ?_
+    simpa using rowBound_le_term Bs e m i₀ a r.tail 1 acc j (by simpa using hj)
   | a :: as, r :: rs, i₀, acc, k + 1, j, hk, hk', hj => by
     rw [levelBoundAux]
-    have h := levelBoundAux_le_term p c M e m as rs (i₀ + 1) (rowBound p c M e m i₀ a 1 r.tail acc)
+    have h := levelBoundAux_le_term e m d as rs (i₀ + 1) (rowBound Bs e m i₀ a 1 r.tail acc)
       k j (by simpa using hk) (by simpa using hk') (by simpa using hj)
     have hik : i₀ + 1 + k = i₀ + (k + 1) := by omega
     rw [hik] at h
     simpa using h
 
-theorem levelBound_le (p c M e m : ℕ) (rows : List (List ℕ)) (chi : List ℕ) :
-    levelBound p c M e m rows chi ≤ e * c :=
+theorem levelBound_le (c e m : ℕ) (rows : List (List ℕ)) (chi : List σ) :
+    levelBound Bs c e m rows chi ≤ e * c :=
   levelBoundAux_le_acc ..
 
-theorem levelBound_le_term {p c M e m : ℕ} {rows : List (List ℕ)} (hrows : IsPascal rows e)
-    {chi : List ℕ} (hchi : chi.length = e) {i j : ℕ} (hj : 1 ≤ j) (hji : j ≤ i) (hi : i ≤ e) :
-    levelBound p c M e m rows chi ≤
-      e * vp p c ((i.choose j * (chi ++ [1]).getD i 0) % M) + (i - j) + (m + 1) * j := by
+theorem levelBound_le_term {c e m : ℕ} {rows : List (List ℕ)} (hrows : IsPascal rows e)
+    {chi : List σ} (hchi : chi.length = e) {i j : ℕ} (hj : 1 ≤ j) (hji : j ≤ i) (hi : i ≤ e) :
+    levelBound Bs c e m rows chi ≤
+      e * Bs.vp (Bs.ops.nsmul (i.choose j) ((chi ++ [Bs.ops.one]).getD i Bs.ops.zero)) + (i - j) +
+        (m + 1) * j := by
   obtain ⟨j, rfl⟩ : ∃ j', j = 1 + j' := ⟨j - 1, by omega⟩
   obtain ⟨hlen, hrow⟩ := hrows
   obtain ⟨hrl, hrc⟩ := hrow i hi
@@ -193,25 +201,25 @@ theorem levelBound_le_term {p c M e m : ℕ} {rows : List (List ℕ)} (hrows : I
     cases r with
     | nil => simp at hrl
     | cons a l => rw [Nat.add_comm 1 j]; rfl
-  have h := levelBoundAux_le_term p c M e m (chi ++ [1]) rows 0 (e * c) i j
+  have h := levelBoundAux_le_term Bs e m Bs.ops.zero (chi ++ [Bs.ops.one]) rows 0 (e * c) i j
     (by simp [hchi]; omega) (by omega) (by omega)
   rw [hget] at h
   simpa [levelBound] using h
 
 /-! ### `discExp` -/
 
-theorem discExpAux_eq (p c M e : ℕ) : ∀ (as : List ℕ) (i₀ acc : ℕ),
-    discExpAux p c M e i₀ as acc = acc ∨ ∃ k < as.length, i₀ + k ≠ 0 ∧
-      discExpAux p c M e i₀ as acc =
-        e * vp p c (((i₀ + k) * as.getD k 0) % M) + (i₀ + k - 1)
+theorem discExpAux_eq (e : ℕ) (d : σ) : ∀ (as : List σ) (i₀ acc : ℕ),
+    discExpAux Bs e i₀ as acc = acc ∨ ∃ k < as.length, i₀ + k ≠ 0 ∧
+      discExpAux Bs e i₀ as acc =
+        e * Bs.vp (Bs.ops.nsmul (i₀ + k) (as.getD k d)) + (i₀ + k - 1)
   | [], _, _ => Or.inl rfl
   | a :: as, i₀, acc => by
     rw [discExpAux]
-    rcases discExpAux_eq p c M e as (i₀ + 1) _ with h | ⟨k, hk, -, h⟩
+    rcases discExpAux_eq e d as (i₀ + 1) _ with h | ⟨k, hk, -, h⟩
     · rw [h]
       split_ifs with h0
       · exact Or.inl rfl
-      · rcases min_choice acc (e * vp p c ((i₀ * a) % M) + (i₀ - 1)) with h' | h'
+      · rcases min_choice acc (e * Bs.vp (Bs.ops.nsmul i₀ a) + (i₀ - 1)) with h' | h'
         · exact Or.inl h'
         · exact Or.inr ⟨0, by simp, by simpa using h0, by simpa using h'⟩
     · refine Or.inr ⟨k + 1, by simpa using hk, by omega, ?_⟩
@@ -220,11 +228,11 @@ theorem discExpAux_eq (p c M e : ℕ) : ∀ (as : List ℕ) (i₀ acc : ℕ),
       simp
 
 /-- Below `e * c`, the value of `discExp` is the term of some index `i + 1`, `i < e`. -/
-theorem discExp_eq_term {p c M e : ℕ} {phi : List ℕ} (hphi : phi.length = e)
-    (h : discExp p c M e phi < e * c) :
-    ∃ i < e, discExp p c M e phi =
-      e * vp p c (((i + 1) * (phi ++ [1]).getD (i + 1) 0) % M) + i := by
-  rcases discExpAux_eq p c M e (phi ++ [1]) 0 (e * c) with h' | ⟨k, hk, hk0, h'⟩
+theorem discExp_eq_term {c e : ℕ} {phi : List σ} (hphi : phi.length = e)
+    (h : discExp Bs c e phi < e * c) :
+    ∃ i < e, discExp Bs c e phi =
+      e * Bs.vp (Bs.ops.nsmul (i + 1) ((phi ++ [Bs.ops.one]).getD (i + 1) Bs.ops.zero)) + i := by
+  rcases discExpAux_eq Bs e Bs.ops.zero (phi ++ [Bs.ops.one]) 0 (e * c) with h' | ⟨k, hk, hk0, h'⟩
   · exact absurd h (by rw [discExp, h']; exact lt_irrefl _)
   · obtain ⟨i, rfl⟩ : ∃ i, k = i + 1 := ⟨k - 1, by omega⟩
     refine ⟨i, by simp [hphi] at hk; omega, ?_⟩
@@ -233,38 +241,65 @@ theorem discExp_eq_term {p c M e : ℕ} {phi : List ℕ} (hphi : phi.length = e)
 
 /-! ### `agrees` -/
 
-theorem agrees_of_forall (p c e V : ℕ) : ∀ (i₀ : ℕ) (as bs : List ℕ), as.length = bs.length →
-    (∀ k < as.length, as.getD k 0 % p ^ min c ((V - (i₀ + k) + (e - 1)) / e) =
-      bs.getD k 0 % p ^ min c ((V - (i₀ + k) + (e - 1)) / e)) →
-    agrees p c e V i₀ as bs = true
+theorem agrees_of_forall (c e V : ℕ) (d : σ) : ∀ (i₀ : ℕ) (as bs : List σ),
+    as.length = bs.length →
+    (∀ k < as.length,
+      Bs.eqMod (min c ((V - (i₀ + k) + (e - 1)) / e)) (as.getD k d) (bs.getD k d) = true) →
+    agrees Bs c e V i₀ as bs = true
   | _, [], [], _, _ => rfl
   | _, [], _ :: _, h, _ => by simp at h
   | _, _ :: _, [], h, _ => by simp at h
   | i₀, a :: as, b :: bs, hlen, h => by
-    rw [agrees, Bool.and_eq_true, beq_iff_eq]
-    refine ⟨by simpa using h 0 (by simp), agrees_of_forall p c e V (i₀ + 1) as bs
+    rw [agrees, Bool.and_eq_true]
+    refine ⟨by simpa using h 0 (by simp), agrees_of_forall c e V d (i₀ + 1) as bs
       (by simpa using hlen) fun k hk => ?_⟩
     have := h (k + 1) (by simpa using hk)
     have hik : i₀ + (k + 1) = i₀ + 1 + k := by omega
     rw [hik] at this
     simpa using this
 
+/-- What `agrees` compares. -/
+theorem forall_of_agrees (c e V : ℕ) (d : σ) : ∀ (i₀ : ℕ) (as bs : List σ),
+    agrees Bs c e V i₀ as bs = true →
+    ∀ k < as.length,
+      Bs.eqMod (min c ((V - (i₀ + k) + (e - 1)) / e)) (as.getD k d) (bs.getD k d) = true
+  | _, [], _, _, k, hk => by simp at hk
+  | _, _ :: _, [], h, _, _ => by simp [agrees] at h
+  | i₀, a :: as, b :: bs, h, k, hk => by
+    rw [agrees, Bool.and_eq_true] at h
+    cases k with
+    | zero => simpa using h.1
+    | succ k =>
+      have := forall_of_agrees c e V d (i₀ + 1) as bs h.2 k (by simpa using hk)
+      have hik : i₀ + 1 + k = i₀ + (k + 1) := by omega
+      rw [hik] at this
+      simpa using this
+
+theorem length_eq_of_agrees (c e V : ℕ) : ∀ (i₀ : ℕ) (as bs : List σ),
+    agrees Bs c e V i₀ as bs = true → as.length = bs.length
+  | _, [], [], _ => rfl
+  | _, [], _ :: _, h => by simp [agrees] at h
+  | _, _ :: _, [], h => by simp [agrees] at h
+  | i₀, a :: as, b :: bs, h => by
+    rw [agrees, Bool.and_eq_true] at h
+    simpa using length_eq_of_agrees c e V (i₀ + 1) as bs h.2
+
+end Bounds
+
 /-! ### `collect` -/
 
-theorem collect_count {f : ℕ → Option (List ℕ)} (j : ℕ) (bound : ℕ → ℕ) :
-    ∀ {n : ℕ} {L : List ℕ}, collect f n = some L →
-      (∀ i < n, ∀ l, f i = some l → bound i ≤ l.count j) →
-      ∑ i ∈ Finset.range n, bound i ≤ L.count j
-  | 0, L, h, _ => by simp
-  | n + 1, L, h, hb => by
+theorem collect_count {α : Type} {f : α → Option (List ℕ)} (j : ℕ) (bound : α → ℕ) :
+    ∀ {l : List α} {L : List ℕ}, collect f l = some L →
+      (∀ a ∈ l, ∀ r, f a = some r → bound a ≤ r.count j) → (l.map bound).sum ≤ L.count j
+  | [], L, _, _ => by simp
+  | a :: as, L, h, hb => by
     rw [collect] at h
     split at h
-    · rename_i a b ha hb'
-      obtain rfl : a ++ b = L := by simpa using h
-      rw [Finset.sum_range_succ, List.count_append]
-      exact Nat.add_le_add
-        (collect_count j bound ha fun i hi l hl => hb i (Nat.lt_succ_of_lt hi) l hl)
-        (hb n (Nat.lt_succ_self n) b hb')
+    · rename_i r rs hr hrs
+      obtain rfl : r ++ rs = L := by simpa using h
+      rw [List.map_cons, List.sum_cons, List.count_append]
+      exact Nat.add_le_add (hb a List.mem_cons_self r hr)
+        (collect_count j bound hrs fun x hx r hr => hb x (List.mem_cons_of_mem _ hx) r hr)
     · exact absurd h (by simp)
 
 end Enumeration

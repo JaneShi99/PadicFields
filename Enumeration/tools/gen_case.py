@@ -287,18 +287,22 @@ def main():
             " ++ ".join("ws%d" % k for k in range(a, min(a + 12, len(chunks))))
             for a in range(0, len(chunks), 12))
     out += [line, "",
-            "set_option maxRecDepth 8192 in",
+            "set_option maxRecDepth 1000000 in",
             "/-- A trie of `listed`: each leaf gives the index, the different exponent and the coefficients",
             "of a listed polynomial; each node gives a bound for the different exponents below it. -/",
-            "def trie : Trie :="]
+            "def trie : Trie Nat :="]
     out += trie_lines(list(range(N)), 0, 2)
     out += ["",
-            "theorem classOK_listed : classOK %d %d %d listed ws = true := by decide +kernel" % (p, c, e),
+            "theorem classOK_listed : classOK (natBase %d %d) %d 1 %d %d listed ws = true :=" % (p, c, p, c, e),
+            "  by decide +kernel",
             "",
-            "theorem trieOK_listed : trieOK %d %d %d listed trie = true := by decide +kernel" % (p, c, e),
+            "theorem trieOK_listed : trieOK (natBase %d %d) %d %d listed trie = true :=" % (p, c, c, e),
+            "  by decide +kernel",
             ""]
     for k, ch in enumerate(chunks):
-        out.append("theorem check%d : checkTargets %d %d %d %d trie listed %d ws%d = true :=" % (k, p, c, e, fuel, ch[0], k))
+        out.append("theorem check%d :" % k)
+        out.append("    checkTargets (natBase %d %d) %d %d %d [id] trie listed %d ws%d = true :="
+                   % (p, c, c, e, fuel, ch[0], k))
         out.append("  by decide +kernel")
         out.append("")
     out.append("end Enumeration.%s" % name)
@@ -322,7 +326,8 @@ def main():
     if p not in (2, 3):
         out += ["instance : Fact (Nat.Prime %d) := ⟨by norm_num⟩" % p, ""]
     out.append("/-- The pieces of the kernel's computation, put together. -/")
-    out.append("theorem check : checkTargets %d %d %d %d trie listed 0 ws = true :=" % (p, c, e, fuel))
+    out.append("theorem check :")
+    out.append("    checkTargets (natBase %d %d) %d %d %d [id] trie listed 0 ws = true :=" % (p, c, c, e, fuel))
     expr = "check0"
     for k in range(1, len(chunks)):
         expr = "checkTargets_append _ _ 0 (%s) check%d" % (expr, k) if k > 1 else \
@@ -341,11 +346,11 @@ def main():
             "/-- The fields defined by the %d listed polynomials are totally ramified extensions of degree" % N,
             "`%d` of `ℚ_%d`, pairwise non-isomorphic, with at most the listed numbers of automorphisms. -/" % (e, p),
             "theorem sound {t : ℕ} (ht : t < listed.length) {x : SeparableClosure ℚ_[%d]}" % p,
-            "    (hx : aeval x (monicPoly 𝒪[ℚ_[%d]] (listed.getD t [])) = 0) :" % p,
+            "    (hx : aeval x (monicPoly (natι %d) (listed.getD t [])) = 0) :" % p,
             "    Module.finrank ℚ_[%d] ℚ_[%d]⟮x⟯ = %d ∧ MassFormula.IsTotallyRamified ℚ_[%d]⟮x⟯ ∧" % (p, p, e, p),
             "      MassFormula.w ℚ_[%d]⟮x⟯ ≤ ws.getD t 0 ∧" % p,
             "      ∀ j < listed.length, j ≠ t → ∀ y : SeparableClosure ℚ_[%d]," % p,
-            "        aeval y (monicPoly 𝒪[ℚ_[%d]] (listed.getD j [])) = 0 →" % p,
+            "        aeval y (monicPoly (natι %d) (listed.getD j [])) = 0 →" % p,
             "          IsEmpty (↥ℚ_[%d]⟮y⟯ ≃ₐ[ℚ_[%d]] ↥ℚ_[%d]⟮x⟯) :=" % (p, p, p),
             "  class_sound classOK_listed trieOK_listed check ht hx",
             "",

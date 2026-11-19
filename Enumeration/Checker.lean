@@ -1,34 +1,47 @@
 /-!
-# A root-counting checker for Eisenstein polynomials (totally ramified case, `f = 1`)
+# A root-counting checker for Eisenstein polynomials over an unramified base
+
+The checker is written over an abstract ring of coefficients, so that it treats the extensions
+with any residue degree `f ≥ 1`.
 
 Everything in this file is a computation on natural numbers and lists; there is no mathematics
-library behind it, so the Lean kernel can evaluate it. The soundness of the checker with respect
-to the fields it talks about is proved elsewhere.
+library behind it, so the Lean kernel can evaluate it.
+
+## The base
+
+Let `U` be the unramified extension of degree `f` of `ℚ_p`, with ring of integers `A`, and fix a
+precision `c`. The elements of `A / p ^ c` are written as *codes* of some type `σ`:
+
+* for `f = 1`, a code is a natural number below `p ^ c` (`natBase`);
+* for `f > 1`, `A = ℤ_p[ζ]` with `ν(ζ) = 0` for a monic `ν` of degree `f` that is irreducible
+  modulo `p`, and a code is the list of the `f` coefficients of `ζ ^ (f - 1), …, 1` (`grBase`).
+
+A `Base σ` collects what the checker needs of the base: the ring operations on codes (`Ops σ`),
+the `p`-adic valuation of a code, congruence modulo `p ^ k`, the `p`-adic digits, and codes of
+representatives of the residue classes.
 
 ## What is computed
 
-Fix a prime `p`, a degree `e ≥ 2` and a precision `c`; put `M = p ^ c`. A monic polynomial of
-degree `e` is stored as the list of its coefficients of `1, X, …, X ^ (e - 1)`, each `< M`.
-
-Let `φ` be Eisenstein, `B` the ring of integers of the field `L = ℚ_p(π)`, `φ(π) = 0`. A *node*
-is a uniformizer `π'` of `B`, known through a polynomial `χ` with `χ(π') ≡ 0 mod p ^ c`, together
-with a depth `m`; it stands for the region `{β ∈ B | β ≡ π' mod π' ^ (m + 1)}`.
+A monic polynomial of degree `e` over `A` is stored as the list of the codes of its coefficients
+of `1, X, …, X ^ (e - 1)`. Let `φ` be Eisenstein, `B` the ring of integers of `L = U(π)`,
+`φ(π) = 0`. A *node* is a uniformizer `π'` of `B`, known through a polynomial `χ` with
+`χ(π') ≡ 0 mod p ^ c`, together with a depth `m`; it stands for the region
+`{β ∈ B | β ≡ π' mod π' ^ (m + 1)}`.
 
 * `levelBound` computes a number `V` such that `v_B(χ(β)) ≥ V` for every `β` in the region.
 * If a listed monic polynomial `ψ` of degree `e` has a root `β` in the region then
   `e * v_p(ψ_i - χ_i) + i ≥ V` for all `i`; `agrees` tests this necessary condition.
 * The listed polynomials are kept in a trie (`Trie`) keyed by their `p`-adic digits, in the order
-  in which `agrees` compares them. The polynomials that pass `agrees` against `χ` are found by
-  following the first digits of `χ` (`Trie.lookup`); the cost does not depend on the length of
-  the list. `trieOK` checks, once, that the trie is a trie of the list.
-* The region is the disjoint union of the regions of the `p` children
-  `π' + γ * π' ^ (m + 1)`, `γ = 0, …, p - 1`, of depth `m + 1`. The polynomial of a child is found
+  in which `agrees` compares them; `Trie.lookup` finds those that pass `agrees` against `χ`.
+* The region is the disjoint union of the regions of the children `π' + γ * π' ^ (m + 1)`, `γ`
+  running through the representatives of the residue classes. The polynomial of a child is found
   by `findMinpoly` (an untrusted computation) and then checked by `evalIsZero`.
 * A node becomes a leaf once no listed polynomial is left, or once every remaining polynomial has
   at most one root in the region (`m + 1` exceeds its different exponent `discExp`).
 
-`rootLeaves` returns, for a target polynomial, the list of the listed polynomials that survive at
-the leaves, with multiplicity: an upper bound for the number of roots of each of them in `L`.
+A `ℚ_p`-isomorphism between two of the fields induces an automorphism of `U`. So the tree of a
+field is walked once for each automorphism of `U`, starting from the polynomial `φ` with that
+automorphism applied to its coefficients (`checkTarget`, argument `twists`).
 -/
 
 namespace Enumeration
@@ -50,248 +63,344 @@ def pascalRows : Nat → List Nat → List (List Nat)
   | 0, r => [r]
   | n + 1, r => r :: pascalRows n (pascalNext r)
 
+/-! ### Rings of codes -/
+
+/-- The operations of a ring whose elements are written as codes of type `σ`. -/
+structure Ops (σ : Type) where
+  zero : σ
+  one : σ
+  add : σ → σ → σ
+  sub : σ → σ → σ
+  mul : σ → σ → σ
+  /-- the multiple by a natural number -/
+  nsmul : Nat → σ → σ
+  /-- is this code (in reduced form) the code of zero? -/
+  isZero : σ → Bool
+
+/-- The ring `ℤ / M`, with the natural numbers below `M` as codes. -/
+def natOps (M : Nat) : Ops Nat where
+  zero := 0
+  one := 1
+  add a b := (a + b) % M
+  sub a b := (a + (M - b % M)) % M
+  mul a b := a * b % M
+  nsmul n a := n * a % M
+  isZero a := a == 0
+
+variable {σ : Type}
+
+/-! ### Arithmetic in `R[X] / (χ)`
+
+Elements are lists of `e` codes, **highest coefficient first**; `chiR` is the list of the
+coefficients of `X ^ (e - 1), …, 1` of the monic `χ`. -/
+
+/-- `a - t * f` coefficientwise. -/
+def subScaled (R : Ops σ) (t : σ) : List σ → List σ → List σ
+  | a :: as, f :: fs => R.sub a (R.mul t f) :: subScaled R t as fs
+  | _, _ => []
+
+/-- Multiplication by `X` modulo `χ`. -/
+def mulX (R : Ops σ) (chiR a : List σ) : List σ :=
+  match a with
+  | [] => []
+  | t :: rest => subScaled R t (rest ++ [R.zero]) chiR
+
+/-- `a + s * b` coefficientwise. -/
+def addScaled (R : Ops σ) (s : σ) : List σ → List σ → List σ
+  | a :: as, b :: bs => R.add a (R.mul s b) :: addScaled R s as bs
+  | _, _ => []
+
+/-- The product modulo `χ`, by Horner's rule on the first factor. -/
+def mul (R : Ops σ) (chiR a b : List σ) : List σ :=
+  a.foldl (fun acc ai => addScaled R ai (mulX R chiR acc) b) (List.replicate b.length R.zero)
+
+/-- `X ^ n * a` modulo `χ`. -/
+def mulXPow (R : Ops σ) (chiR : List σ) : Nat → List σ → List σ
+  | 0, a => a
+  | n + 1, a => mulXPow R chiR n (mulX R chiR a)
+
+/-- The element `1` of length `e`. -/
+def oneVec (R : Ops σ) (e : Nat) : List σ := List.replicate (e - 1) R.zero ++ [R.one]
+
+/-- The ring `R[X] / (χ)` as a ring of codes: the same construction serves for the base
+`(ℤ / p ^ c)[t] / (ν)` and for the ring `(A / p ^ c)[X] / (χ)` of a node. -/
+def Ops.ext (R : Ops σ) (chiR : List σ) : Ops (List σ) where
+  zero := List.replicate chiR.length R.zero
+  one := oneVec R chiR.length
+  add a b := List.zipWith R.add a b
+  sub a b := List.zipWith R.sub a b
+  mul a b := Enumeration.mul R chiR a b
+  nsmul n a := a.map (R.nsmul n)
+  isZero a := a.all R.isZero
+
+/-- `a ^ n`, by repeated squaring; the first argument bounds the number of steps. -/
+def npowAux (R : Ops σ) : Nat → σ → Nat → σ → σ
+  | 0, _, _, acc => acc
+  | fuel + 1, b, n, acc =>
+    if n = 0 then acc
+    else npowAux R fuel (R.mul b b) (n / 2) (if n % 2 = 1 then R.mul acc b else acc)
+
+/-- `a ^ n`. -/
+def npow (R : Ops σ) (a : σ) (n : Nat) : σ := npowAux R n a n R.one
+
+/-! ### The base -/
+
+/-- What the checker uses of the ring `A / p ^ c`, `A` the ring of integers of the unramified
+base. -/
+structure Base (σ : Type) where
+  ops : Ops σ
+  /-- the `p`-adic valuation, capped at the precision `c` -/
+  vp : σ → Nat
+  /-- congruence modulo `p ^ k` -/
+  eqMod : Nat → σ → σ → Bool
+  /-- the `p`-adic digit number `k`, an element of the residue field, as a number -/
+  digit : σ → Nat → Nat
+  /-- an inverse modulo `p` (untrusted) -/
+  inv : σ → σ
+  /-- representatives of the residue classes, zero first -/
+  reps : List σ
+  /-- a code in reduced form -/
+  ok : σ → Bool
+
+/-- The base `ℤ_p`, modulo `p ^ c`. -/
+def natBase (p c : Nat) : Base Nat where
+  ops := natOps (p ^ c)
+  vp := vp p c
+  eqMod k a b := a % p ^ k == b % p ^ k
+  digit a k := a / p ^ k % p
+  inv a := a ^ (p - 2) % p
+  reps := List.range p
+  ok a := a < p ^ c
+
+/-- All lists of `f` digits below `p`, the zero list first. -/
+def digitLists (p : Nat) : Nat → List (List Nat)
+  | 0 => [[]]
+  | f + 1 => (List.range p).flatMap fun d => (digitLists p f).map (d :: ·)
+
+/-- The base `ℤ_p[ζ]`, `ν(ζ) = 0`, modulo `p ^ c`; `nuR` lists the coefficients of
+`t ^ (f - 1), …, 1` of the monic `ν`. A code lists the coefficients of `ζ ^ (f - 1), …, 1`. -/
+def grBase (p c : Nat) (nuR : List Nat) : Base (List Nat) where
+  ops := (natOps (p ^ c)).ext nuR
+  vp a := a.foldl (fun acc x => min acc (vp p c x)) c
+  eqMod k a b := a.length == b.length && (List.zipWith (fun x y => x % p ^ k == y % p ^ k) a b).all id
+  digit a k := a.foldl (fun acc x => acc * p + x / p ^ k % p) 0
+  inv a := npow ((natOps (p ^ c)).ext nuR) a (p ^ nuR.length - 2)
+  reps := List.replicate nuR.length 0 ::
+    (digitLists p nuR.length).filter fun l => l.any (· != 0)
+  ok a := a.length == nuR.length && a.all (· < p ^ c)
+
 /-! ### The level bound -/
 
 /-- For a fixed `i` with coefficient `a`, the minimum of `acc` and of
 `e * v_p(C(i, j) * a) + (i - j) + (m + 1) * j` over `j = j₀, j₀ + 1, …`; the list holds
 `C(i, j₀), C(i, j₀ + 1), …`. -/
-def rowBound (p c M e m i a : Nat) : Nat → List Nat → Nat → Nat
+def rowBound (Bs : Base σ) (e m i : Nat) (a : σ) : Nat → List Nat → Nat → Nat
   | _, [], acc => acc
   | j, b :: bs, acc =>
-    rowBound p c M e m i a (j + 1) bs (min acc (e * vp p c ((b * a) % M) + (i - j) + (m + 1) * j))
+    rowBound Bs e m i a (j + 1) bs
+      (min acc (e * Bs.vp (Bs.ops.nsmul b a) + (i - j) + (m + 1) * j))
 
 /-- The minimum of `acc` and the terms of `rowBound` over all `i ≥ i₀` (coefficients `a_i` and
 Pascal rows given from `i₀` on) and `1 ≤ j ≤ i`. -/
-def levelBoundAux (p c M e m : Nat) : Nat → List Nat → List (List Nat) → Nat → Nat
+def levelBoundAux (Bs : Base σ) (e m : Nat) : Nat → List σ → List (List Nat) → Nat → Nat
   | _, [], _, acc => acc
   | _, _ :: _, [], acc => acc
   | i, a :: as, r :: rs, acc =>
-    levelBoundAux p c M e m (i + 1) as rs (rowBound p c M e m i a 1 r.tail acc)
+    levelBoundAux Bs e m (i + 1) as rs (rowBound Bs e m i a 1 r.tail acc)
 
 /-- A lower bound for `v_B(χ(β))` on the region of depth `m` around a root of `χ` modulo `p ^ c`:
 `min (e * c) (min over 1 ≤ j ≤ i ≤ e of e * v_p(C(i, j) χ_i) + (i - j) + (m + 1) j)`. -/
-def levelBound (p c M e m : Nat) (rows : List (List Nat)) (chi : List Nat) : Nat :=
-  levelBoundAux p c M e m 0 (chi ++ [1]) rows (e * c)
+def levelBound (Bs : Base σ) (c e m : Nat) (rows : List (List Nat)) (chi : List σ) : Nat :=
+  levelBoundAux Bs e m 0 (chi ++ [Bs.ops.one]) rows (e * c)
 
 /-- The exponent of the different of a monic Eisenstein polynomial `φ` of degree `e`:
 `v_B(φ'(π)) = min over 1 ≤ i ≤ e of e * v_p(i φ_i) + i - 1` (capped at `e * c`). -/
-def discExpAux (p c M e : Nat) : Nat → List Nat → Nat → Nat
+def discExpAux (Bs : Base σ) (e : Nat) : Nat → List σ → Nat → Nat
   | _, [], acc => acc
   | i, a :: as, acc =>
-    discExpAux p c M e (i + 1) as (if i = 0 then acc else min acc (e * vp p c ((i * a) % M) + (i - 1)))
+    discExpAux Bs e (i + 1) as
+      (if i = 0 then acc else min acc (e * Bs.vp (Bs.ops.nsmul i a) + (i - 1)))
 
 @[inherit_doc discExpAux]
-def discExp (p c M e : Nat) (phi : List Nat) : Nat :=
-  discExpAux p c M e 0 (phi ++ [1]) (e * c)
+def discExp (Bs : Base σ) (c e : Nat) (phi : List σ) : Nat :=
+  discExpAux Bs e 0 (phi ++ [Bs.ops.one]) (e * c)
 
 /-! ### The necessary condition for a listed polynomial -/
 
 /-- `ψ_i ≡ χ_i mod p ^ min c ⌈(V - i) / e⌉` for all `i` (lists of equal length, from index `i₀`). -/
-def agrees (p c e V : Nat) : Nat → List Nat → List Nat → Bool
+def agrees (Bs : Base σ) (c e V : Nat) : Nat → List σ → List σ → Bool
   | _, [], [] => true
   | i, a :: as, b :: bs =>
-    (a % p ^ min c ((V - i + (e - 1)) / e) == b % p ^ min c ((V - i + (e - 1)) / e)) &&
-      agrees p c e V (i + 1) as bs
+    Bs.eqMod (min c ((V - i + (e - 1)) / e)) a b && agrees Bs c e V (i + 1) as bs
   | _, _, _ => false
 
-/-! ### Arithmetic in `(ℤ / M)[X] / (χ)`
-
-Elements are coefficient lists of length `e`, **highest coefficient first**; `chiR` is the list
-of the coefficients of `X ^ (e - 1), …, 1` of the monic `χ`. -/
-
-/-- `a - t * f` coefficientwise modulo `M`. -/
-def subScaled (M t : Nat) : List Nat → List Nat → List Nat
-  | a :: as, f :: fs => (a + (M - (t * f) % M)) % M :: subScaled M t as fs
-  | _, _ => []
-
-/-- Multiplication by `X` modulo `χ`. -/
-def mulX (M : Nat) (chiR a : List Nat) : List Nat :=
-  match a with
-  | [] => []
-  | t :: rest => subScaled M t (rest ++ [0]) chiR
-
-/-- `a + s * b` coefficientwise modulo `M`. -/
-def addScaled (M s : Nat) : List Nat → List Nat → List Nat
-  | a :: as, b :: bs => (a + s * b) % M :: addScaled M s as bs
-  | _, _ => []
-
-/-- The product modulo `χ`, by Horner's rule on the first factor. -/
-def mul (M : Nat) (chiR a b : List Nat) : List Nat :=
-  a.foldl (fun acc ai => addScaled M ai (mulX M chiR acc) b) (List.replicate b.length 0)
-
-/-- `X ^ n * a` modulo `χ`. -/
-def mulXPow (M : Nat) (chiR : List Nat) : Nat → List Nat → List Nat
-  | 0, a => a
-  | n + 1, a => mulXPow M chiR n (mulX M chiR a)
-
-/-- The element `1` of length `e`. -/
-def oneVec (e : Nat) : List Nat := List.replicate (e - 1) 0 ++ [1]
+/-! ### The polynomial of a child (found by an untrusted computation, then checked) -/
 
 /-- `θ = X + γ X ^ (m + 1)` modulo `χ`. -/
-def theta (M e : Nat) (chiR : List Nat) (m gamma : Nat) : List Nat :=
-  addScaled M gamma (mulX M chiR (oneVec e)) (mulXPow M chiR (m + 1) (oneVec e))
+def theta (R : Ops σ) (e : Nat) (chiR : List σ) (m : Nat) (gamma : σ) : List σ :=
+  addScaled R gamma (mulX R chiR (oneVec R e)) (mulXPow R chiR (m + 1) (oneVec R e))
 
 /-- `[cur, cur * θ, …, cur * θ ^ n]`. -/
-def powers (M : Nat) (chiR th : List Nat) : Nat → List Nat → List (List Nat)
+def powers (R : Ops σ) (chiR th : List σ) : Nat → List σ → List (List σ)
   | 0, cur => [cur]
-  | n + 1, cur => cur :: powers M chiR th n (mul M chiR cur th)
+  | n + 1, cur => cur :: powers R chiR th n (mul R chiR cur th)
 
 /-- `acc + ∑ c_i v_i` for coefficients `c_i` and vectors `v_i`. -/
-def linComb (M : Nat) : List Nat → List (List Nat) → List Nat → List Nat
-  | s :: ss, v :: vs, acc => linComb M ss vs (addScaled M s acc v)
+def linComb (R : Ops σ) : List σ → List (List σ) → List σ → List σ
+  | s :: ss, v :: vs, acc => linComb R ss vs (addScaled R s acc v)
   | _, _, acc => acc
 
 /-- Given the powers `[1, θ, …, θ ^ e]`, is `χ'(θ) = θ ^ e + ∑_{i < e} χ'_i θ ^ i` zero? -/
-def evalIsZero (M : Nat) (chi' : List Nat) (pows : List (List Nat)) : Bool :=
-  (linComb M (chi' ++ [1]) pows (List.replicate chi'.length 0)).all (· == 0)
+def evalIsZero (R : Ops σ) (chi' : List σ) (pows : List (List σ)) : Bool :=
+  (linComb R (chi' ++ [R.one]) pows (List.replicate chi'.length R.zero)).all R.isZero
 
-/-! ### Finding the polynomial of a child (untrusted; its output is checked by `evalIsZero`)
-
-With lowest coefficient first, the vector of `θ ^ i` has a unit at index `i` and multiples of `p`
-before it, so the system `∑ c_i θ ^ i = r` is triangular modulo `p`; each pass below solves it
-modulo `p` and gains one `p`-adic digit. -/
-
-/-- One pass: `c_k = r_k * (row_k)_k⁻¹` (inverse modulo `p`), `r ← r - c_k * row_k`, for
-`k = k₀, k₀ + 1, …`. Returns the `c_k` and the final residual. -/
-def passAux (p M : Nat) : Nat → List (List Nat) → List Nat → List Nat × List Nat
-  | _, [], r => ([], r)
-  | k, row :: rows, r =>
-    let ck := (r.getD k 0 * ((row.getD k 0) ^ (p - 2) % p)) % M
-    let res := passAux p M (k + 1) rows (subScaled M ck r row)
+/-- One pass: `c_k = r_k * (row_k)_k⁻¹` (inverse modulo `p`, from `pinv`), `r ← r - c_k * row_k`,
+for `k = k₀, k₀ + 1, …`. Returns the `c_k` and the final residual. With lowest coefficient
+first, the vector of `θ ^ i` has a unit at index `i` and multiples of `p` before it, so the system
+`∑ c_i θ ^ i = r` is triangular modulo `p`; each pass gains one `p`-adic digit. -/
+def passAux (R : Ops σ) : Nat → List (List σ) → List σ → List σ → List σ × List σ
+  | _, [], _, r => ([], r)
+  | _, _ :: _, [], r => ([], r)
+  | k, row :: rows, u :: pinv, r =>
+    let ck := R.mul (r.getD k R.zero) u
+    let res := passAux R (k + 1) rows pinv (subScaled R ck r row)
     (ck :: res.1, res.2)
 
 /-- `n` passes, accumulating the solution. -/
-def solve (p M : Nat) (rows : List (List Nat)) : Nat → List Nat → List Nat → List Nat
+def solve (R : Ops σ) (rows : List (List σ)) (pinv : List σ) : Nat → List σ → List σ → List σ
   | 0, sol, _ => sol
   | n + 1, sol, r =>
-    let res := passAux p M 0 rows r
-    solve p M rows n (addScaled M 1 sol res.1) res.2
+    let res := passAux R 0 rows pinv r
+    solve R rows pinv n (List.zipWith R.add sol res.1) res.2
+
+/-- The inverses modulo `p` of the pivots `(row_k)_k`. -/
+def pivotInv (R : Ops σ) (inv : σ → σ) : Nat → List (List σ) → List σ
+  | _, [] => []
+  | k, row :: rows => inv (row.getD k R.zero) :: pivotInv R inv (k + 1) rows
 
 /-- The coefficients (lowest first) of the monic polynomial of degree `e` vanishing at `θ`,
 from the powers `[1, θ, …, θ ^ e]` (highest coefficient first). -/
-def findMinpoly (p c M e : Nat) (pows : List (List Nat)) : List Nat :=
+def findMinpoly (R : Ops σ) (inv : σ → σ) (c e : Nat) (pows : List (List σ)) : List σ :=
   let low := pows.map List.reverse
-  solve p M (low.take e) (c + 1) (List.replicate e 0)
-    ((low.getD e []).map fun a => (M - a) % M)
-
-/-! ### The children of a node -/
+  let rows := low.take e
+  solve R rows (pivotInv R inv 0 rows) (c + 1) (List.replicate e R.zero)
+    ((low.getD e []).map fun a => R.sub R.zero a)
 
 /-- The polynomial of the child `π' + γ π' ^ (m + 1)`, or `none` if the check fails. -/
-def child (p c M e : Nat) (chi : List Nat) (m gamma : Nat) : Option (List Nat) :=
-  if gamma = 0 then some chi
+def child (Bs : Base σ) (c e : Nat) (chi : List σ) (m : Nat) (gamma : σ) : Option (List σ) :=
+  if Bs.ops.isZero gamma then some chi
   else
     let chiR := chi.reverse
-    let pows := powers M chiR (theta M e chiR m gamma) e (oneVec e)
-    let chi' := findMinpoly p c M e pows
-    if chi'.length = e ∧ evalIsZero M chi' pows then some chi' else none
+    let pows := powers Bs.ops chiR (theta Bs.ops e chiR m gamma) e (oneVec Bs.ops e)
+    let chi' := findMinpoly Bs.ops Bs.inv c e pows
+    if chi'.length = e ∧ chi'.all Bs.ok ∧ evalIsZero Bs.ops chi' pows then some chi' else none
 
-/-- `some (l₀ ++ … ++ l_{n-1})` if `f i = some lᵢ` for all `i < n`, and `none` otherwise. -/
-def collect (f : Nat → Option (List Nat)) : Nat → Option (List Nat)
-  | 0 => some []
-  | n + 1 =>
-    match collect f n, f n with
-    | some a, some b => some (a ++ b)
+/-- `some (l₁ ++ … ++ lₙ)` if `f aᵢ = some lᵢ` for all `i`, and `none` otherwise. -/
+def collect {α : Type} (f : α → Option (List Nat)) : List α → Option (List Nat)
+  | [] => some []
+  | a :: as =>
+    match f a, collect f as with
+    | some l, some ls => some (l ++ ls)
     | _, _ => none
 
 /-! ### The trie of the listed polynomials
 
 The *digit of level `H`* of a polynomial is the `p`-adic digit number `H / e` of its coefficient
-number `H % e`. The test `agrees p c e V` compares exactly the digits of the levels below
+number `H % e`. The test `agrees` compares exactly the digits of the levels below
 `min V (e * c)`. So the listed polynomials that pass it against `χ` all lie below the node of a
 trie that is reached by following the first `min V (e * c)` digits of `χ`. -/
 
 /-- A trie of polynomials, keyed by their digits in level order. A leaf is one listed polynomial:
 its index in the list, its different exponent and its coefficients. A node has a child for each
 value of the next digit, and carries a bound for the different exponents below it. -/
-inductive Trie where
+inductive Trie (σ : Type) where
   | empty
-  | leaf (idx D : Nat) (poly : List Nat)
-  | node (maxD : Nat) (children : List Trie)
+  | leaf (idx D : Nat) (poly : List σ)
+  | node (maxD : Nat) (children : List (Trie σ))
 
 /-- The digit of level `H` of a polynomial. -/
-def digit (p e : Nat) (chi : List Nat) (H : Nat) : Nat :=
-  chi.getD (H % e) 0 / p ^ (H / e) % p
+def digit (Bs : Base σ) (e : Nat) (chi : List σ) (H : Nat) : Nat :=
+  Bs.digit (chi.getD (H % e) Bs.ops.zero) (H / e)
 
 /-- The digits of the levels `H - 1, …, 0`. -/
-def digitsRev (p e : Nat) (poly : List Nat) : Nat → List Nat
+def digitsRev (Bs : Base σ) (e : Nat) (poly : List σ) : Nat → List Nat
   | 0 => []
-  | H + 1 => digit p e poly H :: digitsRev p e poly H
+  | H + 1 => digit Bs e poly H :: digitsRev Bs e poly H
 
 namespace Trie
 
-def isEmpty : Trie → Bool
+def isEmpty : Trie σ → Bool
   | empty => true
   | _ => false
 
 /-- A bound for the different exponents of the polynomials below. -/
-def maxD : Trie → Nat
+def maxD : Trie σ → Nat
   | empty => 0
   | leaf _ D _ => D
   | node maxD _ => maxD
 
 /-- Is this the leaf of the polynomial of index `self`? -/
-def isOnly (self : Nat) : Trie → Bool
+def isOnly (self : Nat) : Trie σ → Bool
   | leaf idx _ _ => idx == self
   | _ => false
 
 /-- The leaves below, as triples `(index, different exponent, polynomial)`. The first argument
 bounds the depth. -/
-def leaves : Nat → Trie → List (Nat × Nat × List Nat)
+def leaves : Nat → Trie σ → List (Nat × Nat × List σ)
   | _, empty => []
   | _, leaf idx D poly => [(idx, D, poly)]
   | 0, node _ _ => []
   | f + 1, node _ cs => cs.flatMap (leaves f)
 
 /-- The indices of the polynomials below. -/
-def indices (f : Nat) (t : Trie) : List Nat :=
+def indices (f : Nat) (t : Trie σ) : List Nat :=
   (leaves f t).map (·.1)
 
 /-- Follow the digits of `chi` of the levels `H, …, H + n - 1`. -/
-def descend (p e : Nat) (chi : List Nat) : Nat → Nat → Trie → Trie
+def descend (Bs : Base σ) (e : Nat) (chi : List σ) : Nat → Nat → Trie σ → Trie σ
   | 0, _, t => t
   | n + 1, H, t =>
     match t with
-    | node _ cs => descend p e chi n (H + 1) (cs.getD (digit p e chi H) empty)
+    | node _ cs => descend Bs e chi n (H + 1) (cs.getD (digit Bs e chi H) empty)
     | t => t
 
 /-- A leaf can be reached before all the digits have been compared; it is then compared in
 full. -/
-def confirm (p c e V : Nat) (chi : List Nat) : Trie → Trie
-  | leaf idx D poly => if agrees p c e V 0 chi poly then leaf idx D poly else empty
+def confirm (Bs : Base σ) (c e V : Nat) (chi : List σ) : Trie σ → Trie σ
+  | leaf idx D poly => if agrees Bs c e V 0 chi poly then leaf idx D poly else empty
   | t => t
 
-/-- A part of the trie that contains every listed polynomial passing `agrees p c e V` against
-`chi`. -/
-def lookup (p c e V : Nat) (chi : List Nat) (t : Trie) : Trie :=
-  confirm p c e V chi (descend p e chi (min V (e * c)) 0 t)
+/-- A part of the trie that contains every listed polynomial passing `agrees` against `chi`. -/
+def lookup (Bs : Base σ) (c e V : Nat) (chi : List σ) (t : Trie σ) : Trie σ :=
+  confirm Bs c e V chi (descend Bs e chi (min V (e * c)) 0 t)
 
 /-- `g d t` holds for every child `t`, where `d` is its digit. -/
-def allChildren (g : Nat → Trie → Bool) : Nat → List Trie → Bool
+def allChildren (g : Nat → Trie σ → Bool) : Nat → List (Trie σ) → Bool
   | _, [] => true
   | d, t :: ts => g d t && allChildren g (d + 1) ts
 
 /-- Every leaf sits on the path of its own digits (`path` lists the digits that lead to this
 node, the last one first), and every node bounds the different exponents below it. The first
 argument bounds the depth. -/
-def wf (p e : Nat) : Nat → List Nat → Trie → Bool
+def wf (Bs : Base σ) (e : Nat) : Nat → List Nat → Trie σ → Bool
   | _, _, empty => true
-  | _, path, leaf _ _ poly => digitsRev p e poly path.length == path
+  | _, path, leaf _ _ poly => digitsRev Bs e poly path.length == path
   | 0, _, node _ _ => false
   | f + 1, path, node maxD cs =>
-    allChildren (fun d t => t.maxD ≤ maxD && wf p e f (d :: path) t) 0 cs
+    allChildren (fun d t => t.maxD ≤ maxD && wf Bs e f (d :: path) t) 0 cs
 
 end Trie
 
 /-- What the leaves of a trie of `listed` have to be: the polynomials in the order of the list,
 each with its index and its different exponent. -/
-def expectedLeaves (p c e : Nat) : Nat → List (List Nat) → List (Nat × Nat × List Nat)
+def expectedLeaves (Bs : Base σ) (c e : Nat) : Nat → List (List σ) → List (Nat × Nat × List σ)
   | _, [] => []
-  | i, q :: qs => (i, discExp p c (p ^ c) e q, q) :: expectedLeaves p c e (i + 1) qs
+  | i, q :: qs => (i, discExp Bs c e q, q) :: expectedLeaves Bs c e (i + 1) qs
 
 /-- `trie` is a trie of the list `listed`: it is well formed and its leaves are exactly the
 listed polynomials, in the order of the list. -/
-def trieOK (p c e : Nat) (listed : List (List Nat)) (trie : Trie) : Bool :=
-  trie.wf p e (e * c + 1) [] && trie.leaves (e * c + 1) == expectedLeaves p c e 0 listed
+def trieOK [BEq σ] (Bs : Base σ) (c e : Nat) (listed : List (List σ)) (trie : Trie σ) : Bool :=
+  trie.wf Bs e (e * c + 1) [] && trie.leaves (e * c + 1) == expectedLeaves Bs c e 0 listed
 
 /-! ### The tree -/
 
@@ -299,77 +408,136 @@ def trieOK (p c e : Nat) (listed : List (List Nat)) (trie : Trie) : Bool :=
 polynomials that may still have a root there are looked up in `trie`; `self` is the index of the
 polynomial that defines the field. The result lists the survivors at the leaves; `none` means
 that the fuel ran out or a check failed. -/
-def explore (p c M e : Nat) (rows : List (List Nat)) (trie : Trie) (self : Nat) :
-    Nat → Nat → List Nat → Option (List Nat)
+def explore (Bs : Base σ) (c e : Nat) (rows : List (List Nat)) (trie : Trie σ) (self : Nat) :
+    Nat → Nat → List σ → Option (List Nat)
   | 0, _, _ => none
   | fuel + 1, m, chi =>
-    let V := levelBound p c M e m rows chi
-    let T := trie.lookup p c e V chi
+    let V := levelBound Bs c e m rows chi
+    let T := trie.lookup Bs c e V chi
     if T.isEmpty then some []
     else if T.maxD < m + 1 && (T.isOnly self || e * c ≤ V) then some (T.indices (e * c + 1))
     else
       collect (fun gamma =>
-        match child p c M e chi m gamma with
+        match child Bs c e chi m gamma with
         | none => none
-        | some chi' => explore p c M e rows trie self fuel (m + 1) chi') p
+        | some chi' => explore Bs c e rows trie self fuel (m + 1) chi') Bs.reps
+
+/-- `a ^ n`, by repeated multiplication (for small `n`). -/
+def pw (R : Ops σ) (a : σ) : Nat → σ
+  | 0 => R.one
+  | n + 1 => R.mul (pw R a n) a
 
 /-- `δ ^ e φ(X / δ)`: the polynomial of `δ π` (coefficients from index `i₀` on). -/
-def scalePoly (M e delta : Nat) : Nat → List Nat → List Nat
+def scalePoly (R : Ops σ) (e : Nat) (delta : σ) : Nat → List σ → List σ
   | _, [] => []
-  | i, a :: as => (a * delta ^ (e - i)) % M :: scalePoly M e delta (i + 1) as
+  | i, a :: as => R.mul a (pw R delta (e - i)) :: scalePoly R e delta (i + 1) as
 
-/-- The survivors at the leaves of the whole tree of the field defined by the polynomial `phi`,
-which is the listed polynomial of index `self`: every uniformizer is `≡ δ π mod π ^ 2` for
-exactly one `δ ∈ {1, …, p - 1}`. -/
-def rootLeaves (p c e fuel : Nat) (trie : Trie) (self : Nat) (phi : List Nat) :
+/-- The survivors at the leaves of the whole tree of the field defined by the polynomial `phi`:
+every uniformizer is `≡ δ π mod π ^ 2` for exactly one nonzero representative `δ`. -/
+def rootLeaves (Bs : Base σ) (c e fuel : Nat) (trie : Trie σ) (self : Nat) (phi : List σ) :
     Option (List Nat) :=
-  collect (fun d =>
-    explore p c (p ^ c) e (pascalRows e [1]) trie self fuel 1
-      (scalePoly (p ^ c) e (d + 1) 0 phi)) (p - 1)
+  collect (fun delta =>
+    explore Bs c e (pascalRows e [1]) trie self fuel 1 (scalePoly Bs.ops e delta 0 phi))
+    Bs.reps.tail
 
 /-! ### The checks of a class -/
 
-/-- The tree of the field of the listed polynomial `t` has exactly `w` leaves, and only `t`
-itself survives at them: no other listed polynomial has a root in that field, and `t` has at most
-`w` roots there. -/
-def checkTarget (p c e fuel : Nat) (trie : Trie) (listed : List (List Nat)) (w t : Nat) : Bool :=
-  match rootLeaves p c e fuel trie t (listed.getD t []) with
+/-- The trees of the field of the listed polynomial `t`, one for each automorphism of the base
+(`twists`, applied to the coefficients), have `w` leaves in total, and only `t` itself survives
+at them: no other listed polynomial defines an isomorphic field, and the field has at most `w`
+automorphisms. -/
+def checkTarget (Bs : Base σ) (c e fuel : Nat) (twists : List (σ → σ)) (trie : Trie σ)
+    (listed : List (List σ)) (w t : Nat) : Bool :=
+  match collect (fun tw => rootLeaves Bs c e fuel trie t ((listed.getD t []).map tw)) twists with
   | none => false
   | some l => l.all (· == t) && l.length == w
 
-/-- `checkTarget` for the targets `t₀, t₀ + 1, …` with the claimed numbers of roots `ws`. -/
-def checkTargets (p c e fuel : Nat) (trie : Trie) (listed : List (List Nat)) :
-    Nat → List Nat → Bool
+/-- `checkTarget` for the targets `t₀, t₀ + 1, …` with the claimed numbers of automorphisms
+`ws`. -/
+def checkTargets (Bs : Base σ) (c e fuel : Nat) (twists : List (σ → σ)) (trie : Trie σ)
+    (listed : List (List σ)) : Nat → List Nat → Bool
   | _, [] => true
   | t, w :: ws =>
-    checkTarget p c e fuel trie listed w t && checkTargets p c e fuel trie listed (t + 1) ws
+    checkTarget Bs c e fuel twists trie listed w t &&
+      checkTargets Bs c e fuel twists trie listed (t + 1) ws
 
-/-- A listed polynomial is given by `e` coefficients below `p ^ c`, all divisible by `p`, the
-constant one not by `p ^ 2`, and its different exponent is visible at precision `c`. -/
-def polyOK (p c e : Nat) (phi : List Nat) : Bool :=
-  phi.length == e && phi.all (fun a => a < p ^ c && a % p == 0) && phi.headD 0 % (p * p) != 0 &&
-    discExp p c (p ^ c) e phi < e * c
+/-- A listed polynomial is given by `e` codes in reduced form, all divisible by `p`, the constant
+one not by `p ^ 2`; and the precision is large enough for its different exponent to be seen. -/
+def polyOK (Bs : Base σ) (c e : Nat) (phi : List σ) : Bool :=
+  1 < c && phi.length == e && phi.all (fun a => Bs.ok a && 1 ≤ Bs.vp a) &&
+    Bs.vp (phi.headD Bs.ops.zero) == 1 && discExp Bs c e phi < e * c
 
-/-- `∑ₜ (W / wₜ) * p ^ (D - Dₜ)`: the numerator of `∑ₜ 1 / (wₜ p ^ Dₜ)` over the common
-denominator `W p ^ D`. -/
-def massNum (p W D : Nat) : List Nat → List Nat → Nat
-  | w :: ws, d :: ds => W / w * p ^ (D - d) + massNum p W D ws ds
+/-- `∑ₜ (W / wₜ) * q ^ (D - Dₜ)`: the numerator of `∑ₜ 1 / (wₜ q ^ Dₜ)` over the common
+denominator `W q ^ D`. -/
+def massNum (q W D : Nat) : List Nat → List Nat → Nat
+  | w :: ws, d :: ds => W / w * q ^ (D - d) + massNum q W D ws ds
   | _, _ => 0
 
-/-- `∑ₜ 1 / (wₜ p ^ Dₜ) = 1 / p ^ (e - 1)`, cleared of denominators: with `W` a common multiple of
-the `wₜ` and `D` an upper bound of the `Dₜ`,
-`p ^ (e - 1) * ∑ₜ (W / wₜ) * p ^ (D - Dₜ) = W * p ^ D`. -/
-def massOK (p e : Nat) (ws Ds : List Nat) : Bool :=
+/-- `∑ₜ 1 / (wₜ q ^ Dₜ) = 1 / (f q ^ (e - 1))`, cleared of denominators: with `W` a common
+multiple of the `wₜ` and `D` a bound for the `Dₜ`,
+`f q ^ (e - 1) ∑ₜ (W / wₜ) q ^ (D - Dₜ) = W q ^ D`. Here `q = p ^ f` and `Dₜ` is the different
+exponent over the base, so that `q ^ Dₜ = p ^ (f Dₜ)` is the discriminant of the field. -/
+def massOK (q f e : Nat) (ws Ds : List Nat) : Bool :=
   let W := ws.foldl Nat.lcm 1
   let D := Ds.foldl max 0
   W != 0 && ws.all (fun w => w != 0 && W % w == 0) && Ds.all (· ≤ D) &&
-    p ^ (e - 1) * massNum p W D ws Ds == W * p ^ D
+    f * q ^ (e - 1) * massNum q W D ws Ds == W * q ^ D
 
-/-- The static part of the check of the totally ramified class of degree `e` over `ℚ_p` given by
-the list of polynomials `listed` with claimed numbers of automorphisms `ws`. The dynamic part is
-`checkTargets p c e fuel listed 0 ws`. -/
-def classOK (p c e : Nat) (listed : List (List Nat)) (ws : List Nat) : Bool :=
-  2 ≤ e && ws.length == listed.length && listed.all (polyOK p c e) &&
-    massOK p e ws (listed.map (discExp p c (p ^ c) e))
+/-- The static part of the check of the class of ramification index `e` and residue degree `f`
+given by `listed`, with claimed automorphism counts `ws`. -/
+def classOK (Bs : Base σ) (q f c e : Nat) (listed : List (List σ)) (ws : List Nat) : Bool :=
+  2 ≤ e && ws.length == listed.length && listed.all (polyOK Bs c e) &&
+    massOK q f e ws (listed.map (discExp Bs c e))
+
+/-! ### The unramified base: certificates
+
+For `f > 1` the base is `ℤ_p[t] / (ν)`. The kernel checks that `ν` is irreducible modulo `p`, and
+is given the conjugates of `t`. -/
+
+/-- The code of `n`, as an element of `R[t] / (ν)` (`f` the degree of `ν`). -/
+def constCode (G : Ops (List Nat)) (n : Nat) : List Nat := G.nsmul n G.one
+
+/-- `∑ aⱼ sʲ` for the code `a` of an element of the base and the code `s` of a conjugate of `t`:
+the image of `a` under the automorphism `t ↦ s`. -/
+def twist (G : Ops (List Nat)) (s a : List Nat) : List Nat :=
+  a.foldl (fun acc x => G.add (G.mul acc s) (constCode G x)) G.zero
+
+/-- `ν(s)`. -/
+def evalNu (G : Ops (List Nat)) (nuR s : List Nat) : List Nat :=
+  twist G s (1 :: nuR)
+
+/-- Are the codes `s₁, s₂, …` pairwise distinct modulo `p`? -/
+def pairwiseDistinct (Bs : Base (List Nat)) : List (List Nat) → Bool
+  | [] => true
+  | s :: ss => ss.all (fun s' => !Bs.eqMod 1 s s') && pairwiseDistinct Bs ss
+
+/-- `conjs` lists the codes of the `f` conjugates of `t` modulo `p ^ c`: `f` roots of `ν`,
+pairwise distinct modulo `p`; and the coefficients of `ν` are reduced modulo `p ^ c`. -/
+def conjOK (p c : Nat) (nuR : List Nat) (conjs : List (List Nat)) : Bool :=
+  let Bs := grBase p c nuR
+  nuR.all (· < p ^ c) && conjs.length == nuR.length &&
+    conjs.all (fun s => Bs.ok s && Bs.ops.isZero (evalNu Bs.ops nuR s)) && pairwiseDistinct Bs conjs
+
+/-- The code of `t` in `R[t] / (ν)`, `ν` of degree `f ≥ 1`. -/
+def tCode (R : Ops Nat) (nuR : List Nat) : List Nat :=
+  mulX R nuR (oneVec R nuR.length)
+
+/-- `[t, t ^ p, …, t ^ (p ^ n)]` in `𝔽_p[t] / (ν)`. -/
+def frobList (G : Ops (List Nat)) (p : Nat) : Nat → List Nat → List (List Nat)
+  | 0, x => [x]
+  | n + 1, x => x :: frobList G p n (npow G x p)
+
+/-- **`ν` is irreducible modulo `p`** (Rabin's test): in `𝔽_p[t] / (ν)`, `t ^ (p ^ f) = t`, and
+`t ^ (p ^ d) - t` is invertible for every proper divisor `d` of `f`. -/
+def irredOK (p : Nat) (nuR : List Nat) : Bool :=
+  let f := nuR.length
+  let G := (natOps p).ext (nuR.map (· % p))
+  let t := tCode (natOps p) (nuR.map (· % p))
+  let fr := frobList G p f t
+  1 ≤ f && G.isZero (G.sub (fr.getD f []) t) &&
+    (List.range f).all fun d =>
+      d == 0 || f % d != 0 ||
+        (let u := G.sub (fr.getD d []) t
+         G.isZero (G.sub (G.mul u (npow G u (p ^ f - 2))) G.one))
 
 end Enumeration

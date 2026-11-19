@@ -10,7 +10,7 @@ For a root `x` of a listed polynomial `g`, MassFormula gives `discIdeal ℚ_[p]�
 integer is the valuation of that integer (`addVal_intNorm`), so `d = v(g'(x))`, which the
 checker's `discExp` bounds (`Enumeration.addVal_derivative_le`):
 
-* `d_le_discExp`: `d ℚ_[p]⟮x⟯ ≤ discExp p c (p ^ c) e phi`.
+* `d_le_discExp`: `d ℚ_[p]⟮x⟯ ≤ discExp (natBase p c) c e phi`.
 -/
 
 noncomputable section
@@ -19,8 +19,8 @@ open Polynomial ValuativeRel IntermediateField IsDiscreteValuationRing
 
 namespace Enumeration
 
-variable {p : ℕ} [Fact p.Prime] {c e : ℕ} {phi : List ℕ} (hok : polyOK p c e phi = true)
-  {x : SeparableClosure ℚ_[p]} (hx : aeval x (monicPoly 𝒪[ℚ_[p]] phi) = 0)
+variable {p : ℕ} [Fact p.Prime] {c e : ℕ} {phi : List ℕ} (hok : polyOK (natBase p c) c e phi = true)
+  {x : SeparableClosure ℚ_[p]} (hx : aeval x (monicPoly (natι p) phi) = 0)
 
 include hok hx
 
@@ -29,7 +29,7 @@ set_option synthInstance.maxHeartbeats 400000 in
 set_option maxHeartbeats 4000000 in
 -- Same reason: elaboration inside the `integralClosure` subtype.
 /-- The discriminant exponent of the field of a listed polynomial is at most `discExp`. -/
-theorem d_le_discExp : MassFormula.d ℚ_[p]⟮x⟯ ≤ discExp p c (p ^ c) e phi := by
+theorem d_le_discExp : MassFormula.d ℚ_[p]⟮x⟯ ≤ discExp (natBase p c) c e phi := by
   have hπ := PadicFields.Qp.irreducible_p (p := p)
   have hint := isIntegral_root hx
   have hintK : IsIntegral ℚ_[p] x := hint.tower_top
@@ -42,10 +42,10 @@ theorem d_le_discExp : MassFormula.d ℚ_[p]⟮x⟯ ≤ discExp p c (p ^ c) e ph
   -- the generator as an element of the ring of integers, and the value of the derivative there
   have hgen := aeval_algEquiv_gen hx (AlgEquiv.refl (A₁ := ↥ℚ_[p]⟮x⟯))
   set ξ : ↥(MassFormula.integers ℚ_[p]⟮x⟯) := integralRoot hgen with hξ
-  have hξroot : aeval ξ (monicPoly 𝒪[ℚ_[p]] phi) = 0 := aeval_integralRoot hgen
+  have hξroot : aeval ξ (monicPoly (natι p) phi) = 0 := aeval_integralRoot hgen
   have hξ1 := addVal_root_eq_one hs hok hξroot
-  set y : ↥(MassFormula.integers ℚ_[p]⟮x⟯) := aeval ξ (derivative (monicPoly 𝒪[ℚ_[p]] phi)) with hy
-  have hyle : addVal ↥(MassFormula.integers ℚ_[p]⟮x⟯) y ≤ (discExp p c (p ^ c) e phi : ℕ) :=
+  set y : ↥(MassFormula.integers ℚ_[p]⟮x⟯) := aeval ξ (derivative (monicPoly (natι p) phi)) with hy
+  have hyle : addVal ↥(MassFormula.integers ℚ_[p]⟮x⟯) y ≤ (discExp (natBase p c) c e phi : ℕ) :=
     addVal_derivative_le hs hok hξroot
   -- `N₀` is the norm of `y`
   have hN : N₀ = Algebra.intNorm 𝒪[ℚ_[p]] ↥(MassFormula.integers ℚ_[p]⟮x⟯) y := by
@@ -56,12 +56,12 @@ theorem d_le_discExp : MassFormula.d ℚ_[p]⟮x⟯ ≤ discExp p c (p ^ c) e ph
     rw [IntermediateField.minpoly_gen, minpoly_field_eq hok hx, derivative_map,
       aeval_map_algebraMap, hy]
     exact aeval_algebraMap_apply (A := ↥(MassFormula.integers ℚ_[p]⟮x⟯)) (B := ↥ℚ_[p]⟮x⟯) ξ
-      (derivative (monicPoly 𝒪[ℚ_[p]] phi))
+      (derivative (monicPoly (natι p) phi))
   -- the valuation of the norm of `ξ` is `1`
   have hnξ : addVal 𝒪[ℚ_[p]] (Algebra.intNorm 𝒪[ℚ_[p]] ↥(MassFormula.integers ℚ_[p]⟮x⟯) ξ) = 1 := by
     have h1 : Algebra.intNorm 𝒪[ℚ_[p]] ↥(MassFormula.integers ℚ_[p]⟮x⟯) ξ =
         (-1) ^ (IntermediateField.adjoin.powerBasis hintK).dim *
-          (monicPoly 𝒪[ℚ_[p]] phi).coeff 0 := by
+          (monicPoly (natι p) phi).coeff 0 := by
       apply IsFractionRing.injective 𝒪[ℚ_[p]] ℚ_[p]
       rw [Algebra.algebraMap_intNorm (A := 𝒪[ℚ_[p]]) (K := ℚ_[p]) (L := ↥ℚ_[p]⟮x⟯)
         (B := ↥(MassFormula.integers ℚ_[p]⟮x⟯)) ξ, map_mul, map_pow, map_neg, map_one]

@@ -59,17 +59,21 @@ theorem weightSum_eq_massNum (hp : p ≠ 0) {W D : ℕ} (hW : W ≠ 0) : ∀ ws 
         _ = w * p ^ d * (W / w * p ^ (D - d)) := by ring
     exact_mod_cast hnat
 
-/-- The checker's `massOK` is the identity `∑ₜ 1 / (wₜ p ^ Dₜ) = 1 / p ^ (e - 1)`. -/
-theorem weightSum_eq_of_massOK (hp : p ≠ 0) {e : ℕ} {ws Ds : List ℕ}
-    (h : massOK p e ws Ds = true) : weightSum p ws Ds = 1 / (p : ℝ≥0∞) ^ (e - 1) := by
+/-- The checker's `massOK` is the identity `∑ₜ 1 / (wₜ q ^ Dₜ) = 1 / (f q ^ (e - 1))`. -/
+theorem weightSum_eq_of_massOK (hp : p ≠ 0) {f e : ℕ} (hf : f ≠ 0) {ws Ds : List ℕ}
+    (h : massOK p f e ws Ds = true) :
+    weightSum p ws Ds = 1 / ((f : ℝ≥0∞) * (p : ℝ≥0∞) ^ (e - 1)) := by
   simp only [massOK, Bool.and_eq_true, bne_iff_ne, ne_eq, List.all_eq_true, beq_iff_eq,
     decide_eq_true_eq] at h
   obtain ⟨⟨⟨hW, hws⟩, hds⟩, hid⟩ := h
   have hp' : (p : ℝ≥0∞) ≠ 0 := Nat.cast_ne_zero.2 hp
+  have hf' : (f : ℝ≥0∞) ≠ 0 := Nat.cast_ne_zero.2 hf
   have hW' : ((ws.foldl Nat.lcm 1 : ℕ) : ℝ≥0∞) ≠ 0 := Nat.cast_ne_zero.2 hW
   rw [weightSum_eq_massNum hp hW ws Ds
     (fun w hw => ⟨(hws w hw).1, Nat.dvd_of_mod_eq_zero (hws w hw).2⟩) hds,
-    ENNReal.div_eq_div_iff (pow_ne_zero _ hp') (ENNReal.pow_ne_top (ENNReal.natCast_ne_top _))
+    ENNReal.div_eq_div_iff (mul_ne_zero hf' (pow_ne_zero _ hp'))
+      (ENNReal.mul_ne_top (ENNReal.natCast_ne_top _)
+        (ENNReal.pow_ne_top (ENNReal.natCast_ne_top _)))
       (mul_ne_zero hW' (pow_ne_zero _ hp'))
       (ENNReal.mul_ne_top (ENNReal.natCast_ne_top _)
         (ENNReal.pow_ne_top (ENNReal.natCast_ne_top _)))]
@@ -134,15 +138,15 @@ end Criterion
 section Complete
 
 variable {p : ℕ} [Fact p.Prime] {c e fuel : ℕ} {listed : List (List ℕ)} {ws : List ℕ}
-  {trie : Trie}
+  {trie : Trie ℕ}
 
 /-- A chosen root in the separable closure of the listed polynomial `t` (junk when the polynomial
 is not accepted by `polyOK`). -/
 def root (p c e : ℕ) [Fact p.Prime] (listed : List (List ℕ)) (t : ℕ) : SeparableClosure ℚ_[p] :=
-  if h : polyOK p c e (listed.getD t []) = true then (exists_root h).choose else 0
+  if h : polyOK (natBase p c) c e (listed.getD t []) = true then (exists_root h).choose else 0
 
-theorem aeval_root {t : ℕ} (h : polyOK p c e (listed.getD t []) = true) :
-    aeval (root p c e listed t) (monicPoly 𝒪[ℚ_[p]] (listed.getD t [])) = 0 := by
+theorem aeval_root {t : ℕ} (h : polyOK (natBase p c) c e (listed.getD t []) = true) :
+    aeval (root p c e listed t) (monicPoly (natι p) (listed.getD t [])) = 0 := by
   unfold root
   split
   · rename_i h'
@@ -153,18 +157,18 @@ theorem aeval_root {t : ℕ} (h : polyOK p c e (listed.getD t []) = true) :
 of degree `e` over `ℚ_[p]`, with claimed automorphism counts `ws`, passes the checker, then every
 totally ramified extension of `ℚ_[p]` of degree `e` inside the separable closure is isomorphic to
 the field `ℚ_[p]⟮root t⟯` of exactly one listed polynomial `t`. -/
-theorem complete (hclass : classOK p c e listed ws = true)
-    (htrie : trieOK p c e listed trie = true)
-    (hcheck : checkTargets p c e fuel trie listed 0 ws = true)
+theorem complete (hclass : classOK (natBase p c) p 1 c e listed ws = true)
+    (htrie : trieOK (natBase p c) c e listed trie = true)
+    (hcheck : checkTargets (natBase p c) c e fuel [id] trie listed 0 ws = true)
     (E : IntermediateField ℚ_[p] (SeparableClosure ℚ_[p])) (hE : E ∈ partition ℚ_[p] e 1) :
     ∃! t, t < listed.length ∧ Nonempty (E ≃ₐ[ℚ_[p]] ℚ_[p]⟮root p c e listed t⟯) := by
   classical
   have hp := (Fact.out : p.Prime)
-  have hlisted : ∀ j < listed.length, polyOK p c e (listed.getD j []) = true :=
+  have hlisted : ∀ j < listed.length, polyOK (natBase p c) c e (listed.getD j []) = true :=
     fun j hj => polyOK_of_classOK hclass hj
   have hlen := length_of_classOK hclass
   have hroot : ∀ t < listed.length,
-      aeval (root p c e listed t) (monicPoly 𝒪[ℚ_[p]] (listed.getD t [])) = 0 :=
+      aeval (root p c e listed t) (monicPoly (natι p) (listed.getD t [])) = 0 :=
     fun t ht => aeval_root (hlisted t ht)
   have hsound := fun t (ht : t < listed.length) => class_sound hclass htrie hcheck ht (hroot t ht)
   have hepos : 0 < e := by
@@ -200,20 +204,20 @@ theorem complete (hclass : classOK p c e listed ws = true)
     rw [Finset.mem_range] at ht hs
     exact hinj t ht s hs ⟨IntermediateField.equivOfEq hts⟩
   -- the weights of the listed fields are at least the checker's weights
-  have hmassOK : massOK p e ws (listed.map (discExp p c (p ^ c) e)) = true := by
+  have hmassOK : massOK p 1 e ws (listed.map (discExp (natBase p c) c e)) = true := by
     simp only [classOK, Bool.and_eq_true] at hclass
     exact hclass.2
   have hsum : 1 / (((1 : ℕ) : ℝ≥0∞) * (q ℚ_[p] : ℝ≥0∞) ^ (1 * (e - 1))) ≤
       ∑ M ∈ C, 1 / ((w M : ℝ≥0∞) * (q ℚ_[p] : ℝ≥0∞) ^ d M) := by
-    rw [Finset.sum_image hFinj, PadicFields.Qp.q_eq, Nat.cast_one, one_mul, one_mul,
-      ← weightSum_eq_of_massOK hp.ne_zero hmassOK,
+    rw [Finset.sum_image hFinj, PadicFields.Qp.q_eq, one_mul,
+      ← weightSum_eq_of_massOK hp.ne_zero one_ne_zero hmassOK,
       weightSum_eq_sum p ws _ (by rw [hlen, List.length_map]), hlen]
     refine Finset.sum_le_sum fun t ht => ?_
     rw [Finset.mem_range] at ht
     have hw := (hsound t ht).2.2.1
     have hd := d_le_discExp (hlisted t ht) (hroot t ht)
-    have hDt : (listed.map (discExp p c (p ^ c) e)).getD t 0 =
-        discExp p c (p ^ c) e (listed.getD t []) := by
+    have hDt : (listed.map (discExp (natBase p c) c e)).getD t 0 =
+        discExp (natBase p c) c e (listed.getD t []) := by
       rw [getD_of_lt _ _ (by simpa using ht), List.getElem_map, ← getD_of_lt _ [] ht]
     rw [hDt]
     refine ENNReal.div_le_div_left (mul_le_mul' (Nat.cast_le.2 hw) ?_) _
@@ -228,9 +232,9 @@ theorem complete (hclass : classOK p c e listed ws = true)
 
 /-- **Completeness of a totally ramified class**, for `MassFormula.sigma`: every totally ramified
 extension of `ℚ_[p]` of degree `e` is isomorphic to the field of exactly one listed polynomial. -/
-theorem complete_sigma (hclass : classOK p c e listed ws = true)
-    (htrie : trieOK p c e listed trie = true)
-    (hcheck : checkTargets p c e fuel trie listed 0 ws = true)
+theorem complete_sigma (hclass : classOK (natBase p c) p 1 c e listed ws = true)
+    (htrie : trieOK (natBase p c) c e listed trie = true)
+    (hcheck : checkTargets (natBase p c) c e fuel [id] trie listed 0 ws = true)
     (E : IntermediateField ℚ_[p] (SeparableClosure ℚ_[p])) (hE : E ∈ sigma ℚ_[p] e) :
     ∃! t, t < listed.length ∧ Nonempty (E ≃ₐ[ℚ_[p]] ℚ_[p]⟮root p c e listed t⟯) := by
   have hepos : 0 < e := by

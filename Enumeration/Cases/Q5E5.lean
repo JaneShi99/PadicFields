@@ -21,7 +21,8 @@ namespace Enumeration.Q5E5
 instance : Fact (Nat.Prime 5) := ⟨by norm_num⟩
 
 /-- The pieces of the kernel's computation, put together. -/
-theorem check : checkTargets 5 6 5 56 trie listed 0 ws = true :=
+theorem check :
+    checkTargets (natBase 5 6) 6 5 56 [id] trie listed 0 ws = true :=
   by
     have h0 := check0
     have h1 := checkTargets_append _ _ 0 h0 check1
@@ -54,11 +55,11 @@ open Polynomial IntermediateField ValuativeRel in
 /-- The fields defined by the 25 listed polynomials are totally ramified extensions of degree
 `5` of `ℚ_5`, pairwise non-isomorphic, with at most the listed numbers of automorphisms. -/
 theorem sound {t : ℕ} (ht : t < listed.length) {x : SeparableClosure ℚ_[5]}
-    (hx : aeval x (monicPoly 𝒪[ℚ_[5]] (listed.getD t [])) = 0) :
+    (hx : aeval x (monicPoly (natι 5) (listed.getD t [])) = 0) :
     Module.finrank ℚ_[5] ℚ_[5]⟮x⟯ = 5 ∧ MassFormula.IsTotallyRamified ℚ_[5]⟮x⟯ ∧
       MassFormula.w ℚ_[5]⟮x⟯ ≤ ws.getD t 0 ∧
       ∀ j < listed.length, j ≠ t → ∀ y : SeparableClosure ℚ_[5],
-        aeval y (monicPoly 𝒪[ℚ_[5]] (listed.getD j [])) = 0 →
+        aeval y (monicPoly (natι 5) (listed.getD j [])) = 0 →
           IsEmpty (↥ℚ_[5]⟮y⟯ ≃ₐ[ℚ_[5]] ↥ℚ_[5]⟮x⟯) :=
   class_sound classOK_listed trieOK_listed check ht hx
 

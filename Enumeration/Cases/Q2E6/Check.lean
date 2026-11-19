@@ -78,10 +78,10 @@ def ws7 : List Nat := [2, 2]
 /-- The LMFDB's automorphism counts. -/
 def ws : List Nat := ws0 ++ ws1 ++ ws2 ++ ws3 ++ ws4 ++ ws5 ++ ws6 ++ ws7
 
-set_option maxRecDepth 8192 in
+set_option maxRecDepth 1000000 in
 /-- A trie of `listed`: each leaf gives the index, the different exponent and the coefficients
 of a listed polynomial; each node gives a bound for the different exponents below it. -/
-def trie : Trie :=
+def trie : Trie Nat :=
   .node 11 [
    .node 11 [
     .node 11 [
@@ -163,32 +163,42 @@ def trie : Trie :=
            .leaf 28 6 [2, 2, 0, 0, 0, 0],
            .leaf 29 6 [2, 2, 2, 0, 0, 0]]]]]]]]]]
 
-theorem classOK_listed : classOK 2 6 6 listed ws = true := by decide +kernel
-
-theorem trieOK_listed : trieOK 2 6 6 listed trie = true := by decide +kernel
-
-theorem check0 : checkTargets 2 6 6 64 trie listed 0 ws0 = true :=
+theorem classOK_listed : classOK (natBase 2 6) 2 1 6 6 listed ws = true :=
   by decide +kernel
 
-theorem check1 : checkTargets 2 6 6 64 trie listed 4 ws1 = true :=
+theorem trieOK_listed : trieOK (natBase 2 6) 6 6 listed trie = true :=
   by decide +kernel
 
-theorem check2 : checkTargets 2 6 6 64 trie listed 8 ws2 = true :=
+theorem check0 :
+    checkTargets (natBase 2 6) 6 6 64 [id] trie listed 0 ws0 = true :=
   by decide +kernel
 
-theorem check3 : checkTargets 2 6 6 64 trie listed 12 ws3 = true :=
+theorem check1 :
+    checkTargets (natBase 2 6) 6 6 64 [id] trie listed 4 ws1 = true :=
   by decide +kernel
 
-theorem check4 : checkTargets 2 6 6 64 trie listed 16 ws4 = true :=
+theorem check2 :
+    checkTargets (natBase 2 6) 6 6 64 [id] trie listed 8 ws2 = true :=
   by decide +kernel
 
-theorem check5 : checkTargets 2 6 6 64 trie listed 20 ws5 = true :=
+theorem check3 :
+    checkTargets (natBase 2 6) 6 6 64 [id] trie listed 12 ws3 = true :=
   by decide +kernel
 
-theorem check6 : checkTargets 2 6 6 64 trie listed 24 ws6 = true :=
+theorem check4 :
+    checkTargets (natBase 2 6) 6 6 64 [id] trie listed 16 ws4 = true :=
   by decide +kernel
 
-theorem check7 : checkTargets 2 6 6 64 trie listed 28 ws7 = true :=
+theorem check5 :
+    checkTargets (natBase 2 6) 6 6 64 [id] trie listed 20 ws5 = true :=
+  by decide +kernel
+
+theorem check6 :
+    checkTargets (natBase 2 6) 6 6 64 [id] trie listed 24 ws6 = true :=
+  by decide +kernel
+
+theorem check7 :
+    checkTargets (natBase 2 6) 6 6 64 [id] trie listed 28 ws7 = true :=
   by decide +kernel
 
 end Enumeration.Q2E6
