@@ -29,3 +29,8 @@ rev = "master"
 name = "mathlib"
 scope = "leanprover-community"
 rev = "v4.34.0"
+
+# Exploratory (2026-11): a verified root-counting checker for the completeness of LMFDB's lists of
+# p-adic fields. Not a default target; build it with `lake build Enumeration`.
+[[lean_lib]]
+name = "Enumeration"

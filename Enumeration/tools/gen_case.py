@@ -1,0 +1,313 @@
+#!/usr/bin/env python3
+"""Generate the Lean files of one totally ramified class from the LMFDB.
+
+    python3 Enumeration/tools/gen_case.py P E [--chunk N] [--json FILE]
+
+writes, for the Eisenstein polynomials of degree E over Q_P listed by the LMFDB (table
+`lf_fields`, n = e = E, f = 1, column `eisen`),
+
+    Enumeration/Cases/Q{P}E{E}/Check.lean   the data and the kernel's computation
+    Enumeration/Cases/Q{P}E{E}.lean         the statements about fields
+
+The data are read from the LMFDB's public read-only mirror through its MCP endpoint
+(https://mcp.lmfdb.org/mcp), or from a JSON file saved earlier with --save. Nothing here is
+trusted by Lean: the generated `Check.lean` only contains the polynomials, the claimed numbers of
+automorphisms and `by decide +kernel`; a wrong entry makes the build fail.
+
+The LMFDB strings are parsed by a small recursive-descent parser (no `eval`).
+"""
+import argparse
+import datetime
+import json
+import os
+import sys
+import urllib.request
+
+URL = "https://mcp.lmfdb.org/mcp"
+HEADERS = {
+    "Content-Type": "application/json",
+    "Accept": "application/json, text/event-stream",
+    "User-Agent": "cli-client/0.1",
+}
+
+
+def _post(payload, session=None):
+    headers = dict(HEADERS)
+    if session:
+        headers["Mcp-Session-Id"] = session
+    req = urllib.request.Request(URL, data=json.dumps(payload).encode(), headers=headers)
+    with urllib.request.urlopen(req, timeout=180) as resp:
+        sid = resp.headers.get("Mcp-Session-Id")
+        body = resp.read().decode()
+    msgs = [json.loads(line[5:].strip()) for line in body.splitlines() if line.startswith("data:")]
+    if not msgs and body.strip().startswith("{"):
+        msgs.append(json.loads(body))
+    return sid, msgs
+
+
+def run_sql(sql, limit=100000):
+    sid, _ = _post({"jsonrpc": "2.0", "id": 1, "method": "initialize",
+                    "params": {"protocolVersion": "2025-03-26", "capabilities": {},
+                               "clientInfo": {"name": "cli-client", "version": "0.1"}}})
+    if sid:
+        try:
+            _post({"jsonrpc": "2.0", "method": "notifications/initialized"}, sid)
+        except Exception:
+            pass
+    _, msgs = _post({"jsonrpc": "2.0", "id": 2, "method": "tools/call",
+                     "params": {"name": "run_sql", "arguments": {"sql": sql, "limit": limit}}}, sid)
+    for m in msgs:
+        if "result" in m:
+            for c in m["result"].get("content", []):
+                if c.get("type") == "text":
+                    return json.loads(c["text"])["rows"]
+    raise RuntimeError("no result from the LMFDB endpoint: %r" % (msgs,))
+
+
+# --------------------------------------------------------------------------------------------
+# parser for LMFDB polynomial strings in x (and t)
+# --------------------------------------------------------------------------------------------
+def _tokenize(s):
+    toks, i = [], 0
+    while i < len(s):
+        ch = s[i]
+        if ch.isspace():
+            i += 1
+        elif ch.isdigit():
+            j = i
+            while j < len(s) and s[j].isdigit():
+                j += 1
+            toks.append(("int", int(s[i:j])))
+            i = j
+        elif ch in "xt":
+            toks.append(("var", ch))
+            i += 1
+        elif ch in "+-*^()":
+            toks.append((ch, ch))
+            i += 1
+        else:
+            raise ValueError("unexpected character %r in %r" % (ch, s))
+    return toks
+
+
+def _add(a, b, sign=1):
+    r = dict(a)
+    for k, v in b.items():
+        r[k] = r.get(k, 0) + sign * v
+    return {k: v for k, v in r.items() if v}
+
+
+def _mul(a, b):
+    r = {}
+    for (i1, j1), v1 in a.items():
+        for (i2, j2), v2 in b.items():
+            k = (i1 + i2, j1 + j2)
+            r[k] = r.get(k, 0) + v1 * v2
+    return {k: v for k, v in r.items() if v}
+
+
+def parse_poly(s):
+    """Parse into a dict {(degree in x, degree in t): integer}."""
+    toks = _tokenize(s)
+    pos = [0]
+
+    def peek():
+        return toks[pos[0]][0] if pos[0] < len(toks) else None
+
+    def take():
+        tok = toks[pos[0]]
+        pos[0] += 1
+        return tok
+
+    def expr():
+        if peek() == "-":
+            take()
+            r = _add({}, term(), -1)
+        else:
+            if peek() == "+":
+                take()
+            r = term()
+        while peek() in ("+", "-"):
+            op = take()[0]
+            r = _add(r, term(), 1 if op == "+" else -1)
+        return r
+
+    def term():
+        r = factor()
+        while peek() == "*":
+            take()
+            r = _mul(r, factor())
+        return r
+
+    def factor():
+        kind, val = take()
+        if kind == "int":
+            b = {(0, 0): val} if val else {}
+        elif kind == "var":
+            b = {(1, 0): 1} if val == "x" else {(0, 1): 1}
+        elif kind == "(":
+            b = expr()
+            if take()[0] != ")":
+                raise ValueError("expected )")
+        elif kind == "-":
+            return _add({}, factor(), -1)
+        else:
+            raise ValueError("unexpected token %r" % (kind,))
+        if peek() == "^":
+            take()
+            kind, n = take()
+            if kind != "int":
+                raise ValueError("expected an exponent")
+            r = {(0, 0): 1}
+            for _ in range(n):
+                r = _mul(r, b)
+            return r
+        return b
+
+    r = expr()
+    if pos[0] != len(toks):
+        raise ValueError("trailing tokens in %r" % s)
+    return r
+
+
+# --------------------------------------------------------------------------------------------
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
+    ap.add_argument("p", type=int)
+    ap.add_argument("e", type=int)
+    ap.add_argument("--chunk", type=int, default=12, help="targets per kernel computation")
+    ap.add_argument("--json", help="read the LMFDB rows from this file instead of the network")
+    ap.add_argument("--save", help="save the LMFDB rows to this file")
+    ap.add_argument("--date", help="retrieval date to record (default: today)")
+    args = ap.parse_args()
+    p, e = args.p, args.e
+    if args.json:
+        rows = json.load(open(args.json))["rows"]
+        rows = [r for r in rows if r["p"] == p and r["e"] == e and r["f"] == 1 and r["n"] == e]
+    else:
+        rows = run_sql("SELECT p, n, e, f, c, aut, new_label, eisen FROM lf_fields "
+                       "WHERE p=%d AND n=%d AND e=%d AND f=1 ORDER BY c, new_label" % (p, e, e))
+    rows.sort(key=lambda r: (r["c"], r["new_label"]))
+    if args.save:
+        json.dump({"rows": rows}, open(args.save, "w"))
+    date = args.date or datetime.date.today().isoformat()
+    N = len(rows)
+    if N == 0:
+        sys.exit("no fields found")
+    polys = []
+    for r in rows:
+        d = parse_poly(r["eisen"])
+        assert d.get((e, 0)) == 1 and all(k[1] == 0 for k in d), r["eisen"]
+        assert all(v >= 0 for v in d.values()), r["eisen"]
+        polys.append([d.get((i, 0), 0) for i in range(e)])
+    Dmax = max(r["c"] for r in rows)
+    c = (2 * Dmax + 2 + e - 1) // e + 2          # precision: p-adic digits
+    fuel = 4 * Dmax + 20                         # depth bound of the trees
+    assert all(a < p ** c for q in polys for a in q)
+    chunks = [list(range(a, min(a + args.chunk, N))) for a in range(0, N, args.chunk)]
+    name = "Q%dE%d" % (p, e)
+    root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Cases")
+    os.makedirs(os.path.join(root, name), exist_ok=True)
+    coeffs = ", ".join(["1"] + ["x"] + ["x^%d" % i for i in range(2, e)][: max(0, e - 2)])
+
+    # ---- Check.lean ----------------------------------------------------------------------
+    out = ["import Enumeration.Checker", "", "/-!",
+           "# The totally ramified extensions of degree %d of `ℚ_%d`: data and computation" % (e, p),
+           "",
+           "The %d Eisenstein polynomials of degree %d over `ℚ_%d` listed by the LMFDB (table" % (N, e, p),
+           "`lf_fields`, `p = %d`, `n = e = %d`, `f = 1`, column `eisen`, ordered by discriminant" % (p, e),
+           "exponent and label; retrieved %s), with the LMFDB's automorphism counts (column `aut`)." % date,
+           "Generated by `Enumeration/tools/gen_case.py %d %d`." % (p, e),
+           "",
+           "This file imports only `Enumeration.Checker`, so that the Lean kernel evaluates the checker in a",
+           "small environment: `classOK_listed` is the static check, and `check0`, … are the trees of the",
+           "fields, in pieces of at most %d. What these computations mean is stated in" % args.chunk,
+           "`Enumeration.Cases.%s`." % name,
+           "-/", "", "namespace Enumeration.%s" % name, "",
+           "/-- The coefficients of `%s` of the listed monic polynomials of degree %d; the comment" % (coeffs, e),
+           "gives the LMFDB label. -/",
+           "def listed : List (List Nat) := ["]
+    for i, (r, q) in enumerate(zip(rows, polys)):
+        out.append("  [%s]%s  -- %d: %s" % (", ".join(map(str, q)), "," if i < N - 1 else "", i,
+                                           r["new_label"]))
+    out += ["]", ""]
+    for k, ch in enumerate(chunks):
+        out.append("/-- The LMFDB's automorphism counts of the polynomials %d–%d. -/" % (ch[0], ch[-1]))
+        out.append("def ws%d : List Nat := [%s]" % (k, ", ".join(str(rows[i]["aut"]) for i in ch)))
+        out.append("")
+    out.append("/-- The LMFDB's automorphism counts. -/")
+    line = "def ws : List Nat := " + " ++ ".join("ws%d" % k for k in range(len(chunks)))
+    if len(line) > 100:
+        line = "def ws : List Nat :=\n  " + " ++\n  ".join(
+            " ++ ".join("ws%d" % k for k in range(a, min(a + 12, len(chunks))))
+            for a in range(0, len(chunks), 12))
+    out += [line, "",
+            "theorem classOK_listed : classOK %d %d %d listed ws = true := by decide +kernel" % (p, c, e),
+            ""]
+    for k, ch in enumerate(chunks):
+        out.append("theorem check%d : checkTargets %d %d %d %d listed %d ws%d = true := by decide +kernel"
+                   % (k, p, c, e, fuel, ch[0], k))
+        out.append("")
+    out.append("end Enumeration.%s" % name)
+    open(os.path.join(root, name, "Check.lean"), "w").write("\n".join(out) + "\n")
+
+    # ---- the statements ------------------------------------------------------------------
+    out = ["import Enumeration.Complete", "import Enumeration.Cases.%s.Check" % name, "", "/-!",
+           "# The totally ramified extensions of degree %d of `ℚ_%d`" % (e, p),
+           "",
+           "The %d Eisenstein polynomials `Enumeration.%s.listed` of degree %d over `ℚ_%d` are those of" % (N, name, e, p),
+           "the LMFDB; the kernel's computation on them is in `Enumeration.Cases.%s.Check`. Here the" % name,
+           "general theorems turn that computation into statements about fields:",
+           "",
+           "* `sound`: the fields defined by the listed polynomials are totally ramified of degree `%d`," % e,
+           "  pairwise non-isomorphic, and have at most the LMFDB's numbers of automorphisms;",
+           "* `complete`: every totally ramified extension of `ℚ_%d` of degree `%d` is isomorphic to the" % (p, e),
+           "  field of exactly one listed polynomial.",
+           "",
+           "Generated by `Enumeration/tools/gen_case.py %d %d`." % (p, e),
+           "-/", "", "namespace Enumeration.%s" % name, ""]
+    if p not in (2, 3):
+        out += ["instance : Fact (Nat.Prime %d) := ⟨by norm_num⟩" % p, ""]
+    out.append("/-- The pieces of the kernel's computation, put together. -/")
+    out.append("theorem check : checkTargets %d %d %d %d listed 0 ws = true :=" % (p, c, e, fuel))
+    expr = "check0"
+    for k in range(1, len(chunks)):
+        expr = "checkTargets_append _ _ 0 (%s) check%d" % (expr, k) if k > 1 else \
+            "checkTargets_append _ _ 0 check0 check1"
+    # break the nested term over lines
+    if len(expr) + 2 <= 100:
+        out.append("  " + expr)
+    else:
+        out.append("  by")
+        out.append("    have h0 := check0")
+        for k in range(1, len(chunks)):
+            out.append("    have h%d := checkTargets_append _ _ 0 h%d check%d" % (k, k - 1, k))
+        out.append("    exact h%d" % (len(chunks) - 1))
+    out += ["",
+            "open Polynomial IntermediateField ValuativeRel in",
+            "/-- The fields defined by the %d listed polynomials are totally ramified extensions of degree" % N,
+            "`%d` of `ℚ_%d`, pairwise non-isomorphic, with at most the listed numbers of automorphisms. -/" % (e, p),
+            "theorem sound {t : ℕ} (ht : t < listed.length) {x : SeparableClosure ℚ_[%d]}" % p,
+            "    (hx : aeval x (monicPoly 𝒪[ℚ_[%d]] (listed.getD t [])) = 0) :" % p,
+            "    Module.finrank ℚ_[%d] ℚ_[%d]⟮x⟯ = %d ∧ MassFormula.IsTotallyRamified ℚ_[%d]⟮x⟯ ∧" % (p, p, e, p),
+            "      MassFormula.w ℚ_[%d]⟮x⟯ ≤ ws.getD t 0 ∧" % p,
+            "      ∀ j < listed.length, j ≠ t → ∀ y : SeparableClosure ℚ_[%d]," % p,
+            "        aeval y (monicPoly 𝒪[ℚ_[%d]] (listed.getD j [])) = 0 →" % p,
+            "          IsEmpty (↥ℚ_[%d]⟮y⟯ ≃ₐ[ℚ_[%d]] ↥ℚ_[%d]⟮x⟯) :=" % (p, p, p),
+            "  class_sound classOK_listed check ht hx",
+            "",
+            "open IntermediateField in",
+            "/-- **The totally ramified extensions of degree `%d` of `ℚ_%d`.** Every totally ramified" % (e, p),
+            "extension of `ℚ_%d` of degree `%d` inside the separable closure is isomorphic to the field of" % (p, e),
+            "exactly one of the %d listed polynomials. -/" % N,
+            "theorem complete (E : IntermediateField ℚ_[%d] (SeparableClosure ℚ_[%d]))" % (p, p),
+            "    (hE : E ∈ MassFormula.sigma ℚ_[%d] %d) :" % (p, e),
+            "    ∃! t, t < listed.length ∧ Nonempty (E ≃ₐ[ℚ_[%d]] ℚ_[%d]⟮root %d %d %d listed t⟯) :=" % (p, p, p, c, e),
+            "  complete_sigma classOK_listed check E hE",
+            "", "end Enumeration.%s" % name]
+    open(os.path.join(root, name + ".lean"), "w").write("\n".join(out) + "\n")
+    print("%s: %d polynomials, precision c = %d, fuel = %d, %d piece(s)" % (name, N, c, fuel, len(chunks)))
+
+
+if __name__ == "__main__":
+    main()
