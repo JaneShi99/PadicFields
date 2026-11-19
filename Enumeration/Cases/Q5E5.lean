@@ -21,7 +21,7 @@ namespace Enumeration.Q5E5
 instance : Fact (Nat.Prime 5) := ⟨by norm_num⟩
 
 /-- The pieces of the kernel's computation, put together. -/
-theorem check : checkTargets 5 6 5 56 listed 0 ws = true :=
+theorem check : checkTargets 5 6 5 56 trie listed 0 ws = true :=
   by
     have h0 := check0
     have h1 := checkTargets_append _ _ 0 h0 check1
@@ -60,7 +60,7 @@ theorem sound {t : ℕ} (ht : t < listed.length) {x : SeparableClosure ℚ_[5]}
       ∀ j < listed.length, j ≠ t → ∀ y : SeparableClosure ℚ_[5],
         aeval y (monicPoly 𝒪[ℚ_[5]] (listed.getD j [])) = 0 →
           IsEmpty (↥ℚ_[5]⟮y⟯ ≃ₐ[ℚ_[5]] ↥ℚ_[5]⟮x⟯) :=
-  class_sound classOK_listed check ht hx
+  class_sound classOK_listed trieOK_listed check ht hx
 
 open IntermediateField in
 /-- **The totally ramified extensions of degree `5` of `ℚ_5`.** Every totally ramified
@@ -69,6 +69,6 @@ exactly one of the 25 listed polynomials. -/
 theorem complete (E : IntermediateField ℚ_[5] (SeparableClosure ℚ_[5]))
     (hE : E ∈ MassFormula.sigma ℚ_[5] 5) :
     ∃! t, t < listed.length ∧ Nonempty (E ≃ₐ[ℚ_[5]] ℚ_[5]⟮root 5 6 5 listed t⟯) :=
-  complete_sigma classOK_listed check E hE
+  complete_sigma classOK_listed trieOK_listed check E hE
 
 end Enumeration.Q5E5

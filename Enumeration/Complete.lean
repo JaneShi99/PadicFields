@@ -10,8 +10,9 @@ import GeneralMassFormula.Completeness
   `=` — upper bounds for the automorphism counts and the discriminant exponents suffice, because
   the weights of pairwise non-isomorphic members never exceed the mass.
 * `complete`: if a list of Eisenstein polynomials of degree `e` over `ℚ_[p]` passes `classOK` and
-  `checkTargets`, every totally ramified extension of `ℚ_[p]` of degree `e` (every member of
-  `partition ℚ_[p] e 1`) is isomorphic to the field of exactly one listed polynomial.
+  `checkTargets`, with a trie accepted by `trieOK`, every totally ramified extension of `ℚ_[p]`
+  of degree `e` (every member of `partition ℚ_[p] e 1`) is isomorphic to the field of exactly one
+  listed polynomial.
 -/
 
 noncomputable section
@@ -133,6 +134,7 @@ end Criterion
 section Complete
 
 variable {p : ℕ} [Fact p.Prime] {c e fuel : ℕ} {listed : List (List ℕ)} {ws : List ℕ}
+  {trie : Trie}
 
 /-- A chosen root in the separable closure of the listed polynomial `t` (junk when the polynomial
 is not accepted by `polyOK`). -/
@@ -152,7 +154,8 @@ of degree `e` over `ℚ_[p]`, with claimed automorphism counts `ws`, passes the 
 totally ramified extension of `ℚ_[p]` of degree `e` inside the separable closure is isomorphic to
 the field `ℚ_[p]⟮root t⟯` of exactly one listed polynomial `t`. -/
 theorem complete (hclass : classOK p c e listed ws = true)
-    (hcheck : checkTargets p c e fuel listed 0 ws = true)
+    (htrie : trieOK p c e listed trie = true)
+    (hcheck : checkTargets p c e fuel trie listed 0 ws = true)
     (E : IntermediateField ℚ_[p] (SeparableClosure ℚ_[p])) (hE : E ∈ partition ℚ_[p] e 1) :
     ∃! t, t < listed.length ∧ Nonempty (E ≃ₐ[ℚ_[p]] ℚ_[p]⟮root p c e listed t⟯) := by
   classical
@@ -163,7 +166,7 @@ theorem complete (hclass : classOK p c e listed ws = true)
   have hroot : ∀ t < listed.length,
       aeval (root p c e listed t) (monicPoly 𝒪[ℚ_[p]] (listed.getD t [])) = 0 :=
     fun t ht => aeval_root (hlisted t ht)
-  have hsound := fun t (ht : t < listed.length) => class_sound hclass hcheck ht (hroot t ht)
+  have hsound := fun t (ht : t < listed.length) => class_sound hclass htrie hcheck ht (hroot t ht)
   have hepos : 0 < e := by
     simp only [classOK, Bool.and_eq_true, decide_eq_true_eq] at hclass
     exact lt_of_lt_of_le two_pos hclass.1.1.1
@@ -226,7 +229,8 @@ theorem complete (hclass : classOK p c e listed ws = true)
 /-- **Completeness of a totally ramified class**, for `MassFormula.sigma`: every totally ramified
 extension of `ℚ_[p]` of degree `e` is isomorphic to the field of exactly one listed polynomial. -/
 theorem complete_sigma (hclass : classOK p c e listed ws = true)
-    (hcheck : checkTargets p c e fuel listed 0 ws = true)
+    (htrie : trieOK p c e listed trie = true)
+    (hcheck : checkTargets p c e fuel trie listed 0 ws = true)
     (E : IntermediateField ℚ_[p] (SeparableClosure ℚ_[p])) (hE : E ∈ sigma ℚ_[p] e) :
     ∃! t, t < listed.length ∧ Nonempty (E ≃ₐ[ℚ_[p]] ℚ_[p]⟮root p c e listed t⟯) := by
   have hepos : 0 < e := by
@@ -234,7 +238,7 @@ theorem complete_sigma (hclass : classOK p c e listed ws = true)
     exact lt_of_lt_of_le two_pos hclass.1.1.1
   have : FiniteDimensional ℚ_[p] ↥E :=
     Module.finite_of_finrank_pos (by rw [hE.1]; exact hepos)
-  exact complete hclass hcheck E
+  exact complete hclass htrie hcheck E
     ⟨by rw [mul_one]; exact hE.1, (isTotallyRamified_iff_inertiaDeg_eq_one E).1 hE.2⟩
 
 end Complete

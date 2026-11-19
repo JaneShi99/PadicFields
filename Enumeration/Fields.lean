@@ -236,13 +236,14 @@ end Field
 
 section Check
 
-variable {fuel : ℕ} {listed : List (List ℕ)}
-  (hlisted : ∀ j < listed.length, polyOK p c e (listed.getD j []) = true) {w t : ℕ}
+variable {fuel : ℕ} {listed : List (List ℕ)} {trie : Trie}
+  (hlisted : ∀ j < listed.length, polyOK p c e (listed.getD j []) = true)
+  (htrie : trieOK p c e listed trie = true) {w t : ℕ}
   (ht : t < listed.length) {x : SeparableClosure ℚ_[p]}
   (hx : aeval x (monicPoly 𝒪[ℚ_[p]] (listed.getD t [])) = 0)
-  (h : checkTarget p c e fuel listed w t = true)
+  (h : checkTarget p c e fuel trie listed w t = true)
 
-include hlisted ht hx h
+include hlisted htrie ht hx h
 
 /-- **Non-isomorphism from the check.** If the check of the listed polynomial `t` succeeds, the
 field of a root of another listed polynomial `j` is not isomorphic to the field of a root of
@@ -253,7 +254,7 @@ theorem isEmpty_algEquiv_of_checkTarget {j : ℕ} (hj : j < listed.length) (hjt 
     IsEmpty (↥ℚ_[p]⟮y⟯ ≃ₐ[ℚ_[p]] ↥ℚ_[p]⟮x⟯) := by
   obtain ⟨_, hs⟩ := exists_setting (hlisted t ht) hx
   exact ⟨fun σ => not_exists_root_of_allRoots_eq_empty
-    ((checkTarget_sound hs c fuel hlisted ht
+    ((checkTarget_sound hs c fuel hlisted htrie ht
       (aeval_integralRoot (aeval_algEquiv_gen hx AlgEquiv.refl)) h).2 j hj hjt)
     ⟨_, aeval_algEquiv_gen hy σ⟩⟩
 
@@ -266,7 +267,7 @@ root of the listed polynomial `t` has at most `w` automorphisms. -/
 theorem w_le_of_checkTarget : MassFormula.w ℚ_[p]⟮x⟯ ≤ w := by
   classical
   obtain ⟨inst, hs⟩ := exists_setting (hlisted t ht) hx
-  have hcard := (checkTarget_sound hs c fuel hlisted ht
+  have hcard := (checkTarget_sound hs c fuel hlisted htrie ht
     (aeval_integralRoot (aeval_algEquiv_gen hx AlgEquiv.refl)) h).1
   refine le_trans ?_ hcard
   -- an automorphism is determined by the image of the generator, a root in the ring of integers
@@ -304,12 +305,13 @@ theorem length_of_classOK {listed : List (List ℕ)} {ws : List ℕ}
 
 /-- **The checker's verdict on a class of totally ramified fields.** Let the list `listed` of
 Eisenstein polynomials of degree `e` with claimed automorphism counts `ws` pass `classOK` and
-`checkTargets`. Then for every listed polynomial `t` and every root `x` of it in the separable
+`checkTargets`, with a trie accepted by `trieOK`. Then for every listed polynomial `t` and every
+root `x` of it in the separable
 closure of `ℚ_[p]`: the field `ℚ_[p]⟮x⟯` is totally ramified of degree `e`, has at most `ws[t]`
 automorphisms, and is not isomorphic to the field of a root of any other listed polynomial. -/
-theorem class_sound {fuel : ℕ} {listed : List (List ℕ)} {ws : List ℕ}
-    (hclass : classOK p c e listed ws = true)
-    (hcheck : checkTargets p c e fuel listed 0 ws = true) {t : ℕ} (ht : t < listed.length)
+theorem class_sound {fuel : ℕ} {listed : List (List ℕ)} {ws : List ℕ} {trie : Trie}
+    (hclass : classOK p c e listed ws = true) (htrie : trieOK p c e listed trie = true)
+    (hcheck : checkTargets p c e fuel trie listed 0 ws = true) {t : ℕ} (ht : t < listed.length)
     {x : SeparableClosure ℚ_[p]} (hx : aeval x (monicPoly 𝒪[ℚ_[p]] (listed.getD t [])) = 0) :
     Module.finrank ℚ_[p] ℚ_[p]⟮x⟯ = e ∧ MassFormula.IsTotallyRamified ℚ_[p]⟮x⟯ ∧
       MassFormula.w ℚ_[p]⟮x⟯ ≤ ws.getD t 0 ∧
@@ -321,8 +323,8 @@ theorem class_sound {fuel : ℕ} {listed : List (List ℕ)} {ws : List ℕ}
   have h := checkTarget_of_checkTargets hcheck t (by rw [length_of_classOK hclass]; exact ht)
   rw [Nat.zero_add] at h
   exact ⟨finrank_adjoin (hlisted t ht) hx, isTotallyRamified_adjoin (hlisted t ht) hx,
-    w_le_of_checkTarget hlisted ht hx h,
-    fun j hj hjt y hy => isEmpty_algEquiv_of_checkTarget hlisted ht hx h hj hjt hy⟩
+    w_le_of_checkTarget hlisted htrie ht hx h,
+    fun j hj hjt y hy => isEmpty_algEquiv_of_checkTarget hlisted htrie ht hx h hj hjt hy⟩
 
 end Enumeration
 

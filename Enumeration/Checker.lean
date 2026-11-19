@@ -17,6 +17,10 @@ with a depth `m`; it stands for the region `{β ∈ B | β ≡ π' mod π' ^ (m 
 * `levelBound` computes a number `V` such that `v_B(χ(β)) ≥ V` for every `β` in the region.
 * If a listed monic polynomial `ψ` of degree `e` has a root `β` in the region then
   `e * v_p(ψ_i - χ_i) + i ≥ V` for all `i`; `agrees` tests this necessary condition.
+* The listed polynomials are kept in a trie (`Trie`) keyed by their `p`-adic digits, in the order
+  in which `agrees` compares them. The polynomials that pass `agrees` against `χ` are found by
+  following the first digits of `χ` (`Trie.lookup`); the cost does not depend on the length of
+  the list. `trieOK` checks, once, that the trie is a trie of the list.
 * The region is the disjoint union of the regions of the `p` children
   `π' + γ * π' ^ (m + 1)`, `γ = 0, …, p - 1`, of depth `m + 1`. The polynomial of a child is found
   by `findMinpoly` (an untrusted computation) and then checked by `evalIsZero`.
@@ -170,7 +174,7 @@ def findMinpoly (p c M e : Nat) (pows : List (List Nat)) : List Nat :=
   solve p M (low.take e) (c + 1) (List.replicate e 0)
     ((low.getD e []).map fun a => (M - a) % M)
 
-/-! ### The tree -/
+/-! ### The children of a node -/
 
 /-- The polynomial of the child `π' + γ π' ^ (m + 1)`, or `none` if the check fails. -/
 def child (p c M e : Nat) (chi : List Nat) (m gamma : Nat) : Option (List Nat) :=
@@ -189,51 +193,156 @@ def collect (f : Nat → Option (List Nat)) : Nat → Option (List Nat)
     | some a, some b => some (a ++ b)
     | _, _ => none
 
-/-- Explore the region of depth `m` around the root `π'` of `chi` modulo `p ^ c`.
-`cands` are the indices of the listed polynomials that may still have a root there, `Ds` their
-different exponents, `self` the index of the polynomial that defines the field. The result lists
-the survivors at the leaves; `none` means that the fuel ran out or a check failed. -/
-def explore (p c M e : Nat) (rows listed : List (List Nat)) (Ds : List Nat) (self : Nat) :
-    Nat → Nat → List Nat → List Nat → Option (List Nat)
-  | 0, _, _, _ => none
-  | fuel + 1, m, chi, cands =>
+/-! ### The trie of the listed polynomials
+
+The *digit of level `H`* of a polynomial is the `p`-adic digit number `H / e` of its coefficient
+number `H % e`. The test `agrees p c e V` compares exactly the digits of the levels below
+`min V (e * c)`. So the listed polynomials that pass it against `χ` all lie below the node of a
+trie that is reached by following the first `min V (e * c)` digits of `χ`. -/
+
+/-- A trie of polynomials, keyed by their digits in level order. A leaf is one listed polynomial:
+its index in the list, its different exponent and its coefficients. A node has a child for each
+value of the next digit, and carries a bound for the different exponents below it. -/
+inductive Trie where
+  | empty
+  | leaf (idx D : Nat) (poly : List Nat)
+  | node (maxD : Nat) (children : List Trie)
+
+/-- The digit of level `H` of a polynomial. -/
+def digit (p e : Nat) (chi : List Nat) (H : Nat) : Nat :=
+  chi.getD (H % e) 0 / p ^ (H / e) % p
+
+/-- The digits of the levels `H - 1, …, 0`. -/
+def digitsRev (p e : Nat) (poly : List Nat) : Nat → List Nat
+  | 0 => []
+  | H + 1 => digit p e poly H :: digitsRev p e poly H
+
+namespace Trie
+
+def isEmpty : Trie → Bool
+  | empty => true
+  | _ => false
+
+/-- A bound for the different exponents of the polynomials below. -/
+def maxD : Trie → Nat
+  | empty => 0
+  | leaf _ D _ => D
+  | node maxD _ => maxD
+
+/-- Is this the leaf of the polynomial of index `self`? -/
+def isOnly (self : Nat) : Trie → Bool
+  | leaf idx _ _ => idx == self
+  | _ => false
+
+/-- The leaves below, as triples `(index, different exponent, polynomial)`. The first argument
+bounds the depth. -/
+def leaves : Nat → Trie → List (Nat × Nat × List Nat)
+  | _, empty => []
+  | _, leaf idx D poly => [(idx, D, poly)]
+  | 0, node _ _ => []
+  | f + 1, node _ cs => cs.flatMap (leaves f)
+
+/-- The indices of the polynomials below. -/
+def indices (f : Nat) (t : Trie) : List Nat :=
+  (leaves f t).map (·.1)
+
+/-- Follow the digits of `chi` of the levels `H, …, H + n - 1`. -/
+def descend (p e : Nat) (chi : List Nat) : Nat → Nat → Trie → Trie
+  | 0, _, t => t
+  | n + 1, H, t =>
+    match t with
+    | node _ cs => descend p e chi n (H + 1) (cs.getD (digit p e chi H) empty)
+    | t => t
+
+/-- A leaf can be reached before all the digits have been compared; it is then compared in
+full. -/
+def confirm (p c e V : Nat) (chi : List Nat) : Trie → Trie
+  | leaf idx D poly => if agrees p c e V 0 chi poly then leaf idx D poly else empty
+  | t => t
+
+/-- A part of the trie that contains every listed polynomial passing `agrees p c e V` against
+`chi`. -/
+def lookup (p c e V : Nat) (chi : List Nat) (t : Trie) : Trie :=
+  confirm p c e V chi (descend p e chi (min V (e * c)) 0 t)
+
+/-- `g d t` holds for every child `t`, where `d` is its digit. -/
+def allChildren (g : Nat → Trie → Bool) : Nat → List Trie → Bool
+  | _, [] => true
+  | d, t :: ts => g d t && allChildren g (d + 1) ts
+
+/-- Every leaf sits on the path of its own digits (`path` lists the digits that lead to this
+node, the last one first), and every node bounds the different exponents below it. The first
+argument bounds the depth. -/
+def wf (p e : Nat) : Nat → List Nat → Trie → Bool
+  | _, _, empty => true
+  | _, path, leaf _ _ poly => digitsRev p e poly path.length == path
+  | 0, _, node _ _ => false
+  | f + 1, path, node maxD cs =>
+    allChildren (fun d t => t.maxD ≤ maxD && wf p e f (d :: path) t) 0 cs
+
+end Trie
+
+/-- What the leaves of a trie of `listed` have to be: the polynomials in the order of the list,
+each with its index and its different exponent. -/
+def expectedLeaves (p c e : Nat) : Nat → List (List Nat) → List (Nat × Nat × List Nat)
+  | _, [] => []
+  | i, q :: qs => (i, discExp p c (p ^ c) e q, q) :: expectedLeaves p c e (i + 1) qs
+
+/-- `trie` is a trie of the list `listed`: it is well formed and its leaves are exactly the
+listed polynomials, in the order of the list. -/
+def trieOK (p c e : Nat) (listed : List (List Nat)) (trie : Trie) : Bool :=
+  trie.wf p e (e * c + 1) [] && trie.leaves (e * c + 1) == expectedLeaves p c e 0 listed
+
+/-! ### The tree -/
+
+/-- Explore the region of depth `m` around the root `π'` of `chi` modulo `p ^ c`. The listed
+polynomials that may still have a root there are looked up in `trie`; `self` is the index of the
+polynomial that defines the field. The result lists the survivors at the leaves; `none` means
+that the fuel ran out or a check failed. -/
+def explore (p c M e : Nat) (rows : List (List Nat)) (trie : Trie) (self : Nat) :
+    Nat → Nat → List Nat → Option (List Nat)
+  | 0, _, _ => none
+  | fuel + 1, m, chi =>
     let V := levelBound p c M e m rows chi
-    let cands' := cands.filter fun j => agrees p c e V 0 chi (listed.getD j [])
-    if cands'.isEmpty then some []
-    else if cands'.all (fun j => Ds.getD j 0 < m + 1) && (cands'.all (· == self) || e * c ≤ V) then
-      some cands'
+    let T := trie.lookup p c e V chi
+    if T.isEmpty then some []
+    else if T.maxD < m + 1 && (T.isOnly self || e * c ≤ V) then some (T.indices (e * c + 1))
     else
       collect (fun gamma =>
         match child p c M e chi m gamma with
         | none => none
-        | some chi' => explore p c M e rows listed Ds self fuel (m + 1) chi' cands') p
+        | some chi' => explore p c M e rows trie self fuel (m + 1) chi') p
 
 /-- `δ ^ e φ(X / δ)`: the polynomial of `δ π` (coefficients from index `i₀` on). -/
 def scalePoly (M e delta : Nat) : Nat → List Nat → List Nat
   | _, [] => []
   | i, a :: as => (a * delta ^ (e - i)) % M :: scalePoly M e delta (i + 1) as
 
-/-- The survivors at the leaves of the whole tree of the field defined by the listed polynomial
-of index `self`: every uniformizer is `≡ δ π mod π ^ 2` for exactly one `δ ∈ {1, …, p - 1}`. -/
-def rootLeaves (p c e fuel : Nat) (listed : List (List Nat)) (self : Nat) : Option (List Nat) :=
+/-- The survivors at the leaves of the whole tree of the field defined by the polynomial `phi`,
+which is the listed polynomial of index `self`: every uniformizer is `≡ δ π mod π ^ 2` for
+exactly one `δ ∈ {1, …, p - 1}`. -/
+def rootLeaves (p c e fuel : Nat) (trie : Trie) (self : Nat) (phi : List Nat) :
+    Option (List Nat) :=
   collect (fun d =>
-    explore p c (p ^ c) e (pascalRows e [1]) listed (listed.map (discExp p c (p ^ c) e)) self fuel 1
-      (scalePoly (p ^ c) e (d + 1) 0 (listed.getD self [])) (List.range listed.length)) (p - 1)
+    explore p c (p ^ c) e (pascalRows e [1]) trie self fuel 1
+      (scalePoly (p ^ c) e (d + 1) 0 phi)) (p - 1)
 
 /-! ### The checks of a class -/
 
 /-- The tree of the field of the listed polynomial `t` has exactly `w` leaves, and only `t`
 itself survives at them: no other listed polynomial has a root in that field, and `t` has at most
 `w` roots there. -/
-def checkTarget (p c e fuel : Nat) (listed : List (List Nat)) (w t : Nat) : Bool :=
-  match rootLeaves p c e fuel listed t with
+def checkTarget (p c e fuel : Nat) (trie : Trie) (listed : List (List Nat)) (w t : Nat) : Bool :=
+  match rootLeaves p c e fuel trie t (listed.getD t []) with
   | none => false
   | some l => l.all (· == t) && l.length == w
 
 /-- `checkTarget` for the targets `t₀, t₀ + 1, …` with the claimed numbers of roots `ws`. -/
-def checkTargets (p c e fuel : Nat) (listed : List (List Nat)) : Nat → List Nat → Bool
+def checkTargets (p c e fuel : Nat) (trie : Trie) (listed : List (List Nat)) :
+    Nat → List Nat → Bool
   | _, [] => true
-  | t, w :: ws => checkTarget p c e fuel listed w t && checkTargets p c e fuel listed (t + 1) ws
+  | t, w :: ws =>
+    checkTarget p c e fuel trie listed w t && checkTargets p c e fuel trie listed (t + 1) ws
 
 /-- A listed polynomial is given by `e` coefficients below `p ^ c`, all divisible by `p`, the
 constant one not by `p ^ 2`, and its different exponent is visible at precision `c`. -/

@@ -1,4 +1,5 @@
 import Enumeration.Poly
+import Enumeration.Lookup
 import MassFormula.RootLifting
 
 /-!
@@ -14,8 +15,8 @@ For a listed polynomial `ψ` (a list of `e` natural numbers accepted by `polyOK`
 `β ≡ π' mod π' ^ (m + 1)`.
 
 * `explore_sound`: if `explore` returns the list `L` at a node `(π', χ, m)` whose polynomial
-  satisfies `χ(π') ≡ 0 mod p ^ c`, then every candidate `j` has at most `L.count j` roots near
-  `π'`.
+  satisfies `χ(π') ≡ 0 mod p ^ c`, then every listed polynomial `j` has at most `L.count j` roots
+  near `π'`. The listed polynomials are looked up in a trie accepted by `trieOK`.
 * `rootLeaves_sound`: if `π₀` is a uniformizer of `B` and a root of the listed polynomial `self`,
   and `rootLeaves` returns `L`, then every listed polynomial `j` has at most `L.count j` roots
   in `B`.
@@ -333,47 +334,38 @@ theorem addVal_child {π' : B} (hπ : addVal B π' = 1) {m : ℕ} (hm : 1 ≤ m)
   exact_mod_cast Nat.lt_succ_of_le hm
 
 /-- **Soundness of the tree search.** -/
-theorem explore_sound (c : ℕ) {listed : List (List ℕ)}
-    (hlisted : ∀ j < listed.length, polyOK p c e (listed.getD j []) = true) (self : ℕ) :
-    ∀ (fuel m : ℕ) (chi cands L : List ℕ) (π' : B),
-      explore p c (p ^ c) e (pascalRows e [1]) listed (listed.map (discExp p c (p ^ c) e)) self
-        fuel m chi cands = some L →
+theorem explore_sound (c : ℕ) {listed : List (List ℕ)} {trie : Trie}
+    (hlisted : ∀ j < listed.length, polyOK p c e (listed.getD j []) = true)
+    (htrie : trieOK p c e listed trie = true) (self : ℕ) :
+    ∀ (fuel m : ℕ) (chi L : List ℕ) (π' : B),
+      explore p c (p ^ c) e (pascalRows e [1]) trie self fuel m chi = some L →
       1 ≤ m → chi.length = e → addVal B π' = 1 → (p : B) ^ c ∣ π' ^ e + evalL π' chi →
-      (∀ j ∈ cands, j < listed.length) →
-      ∀ j ∈ cands, (rootsNear A (listed.getD j []) π' m).card ≤ L.count j
-  | 0, _, _, _, _, _, h, _, _, _, _, _, _, _ => by simp [explore] at h
-  | fuel + 1, m, chi, cands, L, π', h, hm, hchi, hπ, hinv, hcands, j, hj => by
+      ∀ j < listed.length, (rootsNear A (listed.getD j []) π' m).card ≤ L.count j
+  | 0, _, _, _, _, h, _, _, _, _, _, _ => by simp [explore] at h
+  | fuel + 1, m, chi, L, π', h, hm, hchi, hπ, hinv, j, hj => by
     classical
     rw [explore] at h
     set V := levelBound p c (p ^ c) e m (pascalRows e [1]) chi with hV
-    set cands' := cands.filter fun j => agrees p c e V 0 chi (listed.getD j []) with hcands'
-    -- a candidate with a root in the region survives the filter
-    have key : ∀ j ∈ cands, j ∉ cands' → rootsNear A (listed.getD j []) π' m = ∅ := by
-      intro j hj hj'
-      rw [Finset.eq_empty_iff_forall_notMem]
-      intro β hβ
-      rw [mem_rootsNear] at hβ
-      refine hj' (List.mem_filter.2 ⟨hj, ?_⟩)
-      have hok := hlisted j (hcands j hj)
-      exact agrees_of_root hs (addVal_root_eq_one hs hok hβ.1) hchi (polyOK_length hok) hβ.1
-        (levelBound_sound hs hπ hβ.2 hchi hinv)
-    by_cases hjc : j ∈ cands'
-    swap
-    · rw [key j hj hjc, Finset.card_empty]
+    set T := trie.lookup p c e V chi with hT
+    have hok := hlisted j hj
+    -- a listed polynomial with a root in the region is found by the lookup
+    by_cases hne : rootsNear A (listed.getD j []) π' m = ∅
+    · rw [hne, Finset.card_empty]
       exact Nat.zero_le _
-    have hjlen : j < listed.length := hcands j hj
+    obtain ⟨β, hβ⟩ := Finset.nonempty_iff_ne_empty.2 hne
+    rw [mem_rootsNear] at hβ
+    obtain ⟨hmem, hD⟩ := Trie.lookup_spec hs.pos htrie hj hchi
+      (agrees_of_root hs (addVal_root_eq_one hs hok hβ.1) hchi (polyOK_length hok) hβ.1
+        (levelBound_sound hs hπ hβ.2 hchi hinv))
+    rw [← hT] at hmem hD
     split_ifs at h with h1 h2
-    · rw [List.isEmpty_iff] at h1
-      rw [h1] at hjc
-      exact absurd hjc List.not_mem_nil
+    · rw [Trie.indices_of_isEmpty h1] at hmem
+      exact absurd hmem List.not_mem_nil
     · -- a leaf
-      obtain rfl : cands' = L := by simpa using h
-      refine le_trans ?_ (List.count_pos_iff.2 hjc)
-      rw [Bool.and_eq_true, List.all_eq_true] at h2
-      have hD := h2.1 j hjc
-      rw [decide_eq_true_eq, getD_of_lt _ _ (by simpa using hjlen), List.getElem_map,
-        ← getD_of_lt _ [] hjlen] at hD
-      exact card_rootsNear_le_one hs (hlisted j hjlen) π' hD
+      obtain rfl : T.indices (e * c + 1) = L := by simpa using h
+      refine le_trans ?_ (List.count_pos_iff.2 hmem)
+      rw [Bool.and_eq_true, decide_eq_true_eq] at h2
+      exact card_rootsNear_le_one hs hok π' (lt_of_le_of_lt hD h2.1)
     · -- the children
       refine (Finset.card_le_card (rootsNear_subset_biUnion hs _ hπ m)).trans
         (Finset.card_biUnion_le.trans ?_)
@@ -382,9 +374,8 @@ theorem explore_sound (c : ℕ) {listed : List (List ℕ)}
       · exact absurd hl (by simp)
       · rename_i chi' hchild
         obtain ⟨hlen', hinv'⟩ := child_inv hs.prime.pos hs.pos hchi hinv hchild
-        exact explore_sound c hlisted self fuel (m + 1) chi' cands' l _ hl (Nat.le_add_left 1 m)
-          hlen' (addVal_child hπ hm gamma) hinv'
-          (fun j hj => hcands j (List.mem_of_mem_filter hj)) j hjc
+        exact explore_sound c hlisted htrie self fuel (m + 1) chi' l _ hl (Nat.le_add_left 1 m)
+          hlen' (addVal_child hπ hm gamma) hinv' j hj
 
 open Classical in
 /-- Every root in `B` of a listed polynomial lies in the region of depth `1` around `δ π₀` for
@@ -419,11 +410,13 @@ theorem allRoots_subset_biUnion {psi : List ℕ} (hok : polyOK p c e psi = true)
 
 /-- **Soundness of the whole tree.** If `π₀ ∈ B` is a root of the listed polynomial `self` and
 `rootLeaves` returns `L`, then every listed polynomial `j` has at most `L.count j` roots in `B`. -/
-theorem rootLeaves_sound (c fuel : ℕ) {listed : List (List ℕ)}
-    (hlisted : ∀ j < listed.length, polyOK p c e (listed.getD j []) = true) {self : ℕ}
+theorem rootLeaves_sound (c fuel : ℕ) {listed : List (List ℕ)} {trie : Trie}
+    (hlisted : ∀ j < listed.length, polyOK p c e (listed.getD j []) = true)
+    (htrie : trieOK p c e listed trie = true) {self : ℕ}
     (hself : self < listed.length) {π₀ : B}
     (hroot : aeval π₀ (monicPoly A (listed.getD self [])) = 0) {L : List ℕ}
-    (h : rootLeaves p c e fuel listed self = some L) {j : ℕ} (hj : j < listed.length) :
+    (h : rootLeaves p c e fuel trie self (listed.getD self []) = some L) {j : ℕ}
+    (hj : j < listed.length) :
     (allRoots A B (listed.getD j [])).card ≤ L.count j := by
   classical
   have hok := hlisted self hself
@@ -435,18 +428,18 @@ theorem rootLeaves_sound (c fuel : ℕ) {listed : List (List ℕ)}
   refine (Finset.card_le_card (allRoots_subset_biUnion hs (hlisted j hj) hπ₀)).trans
     (Finset.card_biUnion_le.trans ?_)
   refine collect_count j _ h fun d hd l hl => ?_
-  refine explore_sound hs c hlisted self fuel 1 _ _ l _ hl le_rfl
-    ((length_scalePoly _ e (d + 1) 0 _).trans hlen) ?_ (scale_inv hlen hroot' (d + 1))
-    (fun j hj => List.mem_range.1 hj) j (List.mem_range.2 hj)
+  refine explore_sound hs c hlisted htrie self fuel 1 _ l _ hl le_rfl
+    ((length_scalePoly _ e (d + 1) 0 _).trans hlen) ?_ (scale_inv hlen hroot' (d + 1)) j hj
   rw [addVal_mul, hπ₀, hs.addVal_natCast_eq_zero (Nat.succ_pos d) (by omega), zero_add]
 
 /-- **Soundness of the check of one field.** If `π₀ ∈ B` is a root of the listed polynomial `t`
 and `checkTarget … w t` succeeds, then `t` has at most `w` roots in `B` and no other listed
 polynomial has a root in `B`. -/
-theorem checkTarget_sound (c fuel : ℕ) {listed : List (List ℕ)}
-    (hlisted : ∀ j < listed.length, polyOK p c e (listed.getD j []) = true) {w t : ℕ}
+theorem checkTarget_sound (c fuel : ℕ) {listed : List (List ℕ)} {trie : Trie}
+    (hlisted : ∀ j < listed.length, polyOK p c e (listed.getD j []) = true)
+    (htrie : trieOK p c e listed trie = true) {w t : ℕ}
     (ht : t < listed.length) {π₀ : B} (hroot : aeval π₀ (monicPoly A (listed.getD t [])) = 0)
-    (h : checkTarget p c e fuel listed w t = true) :
+    (h : checkTarget p c e fuel trie listed w t = true) :
     (allRoots A B (listed.getD t [])).card ≤ w ∧
       ∀ j < listed.length, j ≠ t → allRoots A B (listed.getD j []) = ∅ := by
   unfold checkTarget at h
@@ -455,19 +448,19 @@ theorem checkTarget_sound (c fuel : ℕ) {listed : List (List ℕ)}
   · rename_i l hl
     rw [Bool.and_eq_true, List.all_eq_true, beq_iff_eq] at h
     obtain ⟨hall, rfl⟩ := h
-    refine ⟨(rootLeaves_sound hs c fuel hlisted ht hroot hl ht).trans List.count_le_length,
+    refine ⟨(rootLeaves_sound hs c fuel hlisted htrie ht hroot hl ht).trans List.count_le_length,
       fun j hj hjt => ?_⟩
     have hcount : l.count j = 0 :=
       List.count_eq_zero.2 fun hmem => hjt (by simpa using hall j hmem)
     exact Finset.card_eq_zero.1
-      (Nat.le_zero.1 (hcount ▸ rootLeaves_sound hs c fuel hlisted ht hroot hl hj))
+      (Nat.le_zero.1 (hcount ▸ rootLeaves_sound hs c fuel hlisted htrie ht hroot hl hj))
 
 end Tree
 
 /-- `checkTargets` checks every target. -/
-theorem checkTarget_of_checkTargets {fuel : ℕ} {listed : List (List ℕ)} :
-    ∀ {ws : List ℕ} {t₀ : ℕ}, checkTargets p c e fuel listed t₀ ws = true →
-      ∀ k < ws.length, checkTarget p c e fuel listed (ws.getD k 0) (t₀ + k) = true
+theorem checkTarget_of_checkTargets {fuel : ℕ} {trie : Trie} {listed : List (List ℕ)} :
+    ∀ {ws : List ℕ} {t₀ : ℕ}, checkTargets p c e fuel trie listed t₀ ws = true →
+      ∀ k < ws.length, checkTarget p c e fuel trie listed (ws.getD k 0) (t₀ + k) = true
   | [], _, _, k, hk => by simp at hk
   | w :: ws, t₀, h, 0, _ => by
     rw [checkTargets, Bool.and_eq_true] at h
@@ -481,10 +474,10 @@ theorem checkTarget_of_checkTargets {fuel : ℕ} {listed : List (List ℕ)} :
 
 /-- `checkTargets` on a concatenated list of claims splits into two runs, so that a class can be
 checked in several pieces. -/
-theorem checkTargets_append {fuel : ℕ} {listed : List (List ℕ)} :
-    ∀ (ws₁ ws₂ : List ℕ) (t₀ : ℕ), checkTargets p c e fuel listed t₀ ws₁ = true →
-      checkTargets p c e fuel listed (t₀ + ws₁.length) ws₂ = true →
-      checkTargets p c e fuel listed t₀ (ws₁ ++ ws₂) = true
+theorem checkTargets_append {fuel : ℕ} {trie : Trie} {listed : List (List ℕ)} :
+    ∀ (ws₁ ws₂ : List ℕ) (t₀ : ℕ), checkTargets p c e fuel trie listed t₀ ws₁ = true →
+      checkTargets p c e fuel trie listed (t₀ + ws₁.length) ws₂ = true →
+      checkTargets p c e fuel trie listed t₀ (ws₁ ++ ws₂) = true
   | [], ws₂, t₀, _, h₂ => by simpa using h₂
   | w :: ws₁, ws₂, t₀, h₁, h₂ => by
     rw [checkTargets, Bool.and_eq_true] at h₁
