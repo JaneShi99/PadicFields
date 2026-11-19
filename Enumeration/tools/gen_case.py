@@ -175,29 +175,24 @@ def parse_poly(s):
 
 
 # --------------------------------------------------------------------------------------------
-def main():
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
-    ap.add_argument("p", type=int)
-    ap.add_argument("e", type=int)
-    ap.add_argument("--chunk", type=int, default=12, help="targets per kernel computation")
-    ap.add_argument("--json", help="read the LMFDB rows from this file instead of the network")
-    ap.add_argument("--save", help="save the LMFDB rows to this file")
-    ap.add_argument("--date", help="retrieval date to record (default: today)")
-    args = ap.parse_args()
-    p, e = args.p, args.e
-    if args.json:
-        rows = json.load(open(args.json))["rows"]
+def fetch_class(p, e, json_file=None):
+    """The LMFDB rows of the totally ramified extensions of degree e of Q_p."""
+    if json_file:
+        rows = json.load(open(json_file))["rows"]
         rows = [r for r in rows if r["p"] == p and r["e"] == e and r["f"] == 1 and r["n"] == e]
     else:
         rows = run_sql("SELECT p, n, e, f, c, aut, new_label, eisen FROM lf_fields "
                        "WHERE p=%d AND n=%d AND e=%d AND f=1 ORDER BY c, new_label" % (p, e, e))
     rows.sort(key=lambda r: (r["c"], r["new_label"]))
-    if args.save:
-        json.dump({"rows": rows}, open(args.save, "w"))
-    date = args.date or datetime.date.today().isoformat()
-    N = len(rows)
-    if N == 0:
-        sys.exit("no fields found")
+    return rows
+
+
+def prepare_class(p, e, rows):
+    """The polynomials in the order of the generated list, with the checker's parameters.
+
+    Returns (rows, polys, c, fuel, dig, Ds): the rows and the lists of coefficients in the order of
+    their p-adic digits, the precision, the depth bound, the digits and the different exponents.
+    """
     polys = []
     for r in rows:
         d = parse_poly(r["eisen"])
@@ -210,7 +205,7 @@ def main():
     M, levels = p ** c, e * c
     assert all(a < M for q in polys for a in q)
 
-    # the order of the digits, and the trie (untrusted: Lean checks it with `trieOK`)
+    # the order of the digits
     def digits(q):
         return [(q[H % e] // p ** (H // e)) % p for H in range(levels)]
 
@@ -224,11 +219,34 @@ def main():
     def disc_exp(q):                             # the checker's `discExp`
         return min([e * c] + [e * vp((i * a) % M) + (i - 1) for i, a in enumerate(q + [1]) if i])
 
-    order = sorted(range(N), key=lambda i: digits(polys[i]))
+    order = sorted(range(len(rows)), key=lambda i: digits(polys[i]))
     rows, polys = [rows[i] for i in order], [polys[i] for i in order]
     dig = [digits(q) for q in polys]
     Ds = [disc_exp(q) for q in polys]
     assert Ds == [r["c"] for r in rows], "the different exponents differ from the LMFDB's"
+    return rows, polys, c, fuel, dig, Ds
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
+    ap.add_argument("p", type=int)
+    ap.add_argument("e", type=int)
+    ap.add_argument("--chunk", type=int, default=12, help="targets per kernel computation")
+    ap.add_argument("--json", help="read the LMFDB rows from this file instead of the network")
+    ap.add_argument("--save", help="save the LMFDB rows to this file")
+    ap.add_argument("--date", help="retrieval date to record (default: today)")
+    args = ap.parse_args()
+    p, e = args.p, args.e
+    rows = fetch_class(p, e, args.json)
+    if args.save:
+        json.dump({"rows": rows}, open(args.save, "w"))
+    date = args.date or datetime.date.today().isoformat()
+    N = len(rows)
+    if N == 0:
+        sys.exit("no fields found")
+    # the list in the order of the digits, and the trie (untrusted: Lean checks it with `trieOK`)
+    rows, polys, c, fuel, dig, Ds = prepare_class(p, e, rows)
+    levels = e * c
 
     def trie_lines(group, H, indent):
         pad = " " * indent
