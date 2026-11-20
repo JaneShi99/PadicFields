@@ -7,7 +7,8 @@ import Mathlib.RingTheory.Ideal.Norm.AbsNorm
 Let `A → B` be discrete valuation rings, `p` a uniformizer of `A` (through a `Base.Model`), and
 `x ∈ B` a root of a listed polynomial of degree `e`. If `A / p` has `p ^ f` elements and `B / p`
 has `p ^ n` elements with `n ≤ e f`, then `n = e f`, `B` is ramified of index `e` over `A`, `x`
-is a uniformizer of `B`, and `A / p → B / 𝔪_B` is bijective (`setting_of_card`).
+is a uniformizer of `B`, and `A / p → B / 𝔪_B` is bijective, so that the residue field of `B` has
+`p ^ f` elements (`setting_of_card`).
 
 The proof counts: `p = u π ^ e_B` in `B`, so `p ^ n = |B / p| = |B / π| ^ e_B ≥ p ^ (f e_B)`,
 while the Eisenstein equation gives `e_B = e · v_B(x) ≥ e`.
@@ -37,7 +38,8 @@ theorem setting_of_card (hm : Bs.Model p c A ι) (he : 0 < e) (hf : 0 < f)
     (hcardB : Nat.card (B ⧸ Ideal.span {(p : B)}) = p ^ n) (hn : n ≤ e * f)
     (hpB : ¬ IsUnit (p : B)) (hpB0 : (p : B) ≠ 0) {phi : List σ}
     (hok : polyOK Bs c e phi = true) {x : B} (hx : aeval x (monicPoly ι phi) = 0) :
-    Setting Bs p c e A B ι ∧ n = e * f := by
+    Setting Bs p c e A B ι ∧ n = e * f ∧
+      Nat.card (B ⧸ IsLocalRing.maximalIdeal B) = p ^ f := by
   have hprime := hm.prime
   have hlen := polyOK_length hok
   obtain ⟨π, hπ⟩ := IsDiscreteValuationRing.exists_irreducible B
@@ -178,7 +180,7 @@ theorem setting_of_card (hm : Bs.Model p c A ι) (he : 0 < e) (hf : 0 < f)
     exact Nat.pow_left_injective he.ne' h4
   have hgbij : Function.Bijective g :=
     (Nat.bijective_iff_injective_and_card g).2 ⟨hginj, by rw [hcardA, hcardQ]⟩
-  refine ⟨⟨hm, fun a => by rw [hram a, hke], he, fun b => ?_⟩, hnef⟩
+  refine ⟨⟨hm, fun a => by rw [hram a, hke], he, fun b => ?_⟩, hnef, hcardQ⟩
   -- the residue classes of `B`
   obtain ⟨a', ha'⟩ := hgbij.2 (Ideal.Quotient.mk _ b)
   obtain ⟨a, rfl⟩ := Ideal.Quotient.mk_surjective a'

@@ -78,6 +78,15 @@ theorem map_evalL {T : Type*} [CommRing T] (g : R →+* T) (s : R) :
   | [] => by simp
   | a :: l => by simp [map_evalL g s l]
 
+theorem map_lowPoly {T : Type*} [CommRing T] (g : R →+* T) :
+    ∀ l : List σ, (lowPoly ι l).map g = lowPoly (fun a => g (ι a)) l
+  | [] => by simp [lowPoly]
+  | a :: l => by simp [lowPoly, map_lowPoly g l]
+
+theorem map_monicPoly {T : Type*} [CommRing T] (g : R →+* T) (l : List σ) :
+    (monicPoly ι l).map g = monicPoly (fun a => g (ι a)) l := by
+  simp [monicPoly, map_lowPoly]
+
 end Poly
 
 section Aeval

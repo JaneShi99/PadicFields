@@ -10,6 +10,7 @@ import Enumeration.Tree
   which the listed polynomial `t` has a root: it has at most `w` roots in `B`, and no other
   listed polynomial has any.
 * `checkTarget_of_checkTargets`, `checkTargets_append`: a class is checked in pieces.
+* `classOK_two_le`, `classOK_length`, `classOK_polyOK`, `classOK_massOK`: the parts of `classOK`.
 -/
 
 open Polynomial IsDiscreteValuationRing
@@ -78,6 +79,31 @@ theorem checkTargets_append :
     have : t₀ + 1 + ws₁.length = t₀ + (w :: ws₁).length := by simp; omega
     rw [this]
     exact h₂
+
+/-! ### What `classOK` gives -/
+
+theorem classOK_two_le {q f : ℕ} {ws : List ℕ}
+    (h : classOK Bs q f c e listed ws = true) : 2 ≤ e := by
+  simp only [classOK, Bool.and_eq_true, decide_eq_true_eq] at h
+  exact h.1.1.1
+
+theorem classOK_length {q f : ℕ} {ws : List ℕ}
+    (h : classOK Bs q f c e listed ws = true) : ws.length = listed.length := by
+  simp only [classOK, Bool.and_eq_true, beq_iff_eq] at h
+  exact h.1.1.2
+
+theorem classOK_polyOK {q f : ℕ} {ws : List ℕ}
+    (h : classOK Bs q f c e listed ws = true) {j : ℕ} (hj : j < listed.length) :
+    polyOK Bs c e (listed.getD j []) = true := by
+  simp only [classOK, Bool.and_eq_true, List.all_eq_true] at h
+  rw [getD_of_lt _ _ hj]
+  exact h.1.2 _ (List.getElem_mem _)
+
+theorem classOK_massOK {q f : ℕ} {ws : List ℕ}
+    (h : classOK Bs q f c e listed ws = true) :
+    massOK q f e ws (listed.map (discExp Bs c e)) = true := by
+  simp only [classOK, Bool.and_eq_true] at h
+  exact h.2
 
 /-- **Soundness of the check of one field, without twists.** If `π₀ ∈ B` is a root of the listed
 polynomial `t` and `checkTarget … [id] … w t` succeeds, then `t` has at most `w` roots in `B` and

@@ -1,0 +1,344 @@
+#!/usr/bin/env python3
+"""Generate the Lean files of one class with residue degree f > 1 from the LMFDB.
+
+    python3 Enumeration/tools/gen_rel.py P E F [--chunk N] [--json FILE] [--save FILE] [--date D]
+
+writes, for the extensions of Q_P with ramification index E and residue degree F listed by the
+LMFDB (table `lf_fields`, n = E * F, columns `unram` and `eisen`),
+
+    Enumeration/Cases/Q{P}E{E}F{F}/Check.lean   the data and the kernel's computation
+    Enumeration/Cases/Q{P}E{E}F{F}.lean         the statements about fields
+
+The unramified polynomial of degree F must be present in `Enumeration/Unram/Q{P}.lean` (written
+by `gen_pairs.py`). Nothing here is trusted by Lean: `Check.lean` only contains the polynomials,
+the claimed numbers of automorphisms, the conjugates of `t` and `by decide +kernel`; a wrong
+entry makes the build fail.
+
+A coefficient of an Eisenstein polynomial is a polynomial in `t` of degree below F with natural
+coefficients; it is written as the list of its coefficients of t^(F-1), ..., t, 1. The
+polynomials are listed in the order of their p-adic digits, which is the order of the leaves of
+the trie. The conjugates of `t` are the F roots of the unramified polynomial modulo p^c, found
+here by Newton's method from t, t^p, t^(p^2), ...
+"""
+import argparse
+import datetime
+import json
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from gen_case import run_sql, parse_poly  # noqa: E402
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+
+class GR:
+    """(Z / p^c)[t] / (nu); elements are tuples of the coefficients of 1, t, ..., t^(f-1)."""
+
+    def __init__(self, p, c, nu):
+        self.p, self.c, self.mod = p, c, p ** c
+        self.nu, self.f = list(nu), len(nu) - 1
+        self.zero = (0,) * self.f
+        self.one = (1,) + (0,) * (self.f - 1)
+        self.t = (0, 1) + (0,) * (self.f - 2)
+
+    def add(self, a, b):
+        return tuple((x + y) % self.mod for x, y in zip(a, b))
+
+    def sub(self, a, b):
+        return tuple((x - y) % self.mod for x, y in zip(a, b))
+
+    def smul(self, n, a):
+        return tuple((n * x) % self.mod for x in a)
+
+    def mul(self, a, b):
+        f, mod = self.f, self.mod
+        r = [0] * (2 * f - 1)
+        for i, x in enumerate(a):
+            for j, y in enumerate(b):
+                r[i + j] += x * y
+        for k in range(2 * f - 2, f - 1, -1):
+            ck = r[k] % mod
+            for i in range(f):
+                r[k - f + i] -= ck * self.nu[i]
+        return tuple(x % mod for x in r[:f])
+
+    def pow(self, a, n):
+        r = self.one
+        while n:
+            if n & 1:
+                r = self.mul(r, a)
+            a = self.mul(a, a)
+            n >>= 1
+        return r
+
+    def inv(self, a):
+        """The inverse of a unit: modulo p by Fermat, then lifted."""
+        x = self.pow(a, self.p ** self.f - 2)
+        for _ in range(self.c.bit_length() + 1):
+            x = self.mul(x, self.sub(self.smul(2, self.one), self.mul(a, x)))
+        assert self.mul(a, x) == self.one
+        return x
+
+    def eval(self, poly, a):
+        """The value at a of a polynomial with integer coefficients (low to high)."""
+        r = self.zero
+        for cf in reversed(poly):
+            r = self.add(self.mul(r, a), self.smul(cf, self.one))
+        return r
+
+    def conjugates(self):
+        """The f roots of nu, starting from t."""
+        dnu = [i * self.nu[i] for i in range(1, len(self.nu))]
+        out, s = [], self.t
+        for _ in range(self.f):
+            assert self.eval(self.nu, s) == self.zero
+            out.append(s)
+            s = self.pow(s, self.p)
+            for _ in range(self.c.bit_length() + 1):
+                s = self.sub(s, self.mul(self.eval(self.nu, s), self.inv(self.eval(dnu, s))))
+        assert s == self.t and len(set(out)) == self.f
+        return out
+
+
+def fetch_class(p, e, f, json_file=None):
+    if json_file:
+        rows = json.load(open(json_file))["rows"]
+        rows = [r for r in rows if r["p"] == p and r["e"] == e and r["f"] == f]
+    else:
+        rows = run_sql("SELECT p, n, e, f, c, aut, new_label, unram, eisen FROM lf_fields "
+                       "WHERE p=%d AND n=%d AND e=%d AND f=%d ORDER BY c, new_label"
+                       % (p, e * f, e, f))
+    rows.sort(key=lambda r: (r["c"], r["new_label"]))
+    return rows
+
+
+def prepare_class(p, e, f, rows):
+    """The polynomials in the order of the generated list, with the checker's parameters.
+
+    Returns (rows, nu, polys, c, fuel, Ds): nu lists the coefficients of 1, t, ..., t^f; a
+    polynomial is the list of its coefficients of 1, x, ..., x^(e-1), each the list of the
+    coefficients of t^(f-1), ..., 1 (a code of the checker).
+    """
+    d = parse_poly(rows[0]["unram"])
+    assert all(r["unram"] == rows[0]["unram"] for r in rows)
+    assert d.get((0, f)) == 1 and all(k[0] == 0 and 0 <= k[1] <= f for k in d)
+    nu = [d.get((0, i), 0) for i in range(f + 1)]
+    assert all(0 <= a < p for a in nu[:f])
+    Dmax = max(r["c"] // f for r in rows)
+    c = (2 * Dmax + 2 + e - 1) // e + 2          # precision: p-adic digits
+    fuel = 4 * Dmax + 20                         # depth bound of the trees
+    M, levels = p ** c, e * c
+    polys = []
+    for r in rows:
+        d = parse_poly(r["eisen"])
+        assert d.get((e, 0)) == 1 and all(k[0] < e or k == (e, 0) for k in d), r["eisen"]
+        assert all(0 <= k[1] < f for k in d), r["eisen"]
+        assert all(0 <= v < M for v in d.values()), r["eisen"]
+        polys.append([[d.get((i, j), 0) for j in range(f - 1, -1, -1)] for i in range(e)])
+
+    def digit(a, k):                             # the checker's digit of a code
+        acc = 0
+        for x in a:
+            acc = acc * p + (x // p ** k) % p
+        return acc
+
+    def digits(q):
+        return [digit(q[H % e], H // e) for H in range(levels)]
+
+    def vp(a):                                   # the checker's valuation of a code
+        best = c
+        for x in a:
+            k = 0
+            while k < c and x % p == 0:
+                x //= p
+                k += 1
+            best = min(best, k)
+        return best
+
+    def disc_exp(q):                             # the checker's `discExp`
+        one = [0] * (f - 1) + [1]
+        return min([e * c] + [e * vp([(i * x) % M for x in a]) + (i - 1)
+                              for i, a in enumerate(q + [one]) if i])
+
+    order = sorted(range(len(rows)), key=lambda i: digits(polys[i]))
+    rows, polys = [rows[i] for i in order], [polys[i] for i in order]
+    Ds = [disc_exp(q) for q in polys]
+    assert [D * f for D in Ds] == [r["c"] for r in rows], \
+        "the discriminant exponents differ from the LMFDB's"
+    return rows, nu, polys, c, fuel, Ds
+
+
+def lean(x):
+    if isinstance(x, (list, tuple)):
+        return "[" + ", ".join(lean(y) for y in x) + "]"
+    return str(x)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
+    ap.add_argument("p", type=int)
+    ap.add_argument("e", type=int)
+    ap.add_argument("f", type=int)
+    ap.add_argument("--chunk", type=int, default=12, help="targets per kernel computation")
+    ap.add_argument("--json", help="read the LMFDB rows from this file instead of the network")
+    ap.add_argument("--save", help="save the LMFDB rows to this file")
+    ap.add_argument("--date", help="retrieval date to record (default: today)")
+    args = ap.parse_args()
+    p, e, f = args.p, args.e, args.f
+    assert e >= 2 and f >= 2
+    rows = fetch_class(p, e, f, args.json)
+    if args.save:
+        json.dump({"rows": rows}, open(args.save, "w"))
+    date = args.date or datetime.date.today().isoformat()
+    N = len(rows)
+    if N == 0:
+        sys.exit("no fields found")
+    rows, nu, polys, c, fuel, _ = prepare_class(p, e, f, rows)
+    gr = GR(p, c, nu)
+    conjs = [list(reversed(s)) for s in gr.conjugates()]
+    chunks = [list(range(a, min(a + args.chunk, N))) for a in range(0, N, args.chunk)]
+    name = "Q%dE%dF%d" % (p, e, f)
+    nuname = "Unram.Q%d.nu%d" % (p, f)
+    unram_file = os.path.join(HERE, "..", "Unram", "Q%d.lean" % p)
+    want = "def nu%d : List Nat := %s" % (f, lean([nu[i] for i in range(f - 1, -1, -1)]))
+    assert os.path.exists(unram_file) and want in open(unram_file).read(), \
+        "`%s` is missing from Enumeration/Unram/Q%d.lean: run gen_pairs.py first" % (want, p)
+    root = os.path.join(HERE, "..", "Cases")
+    os.makedirs(os.path.join(root, name), exist_ok=True)
+    base = "grBase %d %d %s" % (p, c, nuname)
+
+    def wrap(prefix, items, width=100):
+        lines, cur = [], prefix + "["
+        for k, it in enumerate(items):
+            piece = it + ("," if k < len(items) - 1 else "]")
+            if len(cur) + len(piece) + 1 > width:
+                lines.append(cur)
+                cur = "  " + piece
+            else:
+                cur += ("" if cur.endswith("[") else " ") + piece
+        return lines + [cur]
+
+    # ---- Check.lean ----------------------------------------------------------------------
+    out = ["import Enumeration.Unram.Q%d" % p, "", "/-!",
+           "# The extensions of `ℚ_%d` with `e = %d` and `f = %d`: data and computation" % (p, e, f),
+           "",
+           "The %d Eisenstein polynomials of degree %d over `ℤ_%d[t] / (ν)`, `ν = %s`, listed by the"
+           % (N, e, p, rows[0]["unram"]),
+           "LMFDB (table `lf_fields`, `p = %d`, `e = %d`, `f = %d`, column `eisen`; retrieved %s), in"
+           % (p, e, f, date),
+           "the order of their `p`-adic digits, with the LMFDB's automorphism counts over `ℚ_%d` (column" % p,
+           "`aut`). Generated by `Enumeration/tools/gen_rel.py %d %d %d`." % (p, e, f),
+           "",
+           "This file imports only the checker and the unramified polynomials, so that the Lean kernel",
+           "evaluates in a small environment: `conjOK_conjs` says that `conjs` lists the roots of `ν`",
+           "modulo `%d ^ %d`, `classOK_listed` is the static check, `trieOK_listed` says that `trie` is a"
+           % (p, c),
+           "trie of `listed`, and `check0`, … are the trees of the fields, one for each conjugate, in",
+           "pieces of at most %d fields. What these computations mean is stated in" % args.chunk,
+           "`Enumeration.Cases.%s`." % name,
+           "-/", "", "namespace Enumeration.%s" % name, "",
+           "/-- The roots of `ν` modulo `%d ^ %d`, as lists of the coefficients of `t ^ %d, …, 1`. -/"
+           % (p, c, f - 1)]
+    out += wrap("def conjs : List (List Nat) := ", [lean(s) for s in conjs])
+    out += ["",
+            "/-- The coefficients of `1, x, …, x ^ %d` of the listed monic polynomials of degree %d, each the"
+            % (e - 1, e),
+            "list of the coefficients of `t ^ %d, …, 1`; the comment gives the LMFDB label. -/" % (f - 1),
+            "def listed : List (List (List Nat)) := ["]
+    for i, (r, q) in enumerate(zip(rows, polys)):
+        out.append("  %s%s  -- %d: %s" % (lean(q), "," if i < N - 1 else "", i, r["new_label"]))
+    out += ["]", "", "/-- The LMFDB's automorphism counts. -/"]
+    out += wrap("def ws : List Nat := ", [str(r["aut"]) for r in rows])
+    out += ["",
+            "/-- A trie of `listed`, computed from the list. -/",
+            "def trie : Trie (List Nat) := mkTrie (%s) %d %d listed" % (base, c, e),
+            "",
+            "theorem conjOK_conjs : conjOK %d %d %s conjs = true := by decide +kernel" % (p, c, nuname),
+            "theorem classOK_listed :",
+            "    classOK (%s) (%d ^ %s.length) %s.length %d %d listed" % (base, p, nuname, nuname, c, e),
+            "      ws = true := by decide +kernel",
+            "theorem trieOK_listed : trieOK (%s) %d %d listed trie = true := by" % (base, c, e),
+            "  decide +kernel",
+            ""]
+    for k, ch in enumerate(chunks):
+        out += ["theorem check%d :" % k,
+                "    checkTargets (%s) %d %d %d" % (base, c, e, fuel),
+                "      (conjs.map (twist (%s).ops)) trie listed %d" % (base, ch[0]),
+                "      [%s] = true := by decide +kernel"
+                % ", ".join(str(rows[i]["aut"]) for i in ch)]
+    out += ["", "end Enumeration.%s" % name]
+    open(os.path.join(root, name, "Check.lean"), "w").write("\n".join(out) + "\n")
+
+    # ---- the statements ------------------------------------------------------------------
+    out = ["import Enumeration.RelComplete", "import Enumeration.Cases.%s.Check" % name, "", "/-!",
+           "# The extensions of `ℚ_%d` with `e = %d` and `f = %d`" % (p, e, f),
+           "",
+           "The %d Eisenstein polynomials `Enumeration.%s.listed` of degree %d over `ℤ_%d[t] / (ν)` are"
+           % (N, name, e, p),
+           "those of the LMFDB; the kernel's computation on them is in",
+           "`Enumeration.Cases.%s.Check`. Here the general theorems turn that computation into" % name,
+           "statements about fields, for a root `ζ` of `ν` and a root `x` of a listed polynomial:",
+           "",
+           "* `sound`: the field `ℚ_%d(ζ, x)` has degree `%d` and residue degree `%d`, at most the LMFDB's"
+           % (p, e * f, f),
+           "  number of automorphisms, and is not isomorphic to the field of another listed polynomial;",
+           "* `complete`: every extension of `ℚ_%d` of degree `%d` and residue degree `%d` is `ℚ_%d(ζ, x)`"
+           % (p, e * f, f, p),
+           "  for a root `x` of exactly one listed polynomial.",
+           "",
+           "Generated by `Enumeration/tools/gen_rel.py %d %d %d`." % (p, e, f),
+           "-/", "", "namespace Enumeration.%s" % name, ""]
+    if p not in (2, 3):
+        out += ["instance : Fact (Nat.Prime %d) := ⟨by norm_num⟩" % p, ""]
+    out += ["/-- The pieces of the kernel's computation, put together. -/",
+            "theorem check :",
+            "    checkTargets (%s) %d %d %d" % (base, c, e, fuel),
+            "      (conjs.map (twist (%s).ops)) trie listed 0 ws = true :=" % base]
+    if len(chunks) == 1:
+        out.append("  check0")
+    else:
+        out.append("  by")
+        out.append("    have h0 := check0")
+        for k in range(1, len(chunks)):
+            out.append("    have h%d := checkTargets_append _ _ 0 h%d check%d" % (k, k - 1, k))
+        out.append("    exact h%d" % (len(chunks) - 1))
+    out += ["",
+            "open Polynomial IntermediateField ValuativeRel in",
+            "/-- The fields of the %d listed polynomials have degree `%d` and residue degree `%d` over `ℚ_%d`,"
+            % (N, e * f, f, p),
+            "at most the listed numbers of automorphisms, and are pairwise non-isomorphic. -/",
+            "theorem sound {t : ℕ} (ht : t < listed.length) {ζ x : SeparableClosure ℚ_[%d]}" % p,
+            "    (hζ : aeval ζ (nuPoly %d %s) = 0)" % (p, nuname),
+            "    (hx : aeval x (monicPoly (grι hζ) (listed.getD t [])) = 0) :",
+            "    relField ζ x ∈ GeneralMassFormula.partition ℚ_[%d] %d %d ∧" % (p, e, f),
+            "      MassFormula.w (relField ζ x) ≤ ws.getD t 0 ∧",
+            "      ∀ j < listed.length, j ≠ t → ∀ (ζ' y : SeparableClosure ℚ_[%d])" % p,
+            "        (hζ' : aeval ζ' (nuPoly %d %s) = 0)," % (p, nuname),
+            "        aeval y (monicPoly (grι hζ') (listed.getD j [])) = 0 →",
+            "          IsEmpty (↥(relField ζ' y) ≃ₐ[ℚ_[%d]] ↥(relField ζ x)) :=" % p,
+            "  relClass_sound (irreducible_of_irredOK Unram.Q%d.irredOK_nu%d) conjOK_conjs classOK_listed"
+            % (p, f),
+            "    trieOK_listed check ht hζ hx",
+            "",
+            "open Polynomial IntermediateField ValuativeRel in",
+            "/-- **The extensions of `ℚ_%d` with `e = %d` and `f = %d`.** Every extension of `ℚ_%d` of degree"
+            % (p, e, f, p),
+            "`%d` and residue degree `%d` inside the separable closure is `ℚ_%d(ζ, x)` for a root `ζ` of `ν`"
+            % (e * f, f, p),
+            "and a root `x` of exactly one of the %d listed polynomials. -/" % N,
+            "theorem complete (E : IntermediateField ℚ_[%d] (SeparableClosure ℚ_[%d]))" % (p, p),
+            "    (hE : E ∈ GeneralMassFormula.partition ℚ_[%d] %d %d) :" % (p, e, f),
+            "    ∃! t, t < listed.length ∧ ∃ (ζ x : SeparableClosure ℚ_[%d])" % p,
+            "      (hζ : aeval ζ (nuPoly %d %s) = 0)," % (p, nuname),
+            "      aeval x (monicPoly (grι hζ) (listed.getD t [])) = 0 ∧ E = relField ζ x :=",
+            "  relComplete Unram.Q%d.irredOK_nu%d conjOK_conjs classOK_listed trieOK_listed check E hE"
+            % (p, f),
+            "", "end Enumeration.%s" % name]
+    open(os.path.join(root, name + ".lean"), "w").write("\n".join(out) + "\n")
+    print("%s: %d polynomials, precision c = %d, fuel = %d, %d piece(s), conjugates %s"
+          % (name, N, c, fuel, len(chunks), lean(conjs)))
+
+
+if __name__ == "__main__":
+    main()

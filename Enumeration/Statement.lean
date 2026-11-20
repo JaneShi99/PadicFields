@@ -1,18 +1,30 @@
 import Enumeration.Fields
+import GeneralMassFormula.Transport
 
 /-!
 # What is proved about a list of polynomials
 
-The final statements of this library are instances of two definitions, so that they can be read
-once:
+The final statements of this library are instances of the definitions of this file, so that they
+can be read once.
+
+For a prime degree `n`, where each field is given by one polynomial over `ℤ_p`:
 
 * `IsCompleteList p n polys`: the monic polynomials `polys` (each given by the list of its
   coefficients of `1, x, …, x ^ (n - 1)`, natural numbers read in `ℤ_p`) are a complete list,
   without repetition, of the extensions of degree `n` of `ℚ_p`.
 * `IsCompleteTable table`: every row `(n, p, polys)` of the table is such a list.
+
+For any degree, where each field is given as in the LMFDB by an unramified polynomial `ν` and an
+Eisenstein polynomial `φ` over `ℤ_p[t] / (ν)` (an `Entry`):
+
+* `IsGenerated p entry E`: `E = ℚ_p(ζ, x)` for a root `ζ` of `ν` and a root `x` of `φ`.
+* `IsCompleteClass p e f entries`: a complete list, without repetition, of the extensions of
+  `ℚ_p` of degree `e f` and residue degree `f`.
+* `IsCompletePair p n classes`: the lists `classes` together are a complete list, without
+  repetition, of the extensions of degree `n` of `ℚ_p`.
 -/
 
-open Polynomial IntermediateField
+open Polynomial IntermediateField GeneralMassFormula
 
 namespace Enumeration
 
@@ -43,5 +55,48 @@ theorem IsCompleteTable.cons {p n : ℕ} [hp : Fact p.Prime] {polys : List (List
   rcases List.mem_cons.1 hr with rfl | hr
   · exact ⟨hp, h⟩
   · exact ht r hr
+
+/-! ### Fields given by an unramified and an Eisenstein polynomial -/
+
+/-- A field given, as in the LMFDB, by an unramified polynomial and an Eisenstein polynomial
+over it. The first component lists the coefficients of `t ^ (f - 1), …, t, 1` of the monic `ν`
+of degree `f`. The second lists the coefficients of `1, x, …, x ^ (e - 1)` of the monic `φ` of
+degree `e`; each of them is the list `[a_{f-1}, …, a₀]` of natural numbers that stands for
+`∑ aⱼ t ^ j`. -/
+abbrev Entry := List ℕ × List (List ℕ)
+
+/-- `E = ℚ_p(ζ, x)` for a root `ζ` of `ν` and a root `x` of `φ`, the coefficients of `φ` being
+read at `t = ζ`. -/
+def IsGenerated (p : ℕ) [Fact p.Prime] (entry : Entry)
+    (E : IntermediateField ℚ_[p] (SeparableClosure ℚ_[p])) : Prop :=
+  ∃ ζ x : SeparableClosure ℚ_[p],
+    (monicPoly (fun n : ℕ => (n : SeparableClosure ℚ_[p])) entry.1.reverse).eval ζ = 0 ∧
+    (monicPoly (fun a : List ℕ => evalR (fun n : ℕ => (n : SeparableClosure ℚ_[p])) ζ a)
+      entry.2).eval x = 0 ∧
+    E = IntermediateField.adjoin ℚ_[p] {ζ, x}
+
+/-- **A complete list, without repetition, of the extensions of `ℚ_p` with ramification index
+`e` and residue degree `f`** (those of degree `e f` and residue degree `f`). -/
+structure IsCompleteClass (p e f : ℕ) [Fact p.Prime] (entries : List Entry) : Prop where
+  /-- Every entry gives fields of degree `e f` and residue degree `f`. -/
+  mem : ∀ t < entries.length, ∀ E : IntermediateField ℚ_[p] (SeparableClosure ℚ_[p]),
+    IsGenerated p (entries.getD t ([], [])) E → E ∈ partition ℚ_[p] e f
+  /-- Every extension of degree `e f` and residue degree `f` inside the separable closure is
+  given by exactly one entry. -/
+  existsUnique : ∀ E ∈ partition ℚ_[p] e f,
+    ∃! t, t < entries.length ∧ IsGenerated p (entries.getD t ([], [])) E
+
+/-- **A complete list, without repetition, of the extensions of degree `n` of `ℚ_p`**, given
+class by class: the entry number `t` of the list number `k` of `classes`. -/
+structure IsCompletePair (p n : ℕ) [Fact p.Prime] (classes : List (List Entry)) : Prop where
+  /-- Every entry gives fields of degree `n`. -/
+  finrank : ∀ k t : ℕ, t < (classes.getD k []).length →
+    ∀ E : IntermediateField ℚ_[p] (SeparableClosure ℚ_[p]),
+      IsGenerated p ((classes.getD k []).getD t ([], [])) E → Module.finrank ℚ_[p] E = n
+  /-- Every extension of degree `n` inside the separable closure is given by exactly one
+  entry. -/
+  existsUnique : ∀ E : IntermediateField ℚ_[p] (SeparableClosure ℚ_[p]),
+    Module.finrank ℚ_[p] E = n → ∃! kt : ℕ × ℕ, kt.2 < (classes.getD kt.1 []).length ∧
+      IsGenerated p ((classes.getD kt.1 []).getD kt.2 ([], [])) E
 
 end Enumeration

@@ -328,12 +328,14 @@ and D for now.
   prime; the lookup structure is computed from the list instead of written out. **[measured]**
   The seven class data files went from 1,477 to 600 lines and from 50 KB to 27 KB, for 2–5 %
   more kernel time. Still to do for long lists: polynomials packed into strings.
-- No pair with composite n is complete yet, because wild and tame classes with f > 1 are
-  missing. For f > 1 the checker and its soundness are **[proved]** generic in the base ring.
-  The remaining items are listed in order in the status section of `Enumeration.lean`.
-- After that: all classes of (n, p) = (4, 2) together, proposed milestone text, and the link to
-  the LMFDB's absolute polynomials.
-- Git: branch `enumeration-prototype`. The f > 1 work (36 files) is uncommitted and builds.
+- **[proved]** (20 November) Classes with f > 1 and the first composite pair. `relComplete`: a
+  list of Eisenstein polynomials over ℤ_p[ζ] that passes the checker, with the tree walked once
+  per conjugate of ζ, represents every extension with ramification index e and residue degree f
+  exactly once. And **(n, p) = (4, 2) is complete**: 59 fields in the classes (e, f) = (1, 4)
+  [1 field], (2, 2) [10], (4, 1) [48]; theorem `Pairs.Q2.complete4`. Kernel-checked, standard
+  axioms only. Details in section 13.
+- Not done: tame classes with f > 1 (the power test), so no other composite pair yet.
+- Git: branch `enumeration-prototype`. The step for (4, 2) builds and was committed on 20 November.
 - The experiment scripts are in a temporary folder that a reboot clears. By the user's choice
   they are not committed.
 
@@ -375,10 +377,17 @@ Made by the user late on 19 November, after these notes were first written:
 
 The pause of 19 November (no coding, estimates only) ended with these decisions.
 
+Made by the user on 20 November:
+
+10. Do (n, p) = (4, 2) now with each field given by the LMFDB's pair (unramified polynomial,
+    Eisenstein polynomial); adapt the statement later. The link to absolute polynomials stays
+    out of this step.
+
 Open:
 
 1. The cost of the link to absolute polynomials.
 2. Whether any C pair moves to the kernel later.
+3. The final wording of the statement (section 13).
 
 ## 11. Corrections to earlier claims
 
@@ -410,3 +419,42 @@ experiments only; nothing here is proved in Lean or in the library.
   with both changes. Proof work: 900 to 1,500 lines; the digit identity is the hard part.
 - **Consequence, not a decision:** the C pairs might become feasible in the kernel. The user's
   decision of 19 November (C and D by `native_decide` for now) stands until changed.
+
+## 13. (n, p) = (4, 2) end to end: what was added on 20 November
+
+**The statement.** For composite n each field is an *entry*: an unramified polynomial ν and an
+Eisenstein polynomial φ over ℤ_p[t]/(ν), as in the LMFDB's columns `unram` and `eisen`.
+`IsCompletePair p n classes` says: every entry gives fields of degree n, and every extension of
+degree n of ℚ_p is ℚ_p(ζ, x), with ν(ζ) = 0 and φ(x) = 0, for exactly one entry. Three things
+differ from the LMFDB's text and are to be settled when the statement is adapted:
+
+- coefficients are natural numbers, so the unramified field's entry has x + 2 where the LMFDB
+  has x − 2 (both roots lie in ℚ_2);
+- pairs of prime degree still use the earlier statement (one polynomial per field) and are the
+  rows of the table; (4, 2) is stated on its own;
+- nothing links an entry to the LMFDB's single absolute polynomial.
+
+**The proof for f > 1**, in the order of the files:
+
+| File | Lines | What it proves |
+|---|---|---|
+| `Conjugates.lean` | 269 | Every root of ν in the base is, modulo p^c, one of the f checked conjugates; roots congruent modulo p are equal. |
+| `RelIso.lean` | 624 | An isomorphism onto ℚ_p(ζ, x) moves ζ to a conjugate; the tree started from the polynomial twisted by that conjugate counts the image of the other root. So: fields of a checked class lie in the class, are pairwise non-isomorphic, and have at most the claimed automorphisms. |
+| `RelDiscriminant.lean` | 273 | The discriminant exponent is at most f times the checker's bound. |
+| `RelComplete.lean` | 210 | With the mass formula: the class is complete. |
+| `CompositeDegree.lean` | 298 | The three kinds of class in one form, and all classes of a degree together. |
+
+1,674 lines of proofs. The library is now about 8,460 lines of Lean.
+
+**[measured]** Kernel time for class (2, 2) of (4, 2): about 5 s for 10 fields, two trees per
+field. The five new proof files take about 1.6 minutes to compile, once.
+
+**Negative tests [measured]**, all rejected by the checker: only one conjugate given; a wrong
+conjugate; one field removed (the mass fails); a wrong automorphism count; a duplicated
+polynomial. With the list {x² + 4t·x + 2, its Frobenius conjugate} the tree of the twist finds
+the second polynomial, and the tree without twist does not: the twists do real work.
+
+**Per pair, from now on.** A composite pair costs one list `deg n` (one line per class) and one
+theorem of about eight lines; a class with f > 1 costs a data file (one line per field) and a
+statement file of about 50 lines, both generated by `gen_rel.py`.
+

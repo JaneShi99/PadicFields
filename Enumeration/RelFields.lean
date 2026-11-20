@@ -132,7 +132,8 @@ set_option maxHeartbeats 2000000 in
 -- Same reason.
 /-- **The setting of the checker for `ℚ_[p]⟮ζ⟯ ≤ ℚ_[p]⟮ζ, x⟯`.** The rings of integers are
 discrete valuation rings, the lists are codes of the base, the extension is ramified of index
-`e` with the same residue classes; and `[ℚ_[p]⟮ζ, x⟯ : ℚ_[p]] = e f`. -/
+`e` with the same residue classes; `[ℚ_[p]⟮ζ, x⟯ : ℚ_[p]] = e f`, and the residue field of
+`ℚ_[p]⟮ζ, x⟯` has `p ^ f` elements. -/
 theorem exists_relSetting (he : 0 < e) (hnu : ∀ a ∈ nuR, a < p ^ c)
     (hirr : Irreducible (nuBar p nuR)) (hζ : aeval ζ (nuPoly p nuR) = 0)
     (hok : polyOK (grBase p c nuR) c e phi = true)
@@ -144,7 +145,9 @@ theorem exists_relSetting (he : 0 < e) (hnu : ∀ a ∈ nuR, a < p ^ c)
       Setting (grBase p c nuR) p c e ↥(MassFormula.integers ℚ_[p]⟮ζ⟯)
         ↥(MassFormula.integers (relField ζ x))
         (evalR (fun n : ℕ => ((n : ℕ) : ↥(MassFormula.integers ℚ_[p]⟮ζ⟯))) (zetaInt hζ)) ∧
-      Module.finrank ℚ_[p] ↥(relField ζ x) = e * nuR.length := by
+      Module.finrank ℚ_[p] ↥(relField ζ x) = e * nuR.length ∧
+      Nat.card (↥(MassFormula.integers (relField ζ x)) ⧸
+        IsLocalRing.maximalIdeal ↥(MassFormula.integers (relField ζ x))) = p ^ nuR.length := by
   have hc : 0 < c := Nat.zero_lt_of_lt (polyOK_prec hok)
   obtain ⟨hA, hm⟩ := unramifiedBase_model (c := c) hζ hc hnu hirr
   obtain ⟨hfin, hle⟩ := finrank_relField_le hirr hζ (polyOK_length hok) hx
@@ -156,7 +159,7 @@ theorem exists_relSetting (he : 0 < e) (hnu : ∀ a ∈ nuR, a < p ^ c)
     rwa [show nuBar p nuR = monicPoly (fun n : ℕ => (n : ZMod p)) nuR.reverse from rfl,
       natDegree_monicPoly, List.length_reverse] at this
   refine ⟨hA, hB, ?_⟩
-  letI := (toIntegers ζ x).toAlgebra
+  let _ := (toIntegers ζ x).toAlgebra
   have hcardA : Nat.card (↥(MassFormula.integers ℚ_[p]⟮ζ⟯) ⧸
       Ideal.span {((p : ℕ) : ↥(MassFormula.integers ℚ_[p]⟮ζ⟯))}) = p ^ nuR.length := by
     rw [natCard_quotient_span_p, finrank_adjoin_zeta hirr hζ]

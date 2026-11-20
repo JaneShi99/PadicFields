@@ -9,7 +9,8 @@ import Mathlib.RingTheory.DiscreteValuationRing.TFAE
 Let `ν` be a monic polynomial of degree `f` with natural coefficients `nuR`, irreducible modulo
 `p`, and `ζ` a root of `ν` in the separable closure of `ℚ_[p]`.
 
-* `finrank_adjoin_zeta`: `[ℚ_[p]⟮ζ⟯ : ℚ_[p]] = f`.
+* `minpoly_zeta`, `finrank_adjoin_zeta`: `ν` is the minimal polynomial of `ζ`, and
+  `[ℚ_[p]⟮ζ⟯ : ℚ_[p]] = f`.
 * `isDiscreteValuationRing_integers`: the ring of integers of a finite extension of `ℚ_[p]` inside
   the separable closure is a discrete valuation ring.
 * `unramifiedBase_model`: `grBase p c nuR` is a `Base.Model` of the ring of integers of
@@ -23,17 +24,6 @@ open Polynomial ValuativeRel IntermediateField IsDiscreteValuationRing GeneralMa
 namespace Enumeration
 
 attribute [local instance] Ideal.Quotient.field
-
-variable {σ : Type}
-
-theorem map_lowPoly {R T : Type*} [CommRing R] [CommRing T] (ι : σ → R) (g : R →+* T) :
-    ∀ l : List σ, (lowPoly ι l).map g = lowPoly (fun a => g (ι a)) l
-  | [] => by simp [lowPoly]
-  | a :: l => by simp [lowPoly, map_lowPoly ι g l]
-
-theorem map_monicPoly {R T : Type*} [CommRing R] [CommRing T] (ι : σ → R) (g : R →+* T)
-    (l : List σ) : (monicPoly ι l).map g = monicPoly (fun a => g (ι a)) l := by
-  simp [monicPoly, map_lowPoly]
 
 variable {p : ℕ} [Fact p.Prime] {c : ℕ} {nuR : List ℕ}
 
@@ -65,15 +55,18 @@ theorem isIntegral_zeta : IsIntegral 𝒪[ℚ_[p]] ζ :=
 
 include hirr hζ
 
-/-- `[ℚ_[p]⟮ζ⟯ : ℚ_[p]] = f`. -/
-theorem finrank_adjoin_zeta : Module.finrank ℚ_[p] ℚ_[p]⟮ζ⟯ = nuR.length := by
+/-- The minimal polynomial of `ζ` over `ℚ_[p]` is `ν`. -/
+theorem minpoly_zeta : minpoly ℚ_[p] ζ = (nuPoly p nuR).map (algebraMap 𝒪[ℚ_[p]] ℚ_[p]) := by
   have hmon : (nuPoly p nuR).Monic := monicPoly_monic _ _
   have hirrK := irreducible_map_of_irreducible_map_residue hmon
     (irreducible_map_residue_nuPoly hirr)
-  have hmin : minpoly ℚ_[p] ζ = (nuPoly p nuR).map (algebraMap 𝒪[ℚ_[p]] ℚ_[p]) :=
-    (minpoly.eq_of_irreducible_of_monic hirrK (by rwa [aeval_map_algebraMap]) (hmon.map _)).symm
-  rw [IntermediateField.adjoin.finrank (isIntegral_zeta hζ).tower_top, hmin, hmon.natDegree_map,
-    natDegree_monicPoly, List.length_reverse]
+  exact (minpoly.eq_of_irreducible_of_monic hirrK (by rwa [aeval_map_algebraMap])
+    (hmon.map _)).symm
+
+/-- `[ℚ_[p]⟮ζ⟯ : ℚ_[p]] = f`. -/
+theorem finrank_adjoin_zeta : Module.finrank ℚ_[p] ℚ_[p]⟮ζ⟯ = nuR.length := by
+  rw [IntermediateField.adjoin.finrank (isIntegral_zeta hζ).tower_top, minpoly_zeta hirr hζ,
+    (monicPoly_monic _ _).natDegree_map, natDegree_monicPoly, List.length_reverse]
 
 end Root
 
