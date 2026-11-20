@@ -402,6 +402,22 @@ listed polynomials, in the order of the list. -/
 def trieOK [BEq σ] (Bs : Base σ) (c e : Nat) (listed : List (List σ)) (trie : Trie σ) : Bool :=
   trie.wf Bs e (e * c + 1) [] && trie.leaves (e * c + 1) == expectedLeaves Bs c e 0 listed
 
+/-- A trie of the polynomials `l` (given with their indices and different exponents, in the order
+of their digits), from the level `H` on. The first argument bounds the depth. -/
+def Trie.build (Bs : Base σ) (e : Nat) : Nat → Nat → List (Nat × Nat × List σ) → Trie σ
+  | _, _, [] => .empty
+  | _, _, [x] => .leaf x.1 x.2.1 x.2.2
+  | 0, _, _ => .empty
+  | fuel + 1, H, l =>
+    .node (l.foldl (fun m x => max m x.2.1) 0)
+      ((List.range Bs.reps.length).map fun d =>
+        Trie.build Bs e fuel (H + 1) (l.filter fun x => digit Bs e x.2.2 H == d))
+
+/-- A trie of `listed`, computed from the list. Nothing is proved about it: `trieOK` checks it,
+as it checks a trie given as data. -/
+def mkTrie (Bs : Base σ) (c e : Nat) (listed : List (List σ)) : Trie σ :=
+  Trie.build Bs e (e * c + 1) 0 (expectedLeaves Bs c e 0 listed)
+
 /-! ### The tree -/
 
 /-- Explore the region of depth `m` around the root `π'` of `chi` modulo `p ^ c`. The listed
