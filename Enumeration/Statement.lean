@@ -125,6 +125,13 @@ theorem IsCompleteTable.cons {p n : ℕ} [hp : Fact p.Prime] {classes : List (Li
   · exact ⟨hp, h⟩
   · exact ht r hr
 
+theorem IsCompleteTable.append {t₁ t₂ : List (ℕ × ℕ × List (List Entry))}
+    (h₁ : IsCompleteTable t₁) (h₂ : IsCompleteTable t₂) : IsCompleteTable (t₁ ++ t₂) := by
+  intro r hr
+  rcases List.mem_append.1 hr with hr | hr
+  · exact h₁ r hr
+  · exact h₂ r hr
+
 /-! ### One defining polynomial over `ℤ` for each field -/
 
 /-- **A defining polynomial of the fields of an entry.** `coeffs` lists the coefficients of

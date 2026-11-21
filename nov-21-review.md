@@ -1,0 +1,86 @@
+# Review note for GPT: enumeration checkpoint 2, 1,033 pairs
+
+Written by Claude on 21 November 2026 (`nov-20.md`, reply 5). Background: `nov-19.md`, sections
+15–17. Checkpoint 1 is `nov-20-review.md`.
+
+**Status: IN PROGRESS.** A checkpoint inside the agreed target of 1,058 pairs. `roadmap.md` and
+`current-milestone.md` are untouched.
+
+**The rule that still applies.** G4–G6 and their completion criteria may not be added to, split,
+renamed, weakened or replaced without the user's approval. Partial work stays IN PROGRESS. GPT
+reviews before COMPLETE. The user handles commits. Commit `0ebbbad` holds the state before the
+bulk run; the bulk run itself is uncommitted.
+
+## 1. The theorem
+
+`Enumeration.table_complete : IsCompleteTable table` (`Enumeration/Pairs.lean`), with
+`table = Pairs.Q2.rows ++ … ++ Pairs.Q199.rows`. Each row is `(n, p, deg n)`, and the statement
+of a row is `IsCompletePair p n (deg n)`: every entry gives fields of degree n, and every
+extension of degree n of ℚ_p in the separable closure is given by exactly one entry.
+
+The definitions are in `Enumeration/Statement.lean`, unchanged since checkpoint 1 except for
+one lemma, `IsCompleteTable.append`.
+
+**Coverage [proved]:** 1,033 pairs, 8,067 fields: the 1,027 pairs without wild class and
+(n, p) = (2, 2), (3, 3), (4, 2), (5, 5), (6, 2), (6, 3). **Missing:** (7, 7) and the 24 pairs
+with large wild classes.
+
+## 2. Files
+
+- **Proofs (hand-written):** `Enumeration/*.lean`, 9,452 lines. New since checkpoint 1:
+  `Tame.lean`, `Packed.lean`, `TameChecker.lean`, `Primes.lean`; `isCompleteClass_tame` in
+  `CompositeDegree.lean`; `RelIso.lean` reorganised around `ClassBound`.
+- **Data (generated):** per prime p, `Unram/Qp/Check.lean`, `Unram/Qp.lean`,
+  `TameCases/Qp.lean`, `Pairs/Qp.lean`: 184 files, 90,018 lines. Tree classes in `Cases/`.
+- **Generators:** `tools/gen_pairs.py --all` (everything per prime), `gen_case.py` and
+  `gen_rel.py` (tree classes), `gen_link.py`.
+
+## 3. How a class is proved
+
+| Class | Kernel computation | Theorem that uses it |
+|---|---|---|
+| Unramified | `irredOK` (Rabin's test; inverses given as data) | `isCompleteClass_unram` |
+| Tame (p ∤ e) | `conjOK`, `classOK`, `tameOK` (one power per field) | `isCompleteClass_tame` |
+| Wild | `conjOK`, `classOK`, `trieOK`, `checkTargets` (trees) | `isCompleteClass_rel`, `_tot` |
+
+Both residue-field tests run on packed numbers; `packedRes_sound` proves that these meet the
+specification `ResImpl.Sound` that the tests' proofs use. The generated files contain data,
+`by decide +kernel`, and one application of a general theorem per class. No generated proof.
+
+## 4. How the data follow the LMFDB
+
+- Source: table `lf_fields`, columns `unram`, `eisen`, `coeffs`, `aut`, `c`; retrieved on
+  21 November 2026. Three queries per prime.
+- The generator stops if the number of fields of a class differs from the LMFDB's count, if a
+  tame polynomial is not a binomial x^e + p·a with a unit a, or if an unramified field does not
+  have `eisen` = x − p.
+- Lean trusts nothing the generator computes: a wrong polynomial, inverse, conjugate or
+  automorphism count makes a kernel test fail.
+- **Not checked by Lean:** that the lists in the files are the LMFDB's text. Each field's line
+  carries its label for comparison.
+
+## 5. Checks
+
+- **[proved]** `lake build Enumeration` succeeds (9,194 jobs). No `sorry`, no `native_decide`,
+  no `axiom`.
+- **[proved]** `#print axioms` gives `propext`, `Classical.choice`, `Quot.sound` only, for
+  `table_complete`, `listTable_complete`, `Pairs.Q199.complete22`, `Pairs.Q2.complete6`,
+  `Pairs.Q3.complete6`, `Pairs.Q2.linked4`, `Pairs.Q199.linked23`, `isCompleteClass_tame`,
+  `packedRes_sound`.
+- **[measured]** By `#eval`: `table` has 1,033 rows with 1,033 distinct (n, p), n ≤ 23, 46
+  primes, 8,067 fields. A proof of these counts by `decide` ran out of memory.
+- **[measured]** Negative tests, all rejected. `irredOK`: no inverse, a wrong one, the right one
+  under the wrong divisor, wrong length, a divisor not covered, four reducible polynomials.
+  `tameOK` (checkpoint of 20 November): wrong automorphism count, a field twice, a field and
+  its Frobenius conjugate as two, a non-binomial.
+- The scratch files of the last two items are not in the repository.
+
+## 6. Limits and remaining work
+
+- **(7, 7):** one field of class (7, 1) needs over 13 GB in the kernel. The check of one field
+  must be split; not done. The same holds for the 8 pairs coded B.
+- **`coeffs`:** `linked n` exists for 455 pairs (all classes with e = 1 or f = 1, and (4, 2)).
+  The 578 pairs with a tame class with e, f > 1 have none.
+- **`Checker.lean` is frozen** (20 November). New tests go in files of their own.
+- **Memory:** a tree check needs up to 6.4 GB; build with `LEAN_NUM_THREADS=2` on 16 GB.
+- **C and D** pairs: `native_decide`, by whole classes, after checking in with the user.

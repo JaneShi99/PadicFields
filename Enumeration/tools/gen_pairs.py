@@ -1,32 +1,41 @@
 #!/usr/bin/env python3
 """Generate the Lean files of whole pairs (n, p) from the LMFDB.
 
-    python3 Enumeration/tools/gen_pairs.py P:N[,N...] [P:N[,N...] ...] [--date D]
+    python3 Enumeration/tools/gen_pairs.py P:N[,N...] [P:N[,N...] ...] [--date D] [--cache DIR]
+    python3 Enumeration/tools/gen_pairs.py --all [--date D] [--cache DIR]
 
-for example `gen_pairs.py 2:2,4 3:2,3 5:5`. All the pairs are given in one call, and it writes
+for example `gen_pairs.py 2:2,4 3:2,3 5:5`. All the pairs are given in one call, and it writes,
+for each prime P,
 
-    Enumeration/Unram/Q{P}/Check.lean  the unramified polynomials of Q_P and their irreducibility tests
+    Enumeration/Unram/Q{P}/Check.lean  the unramified polynomials of Q_P, their irreducibility
+                                       tests and the conjugates of t
     Enumeration/Unram/Q{P}.lean        their irreducibility modulo P, as theorems
-    Enumeration/Pairs/Q{P}.lean   the lists and the theorems of each pair (N, P)
-    Enumeration/Pairs.lean        the table of the pairs and its theorem
+    Enumeration/TameCases/Q{P}.lean    the tame classes of the pairs: data and power tests
+    Enumeration/Pairs/Q{P}.lean        the lists and the theorems of each pair (N, P)
 
-The extensions of degree N of Q_P fall into classes (e, f) with e f = N, and the classes with
-e > 1 must have been generated before. The method of a class is the form of its file:
+and `Enumeration/Pairs.lean`, the table of the pairs and its theorem.
 
-    Cases/Q{P}E{e}F{f}.lean   a list over Z_P[t]/(nu) with root bounds `bound`, from the power
-                              test (`gen_tame.py P e f`, tame classes, any f) or from trees
-                              (`gen_rel.py P e f`, f > 1)
-    Cases/Q{P}E{N}.lean       a list over Z_P checked by trees (`gen_case.py P N`, f = 1)
+The extensions of degree N of Q_P fall into classes (e, f) with e f = N. The method of a class
+is decided by the class alone:
 
-If a class has no file, the script writes the unramified polynomials (which the class generators
-need), proposes the power test for a tame class and trees for a wild one, and stops.
+* e = 1: the unramified field; its polynomial is irreducible modulo P (Rabin's test).
+* A class with a file of its own, generated before, is checked by trees:
+      Cases/Q{P}E{e}F{f}.lean   a list over Z_P[t]/(nu) with root bounds (`gen_rel.py P e f`)
+      Cases/Q{P}E{N}.lean       a list over Z_P (`gen_case.py P N`, f = 1)
+* Any other tame class (P does not divide e) is checked by the power test, and its data goes
+  to the file of the tame classes of P. Its polynomials must be binomials x^e + P a.
+* A wild class (P divides e) without a file is missing. With explicit pairs the script writes
+  the unramified polynomials (which the class generators need), proposes the commands and
+  stops. With `--all` it leaves that pair out and says so.
+
+`--all` treats every prime below 200 and every degree up to 23 in this way.
 
 * Every field is given by an unramified polynomial and an Eisenstein polynomial over it with
   integer coefficients (`Entry`), class by class, and the theorem of a pair is an
   `IsCompletePair`. All the pairs are the rows of the table `table`.
-* For a prime N every field is also given by one polynomial over Z_P: the list is the unramified
-  polynomial followed by the list of the totally ramified class, and the theorem is an
-  `IsCompleteList`. These pairs are the rows of the table `listTable`.
+* For a prime N whose totally ramified class is checked by trees over Z_P, every field is also
+  given by one polynomial over Z_P, and the theorem is an `IsCompleteList`. These pairs are the
+  rows of the table `listTable`.
 
 The entries must be the LMFDB's text. The script stops if a polynomial of a class with e > 1 has
 a negative coefficient (the checker's lists are natural numbers), or if the Eisenstein polynomial
@@ -39,38 +48,56 @@ For e = 1 and for f = 1 it checks that `coeffs` is the unramified, respectively 
 polynomial. A class with e > 1 and f > 1 needs the file written by `gen_link.py P e f`; without
 it the pair gets no such theorem and the script says so.
 
+`--cache DIR` keeps the answers of the LMFDB in DIR and reuses them.
+
 Nothing here is trusted by Lean: a wrong polynomial makes the build fail.
 """
 import argparse
 import datetime
+import hashlib
+import json
 import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from gen_case import run_sql, parse_poly, prepare_class  # noqa: E402
-from gen_rel import GR, prepare_class as prepare_rel  # noqa: E402
+from gen_rel import GR, lean  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+COLS = "p, n, e, f, c, aut, new_label, unram, eisen, coeffs"
+C = 2            # the precision of the tame classes: the shape of a binomial is seen modulo p^2
+MAXN = 23        # the LMFDB lists the extensions of degree up to 23 ...
+MAXP = 200       # ... of Q_p for the primes p below 200
+CACHE = None
+
+
+def sql(query):
+    """A query to the LMFDB, kept in the cache directory if there is one."""
+    if CACHE is None:
+        return run_sql(query)
+    path = os.path.join(CACHE, hashlib.sha256(query.encode()).hexdigest()[:24] + ".json")
+    if os.path.exists(path):
+        return json.load(open(path))["rows"]
+    rows = run_sql(query)
+    json.dump({"sql": query, "rows": rows}, open(path, "w"))
+    return rows
 
 
 def is_prime(n):
     return n >= 2 and all(n % k for k in range(2, n))
 
 
-def load_unram(p, f):
-    """The LMFDB's unramified extension of degree f of Q_p: its row and the coefficients of
-    1, t, ..., t^(f-1) of its polynomial."""
-    rows = run_sql("SELECT p, n, e, f, c, aut, new_label, unram, eisen, coeffs FROM lf_fields "
-                   "WHERE p=%d AND n=%d AND e=1" % (p, f))
-    assert len(rows) == 1, "expected one unramified field"
-    u = rows[0]
-    assert u["f"] == f and u["c"] == 0 and parse_poly(u["eisen"]) == {(1, 0): 1, (0, 0): -p}
-    d = parse_poly(u["unram"])
-    assert d.get((0, f)) == 1 and all(k[0] == 0 and 0 <= k[1] <= f for k in d), u["unram"]
-    nu = [d.get((0, i), 0) for i in range(f)]
-    assert all(0 <= a < p for a in nu), u["unram"]
-    assert u["coeffs"] == nu + [1], "the unramified polynomial is not the defining polynomial"
-    return u, nu
+def wrap(text, width=100, indent="  "):
+    """Break a line at spaces, the continuation lines indented."""
+    words = text.split(" ")
+    lines, cur = [], words[0]
+    for w in words[1:]:
+        if len(cur) + 1 + len(w) > width:
+            lines.append(cur)
+            cur = indent + w
+        else:
+            cur += " " + w
+    return lines + [cur]
 
 
 def inverses(p, f, nu):
@@ -87,309 +114,420 @@ def inverses(p, f, nu):
     return sorted(out)
 
 
-def wrap(text, width=100):
-    """Break a line at spaces, the continuation lines indented."""
-    words = text.split(" ")
-    lines, cur = [], words[0]
-    for w in words[1:]:
-        if len(cur) + 1 + len(w) > width:
-            lines.append(cur)
-            cur = "  " + w
-        else:
-            cur += " " + w
-    return lines + [cur]
+def conjugates(p, f, nu):
+    """The codes of the f roots of nu modulo p^C, each as its coefficients of t^(f-1), ..., 1."""
+    if f == 1:
+        return [[(-nu[0]) % p ** C]]
+    return [list(reversed(s)) for s in GR(p, C, nu + [1]).conjugates()]
 
 
-def load_pair(p, n, unram):
-    """The classes of the pair (n, p), by increasing e: tuples (e, f, kind, data)."""
-    rows = run_sql("SELECT p, n, e, f, c, aut, new_label, unram, eisen, coeffs FROM lf_fields "
-                   "WHERE p=%d AND n=%d ORDER BY c, new_label" % (p, n))
+def parse_unram(u, f, p):
+    """The coefficients of 1, t, ..., t^(f-1) of an unramified polynomial."""
+    d = parse_poly(u)
+    assert d.get((0, f)) == 1 and all(k[0] == 0 and 0 <= k[1] <= f for k in d), u
+    nu = [d.get((0, i), 0) for i in range(f)]
+    assert all(0 <= a < p for a in nu), u
+    return nu
+
+
+def load_prime(p):
+    """What the LMFDB has for Q_p: the number of fields of each class (n, e, f), the unramified
+    fields {f: (row, nu)} and the fields of the tame classes {(e, f): rows}."""
+    counts = {(r["n"], r["e"], r["f"]): r["cnt"] for r in sql(
+        "SELECT n, e, f, COUNT(*) AS cnt FROM lf_fields WHERE p=%d GROUP BY n, e, f" % p)}
+    assert all(e * f == n for n, e, f in counts)
+    unram = {}
+    for u in sql("SELECT %s FROM lf_fields WHERE p=%d AND e=1" % (COLS, p)):
+        f = u["f"]
+        assert f not in unram and u["n"] == f and u["c"] == 0, "expected one unramified field"
+        assert parse_poly(u["eisen"]) == {(1, 0): 1, (0, 0): -p}, u["eisen"]
+        nu = parse_unram(u["unram"], f, p)
+        assert u["coeffs"] == nu + [1], "the unramified polynomial is not the defining polynomial"
+        unram[f] = (u, nu)
+    assert all(counts[(f, 1, f)] == 1 for f in unram)
+    tame = {}
+    for r in sql("SELECT %s FROM lf_fields WHERE p=%d AND e>1 AND MOD(e, %d) <> 0" % (COLS, p, p)):
+        tame.setdefault((r["e"], r["f"]), []).append(r)
+    for (e, f), rows in tame.items():
+        rows.sort(key=lambda r: (r["c"], r["new_label"]))
+        assert len(rows) == counts[(e * f, e, f)]
+    return counts, unram, tame
+
+
+def prepare_tame(p, e, f, rows, nu):
+    """The binomials x^e + p a of a tame class, in the LMFDB's order: each as the list of the
+    codes of its coefficients of 1, x, ..., x^(e-1), a code being the list of the coefficients
+    of t^(f-1), ..., 1. Also whether `coeffs` is the Eisenstein polynomial (f = 1)."""
+    assert e % p != 0 and e >= 2
+    M = p ** C
+    polys = []
+    for r in rows:
+        assert parse_unram(r["unram"], f, p) == nu, "the unramified polynomials differ"
+        assert r["c"] == f * (e - 1), "not a tame discriminant: " + r["new_label"]
+        d = parse_poly(r["eisen"])
+        assert d.get((e, 0)) == 1 and all(k[0] in (0, e) for k in d), "not a binomial: " + r["eisen"]
+        assert all(0 <= k[1] < f for k in d if k[0] == 0), r["eisen"]
+        a0 = [d.get((0, j), 0) for j in range(f - 1, -1, -1)]
+        assert all(0 <= v < M and v % p == 0 for v in a0), r["eisen"]
+        assert any(v % (p * p) for v in a0), r["eisen"]
+        if f == 1:
+            assert r["coeffs"] == a0 + [0] * (e - 1) + [1], \
+                "an Eisenstein polynomial is not the defining polynomial"
+        polys.append([a0] + [[0] * f for _ in range(e - 1)])
+    return polys
+
+
+def load_pair(p, n, counts, unram, tame):
+    """The classes of the pair (n, p), by increasing e: tuples (e, f, kind, data), and the
+    commands for the missing classes."""
     classes, missing = [], []
     for e in [d for d in range(1, n + 1) if n % d == 0]:
         f = n // e
-        cls = [r for r in rows if r["e"] == e and r["f"] == f]
-        assert cls, "the LMFDB has no field with e = %d, f = %d" % (e, f)
+        size = counts.get((n, e, f))
+        assert size, "the LMFDB has no field with e = %d, f = %d" % (e, f)
         have_codes = os.path.exists(os.path.join(HERE, "..", "Cases", "Q%dE%dF%d.lean" % (p, e, f)))
         have_tot = f == 1 and os.path.exists(os.path.join(HERE, "..", "Cases", "Q%dE%d.lean" % (p, n)))
         if e == 1:
-            assert len(cls) == 1 and cls[0]["new_label"] == unram[f][0]["new_label"]
-            classes.append((e, f, "unram", cls[0]))
-        elif have_tot and not have_codes:
-            # a class over Z_p, checked by trees (`gen_case.py`)
-            cls, polys, _, _, _, _ = prepare_class(p, n, cls)
-            d = parse_poly(cls[0]["unram"])
-            assert all(r["unram"] == cls[0]["unram"] for r in cls)
-            assert d.get((0, 1)) == 1 and set(d) <= {(0, 0), (0, 1)}, cls[0]["unram"]
-            a = d.get((0, 0), 0)
-            assert 0 <= a
-            for r, q in zip(cls, polys):
-                assert r["coeffs"] == q + [1], "an Eisenstein polynomial is not the defining polynomial"
-            classes.append((e, f, "tot", (len(cls), a, cls[0]["unram"])))
-        elif have_codes:
-            # a class over Z_p[t]/(nu), any f: trees (`gen_rel.py`) or the power test (`gen_tame.py`)
-            assert all(r["unram"] == cls[0]["unram"] for r in cls)
-            d = parse_poly(cls[0]["unram"])
-            assert [d.get((0, i), 0) for i in range(f)] == unram[f][1], "the unramified polynomials differ"
-            classes.append((e, f, "codes", (len(cls), cls[0]["unram"])))
-        else:
-            # which method: the power test for a tame class, trees otherwise
-            if e % p != 0:
-                missing.append("gen_tame.py %d %d %d" % (p, e, f))
-            elif f == 1:
-                missing.append("gen_case.py %d %d" % (p, n))
+            classes.append((e, f, "unram", unram[f][0]))
+        elif have_tot or have_codes:
+            cls = sql("SELECT %s FROM lf_fields WHERE p=%d AND n=%d AND e=%d ORDER BY c, new_label"
+                      % (COLS, p, n, e))
+            assert len(cls) == size and all(r["unram"] == cls[0]["unram"] for r in cls)
+            if have_codes:
+                # a class over Z_p[t]/(nu) checked by trees (`gen_rel.py`)
+                assert parse_unram(cls[0]["unram"], f, p) == unram[f][1], \
+                    "the unramified polynomials differ"
+                classes.append((e, f, "codes", (size, cls[0]["unram"])))
             else:
-                missing.append("gen_rel.py %d %d %d" % (p, e, f))
-            classes.append((e, f, "missing", None))
-    assert sum(len([r for r in rows if r["e"] == e]) for e, _, _, _ in classes) == len(rows)
+                # a class over Z_p checked by trees (`gen_case.py`)
+                cls, polys, _, _, _, _ = prepare_class(p, n, cls)
+                d = parse_poly(cls[0]["unram"])
+                assert d.get((0, 1)) == 1 and set(d) <= {(0, 0), (0, 1)}, cls[0]["unram"]
+                a = d.get((0, 0), 0)
+                assert 0 <= a
+                for r, q in zip(cls, polys):
+                    assert r["coeffs"] == q + [1], "an Eisenstein polynomial is not the defining polynomial"
+                classes.append((e, f, "tot", (size, a, cls[0]["unram"])))
+        elif e % p != 0:
+            classes.append((e, f, "tame", (size, tame[(e, f)])))
+        else:
+            missing.append("gen_case.py %d %d" % (p, n) if f == 1 else "gen_rel.py %d %d %d" % (p, e, f))
+            classes.append((e, f, "missing", (size, None)))
+    assert sum(counts[k] for k in counts if k[0] == n) == sum(
+        (1 if kind == "unram" else data[0]) for _, _, kind, data in classes)
     return classes, missing
 
 
-def main():
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
-    ap.add_argument("spec", nargs="+", help="P:N[,N...]")
-    ap.add_argument("--date", help="retrieval date to record (default: today)")
-    args = ap.parse_args()
-    date = args.date or datetime.date.today().isoformat()
-    spec = []
-    for s in args.spec:
-        p, ns = s.split(":")
-        spec.append((int(p), sorted(int(x) for x in ns.split(","))))
-    spec.sort()
-    cmd = "Enumeration/tools/gen_pairs.py " + " ".join(
-        "%d:%s" % (p, ",".join(map(str, ns))) for p, ns in spec)
-    for d in ("Unram", "Pairs"):
-        os.makedirs(os.path.join(HERE, "..", d), exist_ok=True)
+def write_unram(p, fs, conj_fs, unram, date, cmd):
+    os.makedirs(os.path.join(HERE, "..", "Unram", "Q%d" % p), exist_ok=True)
+    out = ["import Enumeration.Checker", "", "/-!",
+           "# The unramified polynomials of `ℚ_%d`: data and computation" % p,
+           "",
+           "The polynomials that the LMFDB uses for the unramified extensions of `ℚ_%d` (table" % p,
+           "`lf_fields`, column `unram`; retrieved %s), and the kernel's computation of the test" % date,
+           "`irredOK` (Rabin's test) on each. `nu f` lists the coefficients of `t ^ (f - 1), …, t, 1`",
+           "(highest first, without the leading coefficient `1`). `inv f` lists, for each maximal",
+           "proper divisor `d` of `f`, the inverse of `t ^ (%d ^ d) - t` modulo %d and `nu f`, which the" % (p, p),
+           "test only has to multiply. The arithmetic is on packed numbers (`packedRes`).",
+           "",
+           "`conj f` lists the `f` roots of `nu f` in `ℤ_%d[t] / (nu f)` modulo `%d ^ %d` (the conjugates" % (p, p, C),
+           "of `t`), each as its coefficients of `t ^ (f - 1), …, 1`, and `conjOK_nu f` is the kernel's",
+           "computation of the test `conjOK` on them. They serve the tame classes with residue degree",
+           "`f`, and are present for those `f` only.",
+           "",
+           "The inverses and the conjugates are found by the generator; a wrong one makes its test",
+           "fail. Generated by `%s`." % cmd,
+           "",
+           "This file imports only `Enumeration.Checker`, so that the Lean kernel evaluates the tests in a",
+           "small environment.",
+           "-/", "", "namespace Enumeration.Unram.Q%d" % p, ""]
+    thms = ["import Enumeration.Packed", "import Enumeration.Unram.Q%d.Check" % p, "", "/-!",
+            "# The unramified polynomials of `ℚ_%d` are irreducible modulo %d" % (p, p),
+            "",
+            "`irred f`: the polynomial `Enumeration.Unram.Q%d.nu f` is irreducible modulo %d, by the" % (p, p),
+            "kernel's computation of Rabin's test in `Enumeration.Unram.Q%d.Check`. Generated by" % p,
+            "`%s`." % cmd,
+            "-/", "", "namespace Enumeration.Unram.Q%d" % p, ""]
+    for f in fs:
+        u, nu = unram[f]
+        invs = ", ".join("(%d, [%s])" % (d, ", ".join(map(str, v))) for d, v in inverses(p, f, nu))
+        out += wrap("/-- `%s`, LMFDB label `%s`. -/" % (u["unram"], u["new_label"]), indent="")
+        out += wrap("def nu%d : List Nat := [%s]" % (f, ", ".join(str(a) for a in reversed(nu))))
+        out += wrap("def inv%d : List (Nat × List Nat) := [%s]" % (f, invs))
+        out += ["theorem irredOK_nu%d : irredOK (packedRes %d nu%d) %d nu%d inv%d = true := by"
+                % (f, p, f, p, f, f),
+                "  decide +kernel"]
+        if f in conj_fs:
+            out += wrap("def conj%d : List (List Nat) := %s" % (f, lean(conjugates(p, f, nu))))
+            out += ["theorem conjOK_nu%d : conjOK %d %d nu%d conj%d = true := by decide +kernel"
+                    % (f, p, C, f, f)]
+        out.append("")
+        thms += ["theorem irred%d : Irreducible (nuBar %d nu%d) :=" % (f, p, f),
+                 "  irreducible_of_irredOK_packed irredOK_nu%d" % f]
+    out.append("end Enumeration.Unram.Q%d" % p)
+    thms += ["", "end Enumeration.Unram.Q%d" % p]
+    open(os.path.join(HERE, "..", "Unram", "Q%d" % p, "Check.lean"), "w").write("\n".join(out) + "\n")
+    open(os.path.join(HERE, "..", "Unram", "Q%d.lean" % p), "w").write("\n".join(thms) + "\n")
 
-    # ---- the unramified polynomials --------------------------------------------------------
-    unrams = {}
-    for p, ns in spec:
-        fs = sorted({f for n in ns for f in range(1, n + 1) if n % f == 0})
-        unrams[p] = {f: load_unram(p, f) for f in fs}
-        os.makedirs(os.path.join(HERE, "..", "Unram", "Q%d" % p), exist_ok=True)
-        out = ["import Enumeration.Checker", "", "/-!",
-               "# The unramified polynomials of `ℚ_%d`: data and computation" % p,
-               "",
-               "The polynomials that the LMFDB uses for the unramified extensions of `ℚ_%d` (table" % p,
-               "`lf_fields`, column `unram`; retrieved %s), and the kernel's computation of the test" % date,
-               "`irredOK` (Rabin's test) on each. `nu f` lists the coefficients of `t ^ (f - 1), …, t, 1`",
-               "(highest first, without the leading coefficient `1`). `inv f` lists, for each maximal",
-               "proper divisor `d` of `f`, the inverse of `t ^ (%d ^ d) - t` modulo %d and `nu f`, which the" % (p, p),
-               "test only has to multiply. The inverses are found by the generator; a wrong one makes the",
-               "test fail. The arithmetic is on packed numbers (`packedRes`). Generated by",
-               "`%s`." % cmd,
-               "",
-               "This file imports only `Enumeration.Checker`, so that the Lean kernel evaluates the tests in a",
-               "small environment.",
-               "-/", "", "namespace Enumeration.Unram.Q%d" % p, ""]
-        thms = ["import Enumeration.Packed", "import Enumeration.Unram.Q%d.Check" % p, "", "/-!",
-                "# The unramified polynomials of `ℚ_%d` are irreducible modulo %d" % (p, p),
-                "",
-                "`irred f`: the polynomial `Enumeration.Unram.Q%d.nu f` is irreducible modulo %d, by the" % (p, p),
-                "kernel's computation of Rabin's test in `Enumeration.Unram.Q%d.Check`. Generated by" % p,
-                "`%s`." % cmd,
-                "-/", "", "namespace Enumeration.Unram.Q%d" % p, ""]
-        for f in fs:
-            u, nu = unrams[p][f]
-            invs = ", ".join("(%d, [%s])" % (d, ", ".join(map(str, v))) for d, v in inverses(p, f, nu))
-            out += ["/-- `%s`, LMFDB label `%s`. -/" % (u["unram"], u["new_label"])]
-            out += wrap("def nu%d : List Nat := [%s]" % (f, ", ".join(str(a) for a in reversed(nu))))
-            out += wrap("def inv%d : List (Nat × List Nat) := [%s]" % (f, invs))
-            out += ["theorem irredOK_nu%d : irredOK (packedRes %d nu%d) %d nu%d inv%d = true := by"
-                    % (f, p, f, p, f, f),
-                    "  decide +kernel",
-                    ""]
-            thms += ["theorem irred%d : Irreducible (nuBar %d nu%d) :=" % (f, p, f),
-                     "  irreducible_of_irredOK_packed irredOK_nu%d" % f]
-        out.append("end Enumeration.Unram.Q%d" % p)
-        thms += ["", "end Enumeration.Unram.Q%d" % p]
-        open(os.path.join(HERE, "..", "Unram", "Q%d" % p, "Check.lean"), "w").write("\n".join(out) + "\n")
-        open(os.path.join(HERE, "..", "Unram", "Q%d.lean" % p), "w").write("\n".join(thms) + "\n")
 
-    # ---- the classes of the pairs ----------------------------------------------------------
-    pairs, missing = {}, []
-    for p, ns in spec:
-        for n in ns:
-            pairs[(p, n)], miss = load_pair(p, n, unrams[p])
-            missing += [m for m in miss if m not in missing]
-    if missing:
-        print("the unramified polynomials are written; these classes are missing:")
-        for m in missing:
-            print("  python3 Enumeration/tools/" + m)
-        sys.exit(1)
+def write_tame(p, tame_classes, unram, date, cmd):
+    """The file of the tame classes of Q_p: `tame_classes` lists (e, f, rows)."""
+    path = os.path.join(HERE, "..", "TameCases", "Q%d.lean" % p)
+    if not tame_classes:
+        if os.path.exists(path):
+            os.remove(path)
+        return
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    nfields = sum(len(rows) for _, _, rows in tame_classes)
+    out = ["import Enumeration.TameChecker", "import Enumeration.Unram.Q%d.Check" % p, "", "/-!",
+           "# The tame classes of extensions of `ℚ_%d`: data and computation" % p,
+           "",
+           "The %d fields of the LMFDB (table `lf_fields`; retrieved %s) in %d classes with" % (
+               nfields, date, len(tame_classes)),
+           "ramification index `e` prime to %d. The fields of a class with residue degree `f` are given" % p,
+           "by binomials `x ^ e + %d a` over `ℤ_%d[t] / (ν)`, `ν` the polynomial `Unram.Q%d.nu f`. In the" % (p, p, p),
+           "namespace `Enumeration.Q%dE‹e›F‹f›` of the class, `listed` holds for each field the" % p,
+           "coefficients of `1, x, …, x ^ (e - 1)`, each the list of its coefficients of",
+           "`t ^ (f - 1), …, 1` (all zero but the first), and `ws` the numbers of automorphisms.",
+           "`classOK_listed` is the kernel's computation of the static check, and `tameOK_listed` that",
+           "of the power test `Enumeration.tameOK`, with the residue field on packed numbers",
+           "(`packedRes`) and the conjugates `Unram.Q%d.conj f` of `t`." % p,
+           "Generated by `%s`." % cmd,
+           "",
+           "This file imports only the checkers and the unramified polynomials, so that the Lean kernel",
+           "evaluates the tests in a small environment.",
+           "-/", "", "open Enumeration.Unram.Q%d" % p, ""]
+    for e, f, rows in tame_classes:
+        polys = prepare_tame(p, e, f, rows, unram[f][1])
+        name = "Enumeration.Q%dE%dF%d" % (p, e, f)
+        out += ["namespace %s" % name, "", "def listed : List (List (List Nat)) := ["]
+        for i, (r, q) in enumerate(zip(rows, polys)):
+            entry = "  %s%s" % (lean(q), "," if i < len(rows) - 1 else "")
+            label = "-- %d: %s" % (i, r["new_label"])
+            if len(entry) + 2 + len(label) <= 100:
+                out.append("%s  %s" % (entry, label))
+            else:
+                out.append("  " + label)
+                out += ["  " + x.strip() if k == 0 else "  " + x for k, x in enumerate(wrap(entry, 98))]
+        out += ["]"]
+        out += wrap("def ws : List Nat := %s" % lean([r["aut"] for r in rows]))
+        out += ["theorem classOK_listed :",
+                "    classOK (grBase %d %d nu%d) (%d ^ nu%d.length) nu%d.length %d %d listed ws = true := by"
+                % (p, C, f, p, f, f, C, e),
+                "  decide +kernel",
+                "theorem tameOK_listed :",
+                "    tameOK (packedRes %d nu%d) %d %d %d nu%d conj%d listed ws = true := by"
+                % (p, f, p, C, e, f, f),
+                "  decide +kernel", "",
+                "end %s" % name, ""]
+    open(path, "w").write("\n".join(out[:-1]) + "\n")
 
-    # ---- the pairs (n, p) ------------------------------------------------------------------
+
+def write_pairs(p, ns, pairs, unram, date, cmd):
+    """`Enumeration/Pairs/Q{p}.lean`; returns the rows of the two tables and the pairs without
+    the theorem `linked`."""
     table, list_table, not_linked = [], [], []
-    for p, ns in spec:
-        imports = ["import Enumeration.Link", "import Enumeration.Unram.Q%d" % p]
-        linkable = {}
-        for n in ns:
-            linkable[n] = True
-            for e, f, kind, _ in pairs[(p, n)]:
-                if kind == "tot":
-                    imports.append("import Enumeration.Cases.Q%dE%d" % (p, n))
-                elif kind == "codes":
-                    imports.append("import Enumeration.Cases.Q%dE%dF%d" % (p, e, f))
-                    if f == 1:
-                        pass
-                    elif os.path.exists(os.path.join(HERE, "..", "Cases", "Q%dE%dF%d" % (p, e, f),
-                                                     "Link.lean")):
-                        imports.append("import Enumeration.Cases.Q%dE%dF%d.Link" % (p, e, f))
-                    else:
-                        linkable[n] = False
-                        not_linked.append("(%d, %d): class (e, f) = (%d, %d)" % (n, p, e, f))
-        out = imports + ["", "/-!",
-                         "# The extensions of `ℚ_%d`, degree by degree" % p,
-                         "",
-                         "Data of the LMFDB (table `lf_fields`; retrieved %s). Generated by" % date,
-                         "`%s`." % cmd,
-                         "",
-                         "For a degree `n`, `deg n` lists the fields class by class, by increasing ramification",
-                         "index `e`, each field as an unramified polynomial and an Eisenstein polynomial over it",
-                         "with integer coefficients (`Enumeration.Entry`; the LMFDB's columns `unram` and",
-                         "`eisen`), and `complete n` says that these lists together are a complete list without",
-                         "repetition of the extensions of degree `n` of `ℚ_%d` (`Enumeration.IsCompletePair`)." % p,
-                         "",
-                         "The checker works with natural numbers. The polynomials of the classes with `e > 1`",
-                         "have no negative coefficient in the LMFDB, so their entries are the checker's lists",
-                         "read as integers (`Enumeration.Entry.ofNat`). The entry of an unramified field has the",
-                         "LMFDB's `x - %d`, written out." % p,
-                         "",
-                         "`coeffs n` lists, in the same order, the polynomials over `ℤ` of the LMFDB's column",
-                         "`coeffs`, and `linked n` says that each of them is a defining polynomial of the fields",
-                         "of its entry (`Enumeration.IsLinkedPair`). For `e = 1` it is the unramified polynomial",
-                         "and for `f = 1` the Eisenstein polynomial; the other classes have a file `Link.lean`.",
-                         "With `complete n`: every extension of degree `n` is generated by a root of exactly one",
-                         "of these polynomials (`Enumeration.IsCompletePair.existsUnique_root`).",
-                         "",
-                         "For a prime degree `n`, `polys n` is in addition the list of the LMFDB's defining",
-                         "polynomials (column `coeffs`): the unramified polynomial, then the Eisenstein",
-                         "polynomials of the totally ramified class in the order of `Enumeration.Q%dE‹n›.listed`;" % p,
-                         "`completeList n` says that it is a complete list without repetition",
-                         "(`Enumeration.IsCompleteList`).",
-                         "-/", "", "namespace Enumeration.Pairs.Q%d" % p, ""]
-        for n in ns:
-            classes = pairs[(p, n)]
-            total, doc, lists, proofs, clists, cproofs = 0, [], [], [], [], []
-            for e, f, kind, data in classes:
-                if kind == "unram":
-                    clists.append("[(Unram.Q%d.nu%d.reverse ++ [1]).map Nat.cast]" % (p, f))
-                    cproofs.append([".cons (isDefiningPoly_unram _ _) .nil"])
-                elif kind == "codes" and f == 1:
-                    cls = "Q%dE%dF%d" % (p, e, f)
-                    clists.append("%s.listed.map fun phi => (phi.flatten ++ [1]).map Nat.cast" % cls)
-                    cproofs.append(["forall₂_isDefiningPoly_codes _ %s.classOK_listed" % cls])
-                elif kind == "codes":
-                    cls = "Q%dE%dF%d" % (p, e, f)
-                    clists.append("%s.coeffs.map (List.map Nat.cast)" % cls)
-                    cproofs.append(["forall₂_isDefiningPoly_class Unram.Q%d.irred%d %s.conjOK_conjs"
-                                    % (p, f, cls),
-                                    "  %s.classOK_listed %s.linksOK_listed" % (cls, cls)])
+    imports = ["import Enumeration.Link", "import Enumeration.Unram.Q%d" % p]
+    linkable = {}
+    for n in ns:
+        linkable[n] = True
+        for e, f, kind, _ in pairs[(p, n)]:
+            imp = None
+            if kind == "tot":
+                imp = "import Enumeration.Cases.Q%dE%d" % (p, n)
+            elif kind == "tame":
+                imp = "import Enumeration.TameCases.Q%d" % p
+                if f > 1:
+                    linkable[n] = False
+            elif kind == "codes":
+                imp = "import Enumeration.Cases.Q%dE%dF%d" % (p, e, f)
+                link = os.path.join(HERE, "..", "Cases", "Q%dE%dF%d" % (p, e, f), "Link.lean")
+                if f > 1 and os.path.exists(link):
+                    imports.append("import Enumeration.Cases.Q%dE%dF%d.Link" % (p, e, f))
+                elif f > 1:
+                    linkable[n] = False
+            if imp and imp not in imports:
+                imports.append(imp)
+        if not linkable[n]:
+            not_linked.append((n, p))
+    have_list = any(is_prime(n) and pairs[(p, n)][1][2] == "tot" for n in ns)
+    out = imports + ["", "/-!",
+                     "# The extensions of `ℚ_%d`, degree by degree" % p,
+                     "",
+                     "Data of the LMFDB (table `lf_fields`; retrieved %s). Generated by" % date,
+                     "`%s`." % cmd,
+                     "",
+                     "For a degree `n`, `deg n` lists the fields class by class, by increasing ramification",
+                     "index `e`, each field as an unramified polynomial and an Eisenstein polynomial over it",
+                     "with integer coefficients (`Enumeration.Entry`; the LMFDB's columns `unram` and",
+                     "`eisen`), and `complete n` says that these lists together are a complete list without",
+                     "repetition of the extensions of degree `n` of `ℚ_%d` (`Enumeration.IsCompletePair`)." % p,
+                     "",
+                     "The checker works with natural numbers. The polynomials of the classes with `e > 1`",
+                     "have no negative coefficient in the LMFDB, so their entries are the checker's lists",
+                     "read as integers (`Enumeration.Entry.ofNat`). The entry of an unramified field has the",
+                     "LMFDB's `x - %d`, written out." % p,
+                     "",
+                     "`coeffs n` lists, in the same order, the polynomials over `ℤ` of the LMFDB's column",
+                     "`coeffs`, and `linked n` says that each of them is a defining polynomial of the fields",
+                     "of its entry (`Enumeration.IsLinkedPair`). For `e = 1` it is the unramified polynomial",
+                     "and for `f = 1` the Eisenstein polynomial; a class with `e > 1` and `f > 1` needs a file",
+                     "`Link.lean`, and a degree with such a class without that file has no `coeffs n`.",
+                     "With `complete n`: every extension of degree `n` is generated by a root of exactly one",
+                     "of these polynomials (`Enumeration.IsCompletePair.existsUnique_root`).",
+                     "",
+                     "`rows` is the table of the rows `(n, %d, deg n)`, and `rows_complete` says that every" % p,
+                     "row is a complete list (`Enumeration.IsCompleteTable`)."]
+    if have_list:
+        out += ["",
+                "For a prime degree `n` whose totally ramified class is checked by trees over `ℤ_%d`," % p,
+                "`polys n` is in addition the list of the LMFDB's defining polynomials (column `coeffs`):",
+                "the unramified polynomial, then the Eisenstein polynomials in the order of",
+                "`Enumeration.Q%dE‹n›.listed`; `completeList n` says that it is a complete list without" % p,
+                "repetition (`Enumeration.IsCompleteList`)."]
+    out += ["-/", "", "namespace Enumeration.Pairs.Q%d" % p, ""]
+    for n in ns:
+        classes = pairs[(p, n)]
+        total, doc, lists, proofs, clists, cproofs = 0, [], [], [], [], []
+        for e, f, kind, data in classes:
+            cls = "Q%dE%d" % (p, n) if kind == "tot" else "Q%dE%dF%d" % (p, e, f)
+            # the defining polynomials
+            if kind == "unram":
+                clists.append("[(Unram.Q%d.nu%d.reverse ++ [1]).map Nat.cast]" % (p, f))
+                cproofs.append([".cons (isDefiningPoly_unram _ _) .nil"])
+            elif kind == "tot":
+                clists.append("%s.listed.map fun phi => (phi ++ [1]).map Nat.cast" % cls)
+                cproofs.append(["forall₂_isDefiningPoly_tot %d _" % data[1]])
+            elif f == 1:
+                clists.append("%s.listed.map fun phi => (phi.flatten ++ [1]).map Nat.cast" % cls)
+                cproofs.append(["forall₂_isDefiningPoly_codes _ %s.classOK_listed" % cls])
+            elif kind == "codes":
+                clists.append("%s.coeffs.map (List.map Nat.cast)" % cls)
+                cproofs.append(["forall₂_isDefiningPoly_class Unram.Q%d.irred%d %s.conjOK_conjs" % (p, f, cls),
+                                "  %s.classOK_listed %s.linksOK_listed" % (cls, cls)])
+            # the entries
+            if kind == "unram":
+                total += 1
+                doc.append("* `e = 1`, `f = %d`: the unramified field `%s`, with `%s`;"
+                           % (f, data["new_label"], data["eisen"]))
+                lists.append("[(Unram.Q%d.nu%d.map Nat.cast, [[%s]])]"
+                             % (p, f, ", ".join(["0"] * (f - 1) + [str(-p)])))
+                proofs.append(["isCompleteClass_unram Unram.Q%d.irred%d _" % (p, f)])
+            elif kind == "tot":
+                N, a, ustr = data
+                total += N
+                doc.append("* `e = %d`, `f = 1`: the %d fields of `%s.listed`, over `%s` as in the LMFDB;"
+                           % (e, N, cls, ustr))
+                lists.append("%s.listed.map fun phi => Entry.ofNat [%d] (phi.map fun b => [b])" % (cls, a))
+                proofs.append(["isCompleteClass_tot %d %s.classOK_listed %s.trieOK_listed %s.check"
+                               % (a, cls, cls, cls)])
+            else:
+                total += data[0]
+                doc.append("* `e = %d`, `f = %d`: the %d fields of `%s.listed`, over `Unram.Q%d.nu%d`;"
+                           % (e, f, data[0], cls, p, f))
+                lists.append("%s.listed.map fun phi => Entry.ofNat Unram.Q%d.nu%d phi" % (cls, p, f))
+                if kind == "tame":
+                    proofs.append(["isCompleteClass_tame Unram.Q%d.irred%d Unram.Q%d.conjOK_nu%d" % (p, f, p, f),
+                                   "  %s.classOK_listed %s.tameOK_listed" % (cls, cls)])
                 else:
-                    clists.append("Q%dE%d.listed.map fun phi => (phi ++ [1]).map Nat.cast" % (p, n))
-                    cproofs.append(["forall₂_isDefiningPoly_tot %d _" % data[1]])
-                if kind == "unram":
-                    total += 1
-                    doc.append("* `e = 1`, `f = %d`: the unramified field `%s`, with `%s`;"
-                               % (f, data["new_label"], data["eisen"]))
-                    lists.append("[(Unram.Q%d.nu%d.map Nat.cast, [[%s]])]"
-                                 % (p, f, ", ".join(["0"] * (f - 1) + [str(-p)])))
-                    proofs.append(["isCompleteClass_unram Unram.Q%d.irred%d _" % (p, f)])
-                elif kind == "codes":
-                    cls = "Q%dE%dF%d" % (p, e, f)
-                    data = data[0]
-                    total += data
-                    doc.append("* `e = %d`, `f = %d`: the %d fields of `%s.listed`, over `Unram.Q%d.nu%d`;"
-                               % (e, f, data, cls, p, f))
-                    lists.append("%s.listed.map fun phi => Entry.ofNat Unram.Q%d.nu%d phi" % (cls, p, f))
                     proofs.append(["isCompleteClass_rel Unram.Q%d.irred%d %s.conjOK_conjs" % (p, f, cls),
                                    "  %s.classOK_listed %s.bound" % (cls, cls)])
-                else:
-                    cls = "Q%dE%d" % (p, n)
-                    N, a, ustr = data
-                    total += N
-                    doc.append("* `e = %d`, `f = 1`: the %d fields of `%s.listed`, over `%s` as in the LMFDB."
-                               % (e, N, cls, ustr))
-                    lists.append("%s.listed.map fun phi => Entry.ofNat [%d] (phi.map fun b => [b])" % (cls, a))
-                    proofs.append(["isCompleteClass_tot %d %s.classOK_listed %s.trieOK_listed %s.check"
-                                   % (a, cls, cls, cls)])
-            out += ["/-- The %d extensions of degree %d of `ℚ_%d`, class by class:" % (total, n, p), ""]
-            out += doc
-            out += ["-/", "def deg%d : List (List Entry) := [" % n]
-            out += ["  %s%s" % (l, "," if i < len(lists) - 1 else "") for i, l in enumerate(lists)]
+        doc[-1] = doc[-1][:-1] + "."
+        out += ["/-- The %d extension%s of degree %d of `ℚ_%d`, class by class:"
+                % (total, "" if total == 1 else "s", n, p), ""]
+        out += doc
+        out += ["-/", "def deg%d : List (List Entry) := [" % n]
+        for i, l in enumerate(lists):
+            out += wrap("  %s%s" % (l, "," if i < len(lists) - 1 else ""), indent="    ")
+        out += ["]",
+                "theorem complete%d : IsCompletePair %d %d deg%d :=" % (n, p, n, n),
+                "  isCompletePair_of_classes (by norm_num)",
+                "    (efs := [%s])" % ", ".join("(%d, %d)" % (e, f) for e, f, _, _ in classes)]
+        for i, pr in enumerate(proofs):
+            head = "    (" if i == 0 else "      "
+            out.append("%s.cons (%s%s" % (head, pr[0], ") <|" if len(pr) == 1 else ""))
+            for extra in pr[1:]:
+                out.append("      %s) <|" % extra)
+        out += ["      .nil)", "    (by decide) (by decide) (by decide)", ""]
+        table.append((n, p, total))
+        if linkable[n]:
+            out += ["/-- The LMFDB's defining polynomial%s of the %d extension%s of degree %d of `ℚ_%d`, in the"
+                    % ("" if total == 1 else "s", total, "" if total == 1 else "s", n, p),
+                    "order of `deg%d`: the coefficients of `%s`. -/"
+                    % (n, "1, x" if n == 1 else "1, x, …, x ^ %d" % n),
+                    "def coeffs%d : List (List (List ℤ)) := [" % n]
+            out += ["  %s%s" % (l, "," if i < len(clists) - 1 else "") for i, l in enumerate(clists)]
             out += ["]",
-                    "theorem complete%d : IsCompletePair %d %d deg%d :=" % (n, p, n, n),
-                    "  isCompletePair_of_classes (by norm_num)",
-                    "    (efs := [%s])" % ", ".join("(%d, %d)" % (e, f) for e, f, _, _ in classes)]
-            for i, pr in enumerate(proofs):
+                    "theorem linked%d : IsLinkedPair %d coeffs%d deg%d :=" % (n, p, n, n),
+                    "  isLinkedPair_of_classes"]
+            for i, pr in enumerate(cproofs):
                 head = "    (" if i == 0 else "      "
                 out.append("%s.cons (%s%s" % (head, pr[0], ") <|" if len(pr) == 1 else ""))
                 for extra in pr[1:]:
                     out.append("      %s) <|" % extra)
-            out += ["      .nil)", "    (by decide) (by decide) (by decide)", ""]
-            table.append((n, p, total))
-            if linkable[n]:
-                out += ["/-- The LMFDB's defining polynomials of the %d extensions of degree %d of `ℚ_%d`, in the"
-                        % (total, n, p),
-                        "order of `deg%d`: the coefficients of `1, x, …, x ^ %d`. -/" % (n, n),
-                        "def coeffs%d : List (List (List ℤ)) := [" % n]
-                out += ["  %s%s" % (l, "," if i < len(clists) - 1 else "") for i, l in enumerate(clists)]
-                out += ["]",
-                        "theorem linked%d : IsLinkedPair %d coeffs%d deg%d :=" % (n, p, n, n),
-                        "  isLinkedPair_of_classes"]
-                for i, pr in enumerate(cproofs):
-                    head = "    (" if i == 0 else "      "
-                    out.append("%s.cons (%s%s" % (head, pr[0], ") <|" if len(pr) == 1 else ""))
-                    for extra in pr[1:]:
-                        out.append("      %s) <|" % extra)
-                out += ["      .nil)", ""]
-            if is_prime(n) and classes[1][2] == "tot":
-                u = unrams[p][n][0]
-                nram = classes[1][3][0]
-                cls = "Q%dE%d" % (p, n)
-                out += ["/-- The defining polynomials of the %d extensions of degree %d of `ℚ_%d`: that of"
-                        % (1 + nram, n, p),
-                        "`%s` and the %d of `%s.listed`. -/" % (u["new_label"], nram, cls),
-                        "def polys%d : List (List ℕ) := Unram.Q%d.nu%d.reverse :: %s.listed" % (n, p, n, cls),
-                        "theorem completeList%d : IsCompleteList %d %d polys%d :=" % (n, p, n, n),
-                        "  isCompleteList_prime (by norm_num) Unram.Q%d.irred%d rfl %s.classOK_listed"
-                        % (p, n, cls),
-                        "    %s.trieOK_listed %s.check" % (cls, cls),
-                        ""]
-                list_table.append((n, p, 1 + nram))
-        out.append("end Enumeration.Pairs.Q%d" % p)
-        open(os.path.join(HERE, "..", "Pairs", "Q%d.lean" % p), "w").write("\n".join(out) + "\n")
+            out += ["      .nil)", ""]
+        if is_prime(n) and classes[1][2] == "tot":
+            u = unram[n][0]
+            nram = classes[1][3][0]
+            cls = "Q%dE%d" % (p, n)
+            out += ["/-- The defining polynomials of the %d extensions of degree %d of `ℚ_%d`: that of"
+                    % (1 + nram, n, p),
+                    "`%s` and the %d of `%s.listed`. -/" % (u["new_label"], nram, cls),
+                    "def polys%d : List (List ℕ) := Unram.Q%d.nu%d.reverse :: %s.listed" % (n, p, n, cls),
+                    "theorem completeList%d : IsCompleteList %d %d polys%d :=" % (n, p, n, n),
+                    "  isCompleteList_prime (by norm_num) Unram.Q%d.irred%d rfl %s.classOK_listed"
+                    % (p, n, cls),
+                    "    %s.trieOK_listed %s.check" % (cls, cls),
+                    ""]
+            list_table.append((n, p, 1 + nram))
+    out += ["/-- The rows `(n, %d, deg n)` of the degrees `n` treated: %d rows, %d fields. -/"
+            % (p, len(table), sum(t[2] for t in table)),
+            "def rows : List (ℕ × ℕ × List (List Entry)) := ["]
+    for i, (n, _, N) in enumerate(table):
+        out.append("  (%d, %d, deg%d)%s  -- %d field%s"
+                   % (n, p, n, "," if i < len(table) - 1 else "", N, "" if N == 1 else "s"))
+    out += ["]", "theorem rows_complete : IsCompleteTable rows :="]
+    out += ["  .cons complete%d <|" % n for n, _, _ in table]
+    out += ["  .nil", "", "end Enumeration.Pairs.Q%d" % p]
+    open(os.path.join(HERE, "..", "Pairs", "Q%d.lean" % p), "w").write("\n".join(out) + "\n")
+    return table, list_table, not_linked
 
-    # ---- the tables ----------------------------------------------------------------------
-    table.sort()
+
+def write_table(primes, table, list_table, cmd):
     list_table.sort()
-    out = ["import Enumeration.Pairs.Q%d" % p for p, _ in spec]
+    out = ["import Enumeration.Pairs.Q%d" % p for p in primes]
     out += ["", "/-!",
             "# The table of the pairs `(n, p)` that are complete",
             "",
-            "`table` has one row `(n, p, classes)` for each pair treated so far, and `table_complete`",
-            "says that every row is a complete list, without repetition, of the extensions of degree",
-            "`n` of `ℚ_p`, each field being given as in the LMFDB by an unramified polynomial and an",
-            "Eisenstein polynomial over it (`Enumeration.IsCompleteTable`). Rows: %d; fields: %d."
+            "`table` has one row `(n, p, classes)` for each pair treated so far, prime by prime, and",
+            "`table_complete` says that every row is a complete list, without repetition, of the",
+            "extensions of degree `n` of `ℚ_p`, each field being given as in the LMFDB by an unramified",
+            "polynomial and an Eisenstein polynomial over it (`Enumeration.IsCompleteTable`). The rows",
+            "of a prime are `Enumeration.Pairs.Qp.rows`. Rows: %d; fields: %d."
             % (len(table), sum(t[2] for t in table)),
             "",
-            "`listTable` has one row `(n, p, polys)` for each pair of prime degree, where every field is",
-            "also given by one polynomial over `ℤ_p`, the LMFDB's defining polynomial, and",
-            "`listTable_complete` says that every row is a complete list without repetition",
-            "(`Enumeration.IsCompleteListTable`). Rows: %d; fields: %d."
-            % (len(list_table), sum(t[2] for t in list_table)),
+            "`listTable` has one row `(n, p, polys)` for each pair of prime degree whose totally ramified",
+            "class is checked by trees over `ℤ_p`, where every field is also given by one polynomial",
+            "over `ℤ_p`, the LMFDB's defining polynomial, and `listTable_complete` says that every row is",
+            "a complete list without repetition (`Enumeration.IsCompleteListTable`). Rows: %d;"
+            % len(list_table),
+            "fields: %d." % sum(t[2] for t in list_table),
             "",
             "Generated by `%s`." % cmd,
             "-/", "", "namespace Enumeration", "",
-            "/-- The rows `(n, p, classes)`. -/",
-            "def table : List (ℕ × ℕ × List (List Entry)) := ["]
-    for i, (n, p, N) in enumerate(table):
-        out.append("  (%d, %d, Pairs.Q%d.deg%d)%s  -- %d fields" % (n, p, p, n, "," if i < len(table) - 1 else "", N))
-    out += ["]", "",
+            "/-- The rows `(n, p, classes)`, prime by prime. -/",
+            "def table : List (ℕ × ℕ × List (List Entry)) :="]
+    for i, p in enumerate(primes):
+        rows = [t for t in table if t[1] == p]
+        out.append("  %sPairs.Q%d.rows%s  -- %d rows, %d fields"
+                   % ("" if i == 0 else "  ", p, " ++" if i < len(primes) - 1 else "",
+                      len(rows), sum(t[2] for t in rows)))
+    out += ["",
             "/-- **Every row of the table is a complete list.** -/",
-            "theorem table_complete : IsCompleteTable table :="]
-    for n, p, _ in table:
-        out.append("  .cons Pairs.Q%d.complete%d <|" % (p, n))
-    out += ["  .nil", "",
+            "theorem table_complete : IsCompleteTable table :=",
+            "  Pairs.Q%d.rows_complete" % primes[0]]
+    out += ["    |>.append Pairs.Q%d.rows_complete" % p for p in primes[1:]]
+    out += ["",
             "/-- The rows `(n, p, polys)` of the pairs of prime degree. -/",
             "def listTable : List (ℕ × ℕ × List (List ℕ)) := ["]
     for i, (n, p, N) in enumerate(list_table):
@@ -402,12 +540,84 @@ def main():
         out.append("  .cons Pairs.Q%d.completeList%d <|" % (p, n))
     out += ["  .nil", "", "end Enumeration"]
     open(os.path.join(HERE, "..", "Pairs.lean"), "w").write("\n".join(out) + "\n")
-    print("%d pairs, %d fields; of prime degree: %d pairs, %d fields"
+
+
+def main():
+    global CACHE
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
+    ap.add_argument("spec", nargs="*", help="P:N[,N...]")
+    ap.add_argument("--all", action="store_true",
+                    help="every prime below %d and every degree up to %d" % (MAXP, MAXN))
+    ap.add_argument("--date", help="retrieval date to record (default: today)")
+    ap.add_argument("--cache", help="directory in which the answers of the LMFDB are kept")
+    args = ap.parse_args()
+    date = args.date or datetime.date.today().isoformat()
+    if args.cache:
+        CACHE = args.cache
+        os.makedirs(CACHE, exist_ok=True)
+    assert bool(args.spec) != args.all, "give either the pairs or --all"
+    if args.all:
+        spec = [(p, list(range(1, MAXN + 1))) for p in range(2, MAXP) if is_prime(p)]
+        cmd = "Enumeration/tools/gen_pairs.py --all"
+    else:
+        spec = []
+        for s in args.spec:
+            p, ns = s.split(":")
+            spec.append((int(p), sorted(int(x) for x in ns.split(","))))
+        spec.sort()
+        cmd = "Enumeration/tools/gen_pairs.py " + " ".join(
+            "%d:%s" % (p, ",".join(map(str, ns))) for p, ns in spec)
+    for d in ("Unram", "Pairs"):
+        os.makedirs(os.path.join(HERE, "..", d), exist_ok=True)
+
+    # ---- the classes of the pairs ----------------------------------------------------------
+    loaded, pairs, missing, left_out = {}, {}, [], []
+    for i, (p, ns) in enumerate(spec):
+        counts, unram, tame = loaded[p] = load_prime(p)
+        keep = []
+        for n in ns:
+            classes, miss = load_pair(p, n, counts, unram, tame)
+            if miss and args.all:
+                left_out.append((n, p, [(e, f) for e, f, kind, _ in classes if kind == "missing"]))
+                continue
+            pairs[(p, n)] = classes
+            keep.append(n)
+            missing += [m for m in miss if m not in missing]
+        spec[i] = (p, keep)
+
+    # ---- the unramified polynomials --------------------------------------------------------
+    spec = [(p, ns) for p, ns in spec if ns]
+    for p, ns in spec:
+        _, unram, _ = loaded[p]
+        fs = sorted({f for n in ns for f in range(1, n + 1) if n % f == 0})
+        conj_fs = {f for n in ns for e, f, kind, _ in pairs[(p, n)] if kind == "tame"}
+        write_unram(p, fs, conj_fs, unram, date, cmd)
+    if missing:
+        print("the unramified polynomials are written; these classes are missing:")
+        for m in missing:
+            print("  python3 Enumeration/tools/" + m)
+        sys.exit(1)
+
+    # ---- the tame classes and the pairs ----------------------------------------------------
+    table, list_table, not_linked = [], [], []
+    for p, ns in spec:
+        _, unram, _ = loaded[p]
+        tame_classes = [(e, f, data[1]) for n in ns for e, f, kind, data in pairs[(p, n)]
+                        if kind == "tame"]
+        write_tame(p, sorted(tame_classes, key=lambda x: (x[0] * x[1], x[0])), unram, date, cmd)
+        t, lt, nl = write_pairs(p, ns, pairs, unram, date, cmd)
+        table += t
+        list_table += lt
+        not_linked += nl
+    write_table([p for p, _ in spec], table, list_table, cmd)
+    print("%d pairs, %d fields; of prime degree, by trees: %d pairs, %d fields"
           % (len(table), sum(t[2] for t in table), len(list_table), sum(t[2] for t in list_table)))
-    if not_linked:
-        print("no theorem `linked` for the pairs with these classes (no file `Link.lean`):")
-        for m in not_linked:
-            print("  " + m)
+    print("with the theorem `linked`: %d pairs; without (a class with e, f > 1 and no `Link.lean`): %d"
+          % (len(table) - len(not_linked), len(not_linked)))
+    if left_out:
+        print("left out, for lack of the files of their wild classes: %d pairs" % len(left_out))
+        for n, p, cl in left_out:
+            print("  (%d, %d): %s" % (n, p, " ".join("(%d,%d)" % c for c in cl)))
 
 
 if __name__ == "__main__":

@@ -72,7 +72,8 @@ interface. (e) Report sizes and times before generating many pairs.
 - (a) Done. `ClassBound` and `TwistBound` in `Enumeration/RelIso.lean`; `relComplete` and
   `isCompleteClass_rel` take root bounds from any method; the trees are the first instance
   (`classBound_of_checkTargets`); both methods start from one lemma (`exists_twistSetting`).
-- (b) Done. `Enumeration/TameChecker.lean`, `Enumeration/Tame.lean`, `gen_tame.py`.
+- (b) Done. `Enumeration/TameChecker.lean`, `Enumeration/Tame.lean`; the generator was
+  `gen_tame.py` and is now part of `gen_pairs.py`.
   (n, p) = (4, 3) is proved with it (`Pairs.Q3.complete4`): class (2, 2) and class (4, 1), the
   latter over ν = t + 1.
 - **[measured]** The three hardest tame classes, with the list implementation and all four

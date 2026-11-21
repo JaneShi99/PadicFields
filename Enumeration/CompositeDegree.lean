@@ -1,5 +1,6 @@
 import Enumeration.RelComplete
 import Enumeration.PrimeDegree
+import Enumeration.Tame
 
 /-!
 # All the extensions of a given degree, class by class
@@ -13,7 +14,9 @@ polynomial `ν` and an Eisenstein polynomial over it, with integer coefficients)
   the second place (the LMFDB has `x - p`);
 * `isCompleteClass_tot`: `f = 1`, a list accepted by the checker for the base `ℤ_p`, with
   `ν = t + a` and the coefficients read as constants;
-* `isCompleteClass_rel`: a list accepted by the checker for the base `ℤ_p[t] / (ν)`.
+* `isCompleteClass_rel`: a list accepted by the checker for the base `ℤ_p[t] / (ν)`, with root
+  bounds from any method; `isCompleteClass_tame`: the same for a list of binomials accepted by
+  the power test.
 
 The checker works with natural numbers. The lists it accepts are read as integers by
 `Entry.ofNat`, and `isGenerated_ofNat_iff` says that this changes nothing.
@@ -176,6 +179,15 @@ theorem classBound_trees {fuel : ℕ} {trie : Trie (List ℕ)} (hirr : Irreducib
     (hcheck : checkTargets (grBase p c nuR) c e fuel (conjs.map (twist (grBase p c nuR).ops))
       trie listed 0 ws = true) : ClassBound p c nuR conjs listed ws :=
   classBound_of_checkTargets hirr hconj hclass htrie hcheck
+
+/-- **A tame class**, from a list of binomials over the base `ℤ_p[t] / (ν)` that passes
+`classOK` and the power test `tameOK`, with the residue field on packed numbers. -/
+theorem isCompleteClass_tame (hirr : Irreducible (nuBar p nuR))
+    (hconj : conjOK p c nuR conjs = true)
+    (hclass : classOK (grBase p c nuR) (p ^ nuR.length) nuR.length c e listed ws = true)
+    (htame : tameOK (packedRes p nuR) p c e nuR conjs listed ws = true) :
+    IsCompleteClass p e nuR.length (listed.map fun phi => Entry.ofNat nuR phi) :=
+  isCompleteClass_rel hirr hconj hclass (classBound_of_tameOK_packed hirr hconj hclass htame)
 
 end Rel
 

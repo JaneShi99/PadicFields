@@ -595,3 +595,56 @@ divisor that does not cover f, and four reducible polynomials.
 
 **Not done.** The bulk generation and its layout (to be decided with the user), the pairs
 (6, 2), (6, 3), (7, 7), and the link to `coeffs` for (4, 3).
+
+## 17. The bulk run: 1,033 pairs, 21 November
+
+Decided by the user on 21 November: one check file per prime for the tame classes, the
+conjugates once per (p, f), go-ahead for the 1,027 `.` pairs and (6, 2), (6, 3), (7, 7), and
+`Enumeration/Checker.lean` frozen (commit `0ebbbad`).
+
+**[proved]** `table_complete`: 1,033 of the 1,058 pairs, 8,067 fields. They are the 1,027 pairs
+without wild class and (n, p) = (2, 2), (3, 3), (4, 2), (5, 5), (6, 2), (6, 3).
+
+| Kind of class | Classes | Fields | Method |
+|---|---|---|---|
+| Unramified | 1,033 | 1,033 | Rabin's test with given inverses, packed numbers |
+| Tame, power test | 2,353 | 6,818 | `tameOK`, packed numbers; conjugates once per (p, f) |
+| Trees | 10 | 216 | as before; new: (6, 2) class (2, 3), 14 fields; (6, 3) class (3, 2), 21 fields |
+
+**Layout.** Per prime: `Unram/Qp/Check.lean` (ν, inverses, conjugates modulo p², kernel tests),
+`Unram/Qp.lean` (irreducibility), `TameCases/Qp.lean` (all tame classes: data and kernel
+tests), `Pairs/Qp.lean` (lists, theorems, the prime's rows of the table). `Pairs.lean` joins
+the 46 tables. One generator: `gen_pairs.py --all`; `gen_tame.py` is gone.
+
+**[measured]**
+
+| | |
+|---|---|
+| Generated files of the 46 primes | 184 files, 90,018 lines, 3.8 MB; compiled library 206 MB |
+| Build of these files, 4 jobs | 407 s |
+| Kernel per prime | unramified 5–12 s at 1.0 GB; tame classes 12–18 s at 1.8–2.1 GB |
+| (6, 2) class (2, 3) | 43 s; (6, 3) class (3, 2): 139–163 s, one field at a time, peak 6.4 GB |
+| Count by evaluation (`#eval`) | 1,033 rows, 1,033 distinct pairs, 8,067 fields, 46 primes |
+| Link to `coeffs` (`linked n`) | 455 pairs: all classes with e = 1 or f = 1, and (4, 2) |
+
+**(7, 7) failed.** Its class (7, 1) has 49 fields. With one field per check, the kernel reached
+13 GB after 10 minutes and was stopped. Memory is released between checks **[measured]**, so
+one field alone needs that much: cutting the file into more pieces does not help, the check of
+a single field must be split. This is not done. The files of (7, 7) were removed
+(`gen_case.py 7 7 --chunk 1` rewrites them).
+
+**Corrections to section 6.** (7, 7) is not code A. The memory model there ("0.8 GB + 0.25 GB
+per second") is too low: 6.4 GB for one field of (6, 3) class (3, 2) and over 13 GB for one
+field of (7, 7). The tame data is 1.5 MB, not "under 1 MB".
+
+**Other findings.**
+
+- A proof term of 1,033 nested steps exceeds the elaborator's recursion depth; hence one table
+  per prime, joined by `IsCompleteTable.append`.
+- Lake starts one job per processor. `LEAN_NUM_THREADS=k lake build` limits it; a build from
+  nothing on 16 GB should use k = 2.
+- A kernel `decide` over the whole table (counting the fields) took over 13 GB and was killed;
+  the counts above are by evaluation, not by proof.
+
+**Not done.** (7, 7) and the 24 pairs coded B, C, D. The link to `coeffs` for the 578 pairs
+with a tame class with e, f > 1.
