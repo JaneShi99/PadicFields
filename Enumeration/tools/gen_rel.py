@@ -287,7 +287,7 @@ def main():
             ""]
     if args.budget:
         plans = run_planner(["Enumeration.Unram.Q%d.Check" % p], data, base, c, e, twists,
-                            args.budget, N)
+                            args.budget, list(range(N)))
         out += check_lines(base, c, e, fuel, twists, "List Nat", plans, auts)
     for k, ch in enumerate([] if args.budget else chunks):
         out += ["theorem check%d :" % k,

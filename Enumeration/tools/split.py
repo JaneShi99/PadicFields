@@ -25,30 +25,52 @@ def wrap_words(text, width=100, indent="  "):
     return lines + [cur]
 
 
-def run_planner(imports, data, base, c, e, twists, budget, count):
-    """Run `printPlans` on a class. `data` is the Lean text that defines `listed` and `trie`
-    (and what they need); `imports` are the modules it needs. Returns, for each field, the
-    number of pieces and the plan as a Lean term."""
+def run_lean(imports, data, command, timeout=None):
+    """Run one `#eval` on a class as compiled code, and return what it prints. `data` is the
+    Lean text that defines `listed` and `trie` (and what they need); `imports` are the modules
+    it needs."""
     subprocess.run(["lake", "build", "Enumeration.SplitPlan"] + imports, cwd=REPO, check=True,
                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     src = ["import Enumeration.SplitPlan"] + ["import " + m for m in imports]
-    src += ["namespace Enumeration.Planning"] + data
-    src += ["#eval printPlans (%s) %d %d %s trie listed %d" % (base, c, e, twists, budget),
-            "end Enumeration.Planning"]
+    src += ["namespace Enumeration.Planning"] + data + ["#eval " + command, "end Enumeration.Planning"]
     with tempfile.TemporaryDirectory() as d:
         path = os.path.join(d, "Planning.lean")
         open(path, "w").write("\n".join(src) + "\n")
-        res = subprocess.run(["lake", "env", "lean", path], cwd=REPO, capture_output=True, text=True)
+        res = subprocess.run(["lake", "env", "lean", path], cwd=REPO, capture_output=True, text=True,
+                             timeout=timeout)
+    return res.stdout, res.stderr
+
+
+def run_planner(imports, data, base, c, e, twists, budget, targets):
+    """Run `printPlans` on the fields `targets` of a class. Returns, for each of them, the
+    number of pieces and the plan as a Lean term."""
+    out, err = run_lean(imports, data, "printPlans (%s) %d %d %s trie listed %d [%s]" % (
+        base, c, e, twists, budget, ", ".join(map(str, targets))))
     plans = {}
-    for line in res.stdout.splitlines():
+    for line in out.splitlines():
         if line.startswith("PLAN "):
             _, t, pieces, _, text = line.split(" ", 4)
             plans[int(t)] = (int(pieces), text)
         elif line.startswith("FAIL "):
             raise SystemExit("no plan for the field number " + line.split()[1])
-    if sorted(plans) != list(range(count)):
-        raise SystemExit("the planner failed:\n" + res.stdout[-2000:] + res.stderr[-2000:])
+    if sorted(plans) != sorted(targets):
+        raise SystemExit("the planner failed:\n" + out[-2000:] + err[-2000:])
     return plans
+
+
+def run_sizes(imports, data, base, c, e, fuel, twists, timeout=None):
+    """Run `printSizes` on a class. Returns, for each field, the number of nodes of its trees
+    and the number of leaves at which it survives (`None` if the tree fails)."""
+    out, err = run_lean(imports, data, "printSizes (%s) %d %d %d %s trie listed" % (
+        base, c, e, fuel, twists), timeout)
+    sizes = {}
+    for line in out.splitlines():
+        if line.startswith("SIZE "):
+            _, t, nodes, leaves = line.split()
+            sizes[int(t)] = (int(nodes), None if leaves == "FAIL" else int(leaves))
+    if not sizes:
+        raise SystemExit("the count failed:\n" + out[-2000:] + err[-2000:])
+    return sizes
 
 
 def check_lines(base, c, e, fuel, twists, sigma, plans, ws):
@@ -65,7 +87,7 @@ def check_lines(base, c, e, fuel, twists, sigma, plans, ws):
            "def planFits (t : Nat) (plan : List (Level %s)) (w n : Nat) : Bool :=" % sigma,
            "  planOK (treeRoots (%s) %d %s (listed.getD t [])) plan %d w n" % (base, e, twists, fuel),
            ""]
-    for t in range(len(ws)):
+    for t in sorted(plans):
         pieces, text = plans[t]
         out += wrap_words("def plan%d : List (Level %s) := %s" % (t, sigma, text))
         out += ["theorem plan%d_fits : planFits %d plan%d %d %d = true := by decide +kernel"

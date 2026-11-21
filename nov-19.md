@@ -696,3 +696,73 @@ pieces.
 known: the kernel time of the B classes when cut (about 0.1 s per node here, for e = 7), and
 the planner's time on classes with thousands of fields. The node counts can be had quickly by
 the compiled checker, so the estimates of section 6 can be replaced by counts.
+
+## 19. The 8 B pairs counted: 21 November, night
+
+Decided by the user on 21 November: count the nodes of the 8 B pairs with the compiled checker
+and report time and size before generating any of them. Nothing was generated.
+
+**The tool.** `Enumeration/tools/tree_size.py P E F [--sample K]` counts the nodes of the trees
+of a class as compiled code (`printSizes` in `Enumeration/SplitPlan.lean`). With `--sample` the
+kernel checks the pieces of K fields in a scratch file, under a memory guard. Checked against
+the two classes whose kernel time is known: 616 s predicted for (7, 7) class (7, 1), 626 s
+measured; 135 s against 139 s for (6, 3) class (3, 2).
+
+**[measured]** All 4,685 fields of the 16 wild classes pass the compiled checker with the
+LMFDB's automorphism counts. Sample of 4 fields per class, budget 40:
+
+| (n, p) | Class | Fields | Nodes | Pieces (est.) | Kernel time (est.) | Peak memory (sample) |
+|---|---|---|---|---|---|---|
+| (8, 2) | (2, 4) | 22 | 2,792 | 84 | 4 min | 2.1 GB |
+| (8, 2) | (4, 2) | 256 | 22,604 | 924 | 1.2 h | 2.6 GB |
+| (8, 2) | (8, 1) | 1,544 | 167,544 | 5,475 | 11.0 h | 2.8 GB |
+| (9, 3) | (3, 3) | 41 | 10,758 | 385 | 32 min | 2.5 GB |
+| (9, 3) | (9, 1) | 753 | 79,377 | 2,439 | 4.8 h | 2.9 GB |
+| (10, 2) | (2, 5) | 30 | 8,938 | 269 | 21 min | 3.1 GB |
+| (10, 2) | (10, 1) | 126 | 6,346 | 231 | 16 min | 2.2 GB |
+| (10, 5) | (5, 2) | 85 | 35,830 | 1,376 | 3.3 h | 3.4 GB |
+| (10, 5) | (10, 1) | 170 | 30,860 | 977 | 1.9 h | 2.9 GB |
+| (11, 11) | (11, 1) | 121 | 43,450 | 1,372 | 4.1 h | 3.8 GB |
+| (12, 3) | (3, 4) | 93 | 84,840 | 1,346 | 8.4 h | 10.3 GB |
+| (12, 3) | (6, 2) | 243 | 65,160 | 2,133 | 9.3 h | 6.0 GB |
+| (12, 3) | (12, 1) | 444 | 66,216 | 2,029 | 6.5 h | 4.1 GB |
+| (13, 13) | (13, 1) | 169 | 87,048 | 2,346 | 13.1 h | 6.4 GB |
+| (14, 2) | (2, 7) | 78 | 119,774 | 2,096 | not measured | over 10 GB, stopped |
+| (14, 2) | (14, 1) | 510 | 37,802 | 1,350 | 4.4 h | 5.0 GB |
+
+Totals: 869,339 nodes, about 25,000 pieces. Kernel time for the 15 measured classes: about
+69 hours on one thread. By pair: (10, 2) 0.6 h, (11, 11) 4.1 h, (10, 5) 5.2 h, (9, 3) 5.3 h,
+(8, 2) 12.3 h, (13, 13) 13.1 h, (12, 3) 24.2 h, (14, 2) 4.4 h and one class not measured.
+The count itself took 10 to 480 s per class.
+
+**Size [measured on the samples].** The plans and the one-line theorems of the pieces come to
+about 4 MB of Lean text for the 16 classes together (largest: (8, 2) class (8, 1), 0.9 MB).
+
+**Where the kernel's time and memory go [measured].**
+
+- *One node with all its children is the least a piece can hold.* In (12, 3) class (3, 4),
+  field 28: a slice of 40 roots takes 3 s and 0.8 GB; one node with its 81 children takes 45
+  to 56 s and 10 GB. (14, 2) class (2, 7) has 128 children per node; its sample was stopped by
+  the memory guard.
+- *The cost is the computation of the child, not the examination.* Same node: the 81 children
+  computed and compared with written-out polynomials: 43 s, 9.9 GB. `stopAt` on the 81
+  written-out children: under 1 s, no measurable memory.
+- *In the child, the cost is the arithmetic of the base in list form.* 80 inverses in the base
+  of (12, 3) class (3, 4): 2 s. A child there needs about 130 products of the base.
+- *The trie is computed again in every piece.* (8, 2) class (8, 1), same 4 fields, 612 nodes:
+  46 pieces 234 s and 2.2 GB; 20 pieces 140 s and 2.8 GB; 9 pieces 118 s and 4.6 GB. So 2 to
+  3.6 s per piece, about half of that class's 11 hours. (9, 3) class (9, 1): 22 pieces 150 s,
+  10 pieces 153 s and 5.2 GB.
+
+**What follows [not done, to be decided by the user].** Three steps, none touching the frozen
+checker:
+
+1. The trie as data in the file, checked once by `trieOK` (the checker already takes a given
+   trie). Generators only.
+2. Pieces smaller than a node: a piece that computes a part of a node's children. An extension
+   of `SplitChecker.lean` and `Split.lean`. Needed for (14, 2) class (2, 7).
+3. A packed base for the classes with f > 1, as was done for the residue field in section 16.
+   Needs a proof of `Base.Model` for it. Gain not measured.
+
+For the classes with f = 1 the cost is the number of operations of `child` (about e³ per
+pass); only a change of the checker's algorithm would lower it, and none is proposed.

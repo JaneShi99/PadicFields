@@ -350,7 +350,7 @@ def main():
             ""]
     auts = [r["aut"] for r in rows]
     if args.budget:
-        plans = run_planner([], data, base, c, e, "[id]", args.budget, N)
+        plans = run_planner([], data, base, c, e, "[id]", args.budget, list(range(N)))
         out += check_lines(base, c, e, fuel, "[id]", "Nat", plans, auts)
     for k, ch in enumerate([] if args.budget else chunks):
         head = "theorem check%d :" % k

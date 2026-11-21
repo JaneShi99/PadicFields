@@ -14,6 +14,7 @@ run `printPlans` and copy what it prints.
   them allows within the budget (at least one step), and groups consecutive nodes into slices
   of at most that cost.
 * `printPlans`: the plan of every field of a class, as Lean text.
+* `printSizes`: the number of nodes of the trees of every field.
 -/
 
 namespace Enumeration
@@ -76,11 +77,13 @@ def levelText [ToString σ] (L : Level σ) : String :=
   let slices := ", ".intercalate (L.slices.map fun x => s!"({x.1}, {x.2.1}, {x.2.2})")
   s!"⟨{L.d}, [{slices}], {L.next}⟩"
 
-/-- Print, for each field `t` of the class, a line `PLAN t pieces levels text`, where `text` is
-the plan as a Lean term; or `FAIL t` if no plan is found. -/
+/-- Print, for each field `t` of `targets` (by default all the fields of the class), a line
+`PLAN t pieces levels text`, where `text` is the plan as a Lean term; or `FAIL t` if no plan is
+found. -/
 def printPlans [ToString σ] (Bs : Base σ) (c e : Nat) (twists : List (σ → σ)) (trie : Trie σ)
-    (listed : List (List σ)) (budget : Nat) : IO Unit := do
-  for t in List.range listed.length do
+    (listed : List (List σ)) (budget : Nat) (targets : List Nat := List.range listed.length) :
+    IO Unit := do
+  for t in targets do
     let roots := treeRoots Bs e twists (listed.getD t [])
     match planLevels Bs c e (pascalRows e [1]) trie t budget true roots with
     | none => IO.println s!"FAIL {t}"
@@ -88,5 +91,21 @@ def printPlans [ToString σ] (Bs : Base σ) (c e : Nat) (twists : List (σ → �
       let pieces := (plan.map (·.slices.length)).sum
       let text := ", ".intercalate (plan.map levelText)
       IO.println s!"PLAN {t} {pieces} {plan.length} [{text}]"
+
+/-- Print, for each field `t` of the class, a line `SIZE t nodes leaves`: the number of nodes of
+its trees and the number of leaves at which it survives; `leaves` is `FAIL` if `explore` fails
+within `fuel` or another polynomial survives. This is the size of the kernel's work, counted
+before any of it is done. -/
+def printSizes (Bs : Base σ) (c e fuel : Nat) (twists : List (σ → σ)) (trie : Trie σ)
+    (listed : List (List σ)) : IO Unit := do
+  for t in List.range listed.length do
+    let roots := treeRoots Bs e twists (listed.getD t [])
+    let rows := pascalRows e [1]
+    let nodes := (roots.map fun r => costTop Bs c e rows trie t fuel r.1 r.2).sum
+    let leaves := match exploreTops Bs c e rows trie t fuel roots with
+      | some (cnt, []) => toString cnt
+      | _ => "FAIL"
+    IO.println s!"SIZE {t} {nodes} {leaves}"
+    (← IO.getStdout).flush
 
 end Enumeration

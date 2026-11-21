@@ -96,7 +96,9 @@ p-adic fields*, ANTS XVII), `Enumeration.le_coeff_sub_of_root`.
 * `Enumeration.Split`: `checkTargets_of_plan`: a plan whose bookkeeping is right and whose
   pieces all hold gives the checker's verdict `checkTargets` on the field, so nothing else
   changes. `Enumeration.SplitPlan` (not imported here) finds the plans by running the checker
-  as compiled code; it proves nothing and nothing depends on it.
+  as compiled code; it proves nothing and nothing depends on it. It also counts the nodes of
+  the trees of a class (`Enumeration/tools/tree_size.py`), which is the size of the kernel's
+  work, before anything is generated.
 * `Enumeration.NatBase`: `natBase_model`, the base `ℤ_p`.
 * `Enumeration.Irreducible`: `ResImpl.Sound`, the specification of an implementation of the
   residue field, and `listRes_sound`; `irreducible_of_irredOK`: the checker's test `irredOK`, on
