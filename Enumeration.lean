@@ -1,5 +1,6 @@
 import Enumeration.Checker
 import Enumeration.Valuation
+import Enumeration.Primes
 import Enumeration.Semantics
 import Enumeration.Spec
 import Enumeration.Model
@@ -9,6 +10,7 @@ import Enumeration.Tree
 import Enumeration.Target
 import Enumeration.NatBase
 import Enumeration.Irreducible
+import Enumeration.Packed
 import Enumeration.GRBase
 import Enumeration.GRModel
 import Enumeration.Fields
@@ -25,6 +27,10 @@ import Enumeration.RelComplete
 import Enumeration.Statement
 import Enumeration.PrimeDegree
 import Enumeration.CompositeDegree
+import Enumeration.LinkChecker
+import Enumeration.Link
+import Enumeration.TameChecker
+import Enumeration.Tame
 import Enumeration.Cases.Q2E2
 import Enumeration.Cases.Q2E4
 import Enumeration.Cases.Q2E6
@@ -33,6 +39,9 @@ import Enumeration.Cases.Q3E3
 import Enumeration.Cases.Q3E6
 import Enumeration.Cases.Q5E5
 import Enumeration.Cases.Q2E2F2
+import Enumeration.Cases.Q2E2F2.Link
+import Enumeration.Cases.Q3E2F2
+import Enumeration.Cases.Q3E4F1
 import Enumeration.Pairs
 
 /-!
@@ -58,7 +67,11 @@ p-adic fields*, ANTS XVII), `Enumeration.le_coeff_sub_of_root`.
 * `Enumeration.Checker`: the computation (natural numbers and lists only, kernel-evaluable), over
   an abstract ring of coefficients: `Ops` (ring operations on codes), `Base` (what is used of
   `A / p ^ c`, `A` the ring of integers of the unramified base), with `natBase` for residue
-  degree `1` and `grBase` for `f > 1`; the certificates `irredOK`, `conjOK` for the base.
+  degree `1` and `grBase` for `f > 1`; the certificates `irredOK`, `conjOK` for the base. The
+  residue field `𝔽_p[t] / (ν)` is used through an implementation `ResImpl`: `listRes` (lists of
+  coefficients) and `packedRes` (one natural number for each element, which the kernel
+  multiplies in one step). `irredOK` is Rabin's test, with the inverses it needs given as data.
+* `Enumeration.Primes`: the instances `Fact (Nat.Prime p)` for the primes `5 ≤ p < 200`.
 * `Enumeration.Valuation`: valuations of power-basis expansions in a ramified extension of
   discrete valuation rings (the lemma above, the level bound, roots of Eisenstein polynomials).
 * `Enumeration.Semantics`: interpretations of rings of codes (`Ops.Sem`); `Ops.Sem.ext`, the
@@ -74,8 +87,11 @@ p-adic fields*, ANTS XVII), `Enumeration.le_coeff_sub_of_root`.
   field, started from any polynomial with a root modulo `p ^ c` at a uniformizer.
 * `Enumeration.Target`: what a successful `checkTarget` means; `checkTarget_sound_id` (no twists).
 * `Enumeration.NatBase`: `natBase_model`, the base `ℤ_p`.
-* `Enumeration.Irreducible`: `irreducible_of_irredOK`, the checker's test `irredOK` (Rabin's test)
-  implies that `ν` is irreducible modulo `p`.
+* `Enumeration.Irreducible`: `ResImpl.Sound`, the specification of an implementation of the
+  residue field, and `listRes_sound`; `irreducible_of_irredOK`: the checker's test `irredOK`, on
+  a sound implementation, implies that `ν` is irreducible modulo `p`.
+* `Enumeration.Packed`: `packedRes_sound`, the packed numbers meet the specification (no digit
+  reaches the base, so no carry occurs); `irreducible_of_irredOK_packed`.
 * `Enumeration.GRBase`: `dvd_of_pow_dvd_evalR`, the powers of a root `ζ` of `ν` are linearly
   independent modulo every power of `p`.
 * `Enumeration.GRModel`: `irreducible_p_of_card`, `grBase_model`: for a discrete valuation ring
@@ -104,48 +120,74 @@ p-adic fields*, ANTS XVII), `Enumeration.le_coeff_sub_of_root`.
 * `Enumeration.Conjugates`: the roots of `ν` in the unramified base: `twist_spec` (`twist` is
   the automorphism on codes), `eq_of_root_of_dvd` (roots congruent modulo `p` are equal),
   `exists_conj_of_root` (every root is congruent modulo `p ^ c` to a code accepted by `conjOK`).
-* `Enumeration.RelIso`: isomorphisms between the fields `ℚ_[p]⟮ζ, x⟯`. An isomorphism `σ` makes
-  the ring of integers of its target an algebra over that of `ℚ_[p]⟮ζ'⟯`, and
-  `card_le_count_of_twist` applies `rootLeaves_sound` to this structure and to the tree of the
-  twist by the conjugate congruent to `σ⁻¹ ζ`. Hence `relClass_sound`: the fields of a checked
-  class are in `partition ℚ_[p] e f`, pairwise non-isomorphic, and have at most the claimed
-  numbers of automorphisms.
+* `Enumeration.RelIso`: isomorphisms between the fields `ℚ_[p]⟮ζ, x⟯`, and the interface
+  between the methods and the assembly of a class. An isomorphism `σ` makes the ring of integers
+  of its target an algebra over that of `ℚ_[p]⟮ζ'⟯` (`exists_twistSetting`, the common start of
+  the methods). `TwistBound`: a bound for the roots of the listed polynomials for one conjugate
+  of `ζ`; `ClassBound`: such bounds for every field, vanishing at the other fields and adding
+  up to the claimed number of automorphisms. `relClass_sound`: the fields of a class with
+  `classOK` and `ClassBound` are in `partition ℚ_[p] e f`, pairwise non-isomorphic, and have at
+  most the claimed numbers of automorphisms. `classBound_of_checkTargets`: the trees give a
+  `ClassBound` (`card_le_count_of_twist`, from `rootLeaves_sound`).
 * `Enumeration.RelDiscriminant`: `d_relField_le`, `d ≤ f * discExp` for `ℚ_[p]⟮ζ, x⟯`, from the
   discriminant of the basis `ζ ^ i x ^ j` (`GeneralMassFormula.discr_smulTower`) and the
   valuation of norms (`addVal_intNorm`).
 * `Enumeration.RelComplete`: `relComplete`: every member of `partition ℚ_[p] e f` is
-  `ℚ_[p]⟮ζ, x⟯` for a root `x` of exactly one polynomial of a checked list.
-* `Enumeration.Statement`: the definitions in which the final statements are written. For a
-  prime degree: `IsCompleteList p n polys` (a root of any polynomial of the list generates an
-  extension of degree `n` of `ℚ_p`, and every extension of degree `n` is generated by a root of
-  exactly one of them) and `IsCompleteTable table` (every row `(n, p, polys)` is such a list).
-  For any degree, with each field given as in the LMFDB by an unramified polynomial and an
-  Eisenstein polynomial over it (`Entry`): `IsGenerated`, `IsCompleteClass p e f entries` and
-  `IsCompletePair p n classes`.
+  `ℚ_[p]⟮ζ, x⟯` for a root `x` of exactly one polynomial of a list with `classOK` and
+  `ClassBound`, whatever method gave the bounds.
+* `Enumeration.Statement`: the definitions in which the final statements are written. Each
+  field is given as in the LMFDB by an unramified polynomial and an Eisenstein polynomial over
+  it, with integer coefficients (`Entry`): `IsGenerated`, `IsCompleteClass p e f entries`,
+  `IsCompletePair p n classes` and `IsCompleteTable table` (every row `(n, p, classes)` is a
+  complete list). `IsDefiningPoly p coeffs entry` and `IsLinkedPair p polys classes`: the
+  fields of an entry are those generated by a root of one polynomial over `ℤ`. For a prime
+  degree also `IsCompleteList p n polys` (one polynomial for each field) and
+  `IsCompleteListTable`.
 * `Enumeration.PrimeDegree`: `complete_tot` (a totally ramified class, in terms of generators),
   `complete_prime`, `isCompleteList_prime`: for a prime `n`, the list made of `ν` and of the
   Eisenstein polynomials of a checked list is a complete list.
 * `Enumeration.CompositeDegree`: the three kinds of classes as `IsCompleteClass`
   (`isCompleteClass_unram`, `isCompleteClass_tot`, `isCompleteClass_rel`), and
   `isCompletePair_of_classes`: complete classes for all the factorizations `n = e f` together
-  are an `IsCompletePair`.
+  are an `IsCompletePair`. The checker's lists of natural numbers are read as integers
+  (`Entry.ofNat`, `isGenerated_ofNat_iff`).
+* `Enumeration.LinkChecker`: the test `linkOK` for the LMFDB's defining polynomial `g` over `ℤ`
+  of a field with `e, f > 1`: an approximate root `θ₀` of `g` among the integers of the field,
+  with `v(g(θ₀)) > 2 v(g'(θ₀))`, `v(ν(θ₀)) = 1` and `ν'(θ₀)` a unit.
+* `Enumeration.Link`: `exists_root_of_linkOK` (Newton's method, `MassFormula.exists_isRoot`),
+  `exists_root_adjoin_eq` (the root generates the field), `isDefiningPoly_rel`,
+  `isDefiningPoly_unram`, `isDefiningPoly_tot`, `isLinkedPair_of_classes`.
+* `Enumeration.TameChecker`: the power test `tameOK` for a tame class (`e` prime to `p`,
+  binomials `x ^ e + p a`): one power `χ(a) = a ^ ((q - 1) / gcd(e, q - 1))` in the residue
+  field for each field, then comparisons. The residue field is used through an implementation
+  `ResImpl`.
+* `Enumeration.Tame`: `card_le_gcd_of_pow_eq`, `residue_pow_eq_of_pow_eq` (roots of
+  `η ^ e = v` in a discrete valuation ring with finite residue field); `twistBound_tame` and
+  `classBound_of_tameOK`: a list accepted by `tameOK`, on a sound implementation, has a
+  `ClassBound`; `classBound_of_tameOK_packed` for the packed numbers.
 * `Enumeration.Cases.QpEe`: the totally ramified extensions of degree `e` of `ℚ_p` of the LMFDB,
   with `sound` and `complete`; the kernel's computation is in `Enumeration.Cases.QpEe.Check`.
   Present: `Q2E2` (6 fields), `Q2E4` (48), `Q2E6` (30), `Q3E2` (2), `Q3E3` (9), `Q3E6` (51),
   `Q5E5` (25). The files are generated from the LMFDB by `Enumeration/tools/gen_case.py`.
 * `Enumeration.Cases.QpEeFf`: the same for a class with residue degree `f > 1`, generated by
   `Enumeration/tools/gen_rel.py`. Present: `Q2E2F2` (10 fields, a class of `(n, p) = (4, 2)`).
-* `Enumeration.Unram.Qp`: the LMFDB's unramified polynomials of `ℚ_p` and the kernel's
-  irreducibility tests, one file for each prime.
+  `Enumeration.Cases.QpEeFf.Link` holds the LMFDB's defining polynomials of the class, an
+  approximate root for each and the kernel's computation of `linksOK`; it is generated by
+  `Enumeration/tools/gen_link.py`. A tame class has files of the same names with the power test
+  in place of the trees, generated by `Enumeration/tools/gen_tame.py`, for any `f ≥ 1`. Present:
+  `Q3E2F2` (2 fields) and `Q3E4F1` (2 fields), the classes of `(n, p) = (4, 3)`.
+* `Enumeration.Unram.Qp.Check`: the LMFDB's unramified polynomials `nu f` of `ℚ_p`, the
+  inverses `inv f` for Rabin's test and the kernel's computation of `irredOK` on packed
+  numbers; `Enumeration.Unram.Qp`: `irred f`, the polynomial `nu f` is irreducible modulo `p`.
 * `Enumeration.Pairs.Qp`: for each degree `n` treated, the list `deg n` of all the extensions of
-  degree `n` of `ℚ_p` of the LMFDB and `complete n`, an `IsCompleteList p n (deg n)` for a prime
-  `n` and an `IsCompletePair p n (deg n)` for a composite `n`; the polynomials of a class are not
-  repeated.
+  degree `n` of `ℚ_p` of the LMFDB, class by class, and `complete n : IsCompletePair p n (deg n)`;
+  the list `coeffs n` of the LMFDB's defining polynomials and
+  `linked n : IsLinkedPair p (coeffs n) (deg n)`; for a prime `n` also `polys n` and
+  `completeList n : IsCompleteList p n (polys n)`. The polynomials of a class are not repeated.
 * `Enumeration.Pairs`: `table` and `table_complete : IsCompleteTable table`, one row for each
-  pair `(n, p)` of prime degree. Present: `(2, 2)` (7 fields), `(2, 3)` (3), `(3, 3)` (10),
-  `(5, 5)` (26); their polynomials are the LMFDB's defining polynomials (column `coeffs`). Of
-  composite degree: `(4, 2)` (59 fields), `Pairs.Q2.complete4`. These three kinds of files are
-  generated by `Enumeration/tools/gen_pairs.py`.
+  pair `(n, p)`. Present: `(2, 2)` (7 fields), `(2, 3)` (3), `(3, 3)` (10), `(4, 2)` (59),
+  `(4, 3)` (5), `(5, 5)` (26). `listTable` and `listTable_complete` for the four pairs of prime
+  degree. These three kinds of files are generated by `Enumeration/tools/gen_pairs.py`.
 
 ## Status (2026-11-20): IN PROGRESS
 
@@ -156,23 +198,41 @@ Proved, without `sorry` and with the axioms `propext`, `Classical.choice`, `Quot
 * a list of Eisenstein polynomials of degree `e` over `ℤ_p[ζ]`, `ζ` of degree `f` and unramified,
   that passes the checker with the twists by the conjugates of `ζ` represents every extension
   with ramification index `e` and residue degree `f` exactly once (`relComplete`);
-* the whole pairs `(n, p) = (2, 2), (2, 3), (3, 3), (5, 5)` (`table_complete`) and
-  `(n, p) = (4, 2)`, 59 fields in the classes `(e, f) = (1, 4), (2, 2), (4, 1)`
-  (`Pairs.Q2.complete4`).
+* the whole pairs `(n, p) = (2, 2), (2, 3), (3, 3), (4, 2), (4, 3), (5, 5)`, 110 fields, in one
+  table and with the LMFDB's integer coefficients, among them `x - p` for the unramified fields
+  (`table_complete`); `(4, 2)` has 59 fields in the classes `(e, f) = (1, 4), (2, 2), (4, 1)`;
+* one assembly for every class: `classOK` and root bounds (`ClassBound`) give completeness, and
+  the root bounds come from the trees (wild classes) or from the power test (tame classes).
+  `(4, 3)`, with two tame classes, is the first pair proved by the power test
+  (`Pairs.Q3.complete4`);
+* for each of the 105 fields of the five other pairs, the LMFDB's defining polynomial over `ℤ`
+  (column `coeffs`) defines the same fields as its entry (`Pairs.Qp.linked n`); only the 10
+  fields with `(e, f) = (2, 2)` of `(4, 2)` need a computation, one approximate root for each;
+* the tests that compute in the residue field (Rabin's test and the power test) depend only on
+  the specification `ResImpl.Sound`, and the packed numbers meet it (`packedRes_sound`).
+
+Checked on 2026-11-20 against the whole table `lf_fields` (1,393,286 rows): no polynomial
+`unram`, and no polynomial `eisen` with `e > 1`, has a negative coefficient, and every `eisen`
+with `e = 1` is `x - p`. So the generators refuse no row for its signs.
+
+`Enumeration/Checker.lean` is frozen since 2026-11-20 (the user's decision): a change to it
+repeats every kernel computation.
 
 Remaining obligations, in order:
 
-1. Review of the step `(n, p) = (4, 2)` by the user and the reviewer, and milestone text for the
-   roadmap. Nothing of this library is in `roadmap.md` or `current-milestone.md` yet.
-2. The statement. The pairs of prime degree are stated with `IsCompleteList` (one polynomial for
-   each field) and those of composite degree with `IsCompletePair` (an unramified and an
-   Eisenstein polynomial for each field); the user has asked for one adapted statement later.
-   The coefficients are natural numbers, so the entry of the unramified field of a composite
-   pair has `x + p` where the LMFDB has `x - p`.
-3. The LMFDB's absolute polynomials (column `coeffs`) for composite degrees: one root
-   certificate per field. Not costed.
-4. The pairs without wild class of large size (`.` and A in `nov-19.md`): the power test for the
-   tame classes, with packed arithmetic.
+1. Review of this checkpoint by the reviewer (`nov-20-review.md`). Nothing of this library is
+   in `roadmap.md` or `current-milestone.md`, by the user's decision of 2026-11-20.
+2. The pairs without wild class of large size (`.` and A in `nov-19.md`). Done: the power
+   test, the irreducibility test with given inverses, and the packed numbers, which the
+   generated files use for both. Measured in the kernel for `p = 199`, `f = 23`, the largest
+   unramified polynomial: `59` s and `13.3` GB with the first test on lists, `25` s and `7.2` GB
+   with given inverses on lists, `1.2` s and `0.8` GB on packed numbers (of which `0.9` s and
+   `0.8` GB are the start of Lean). Not done: the report of sizes and times before these pairs
+   are generated, and the generation.
+3. The LMFDB's defining polynomials (column `coeffs`) beyond `(n, p) = (4, 2)`: a future goal.
+   The approximate roots are found by a search that tries all `p ^ f` residues at each step,
+   and the test uses the precision of the class; both need work for larger classes.
+4. The pairs coded B in `nov-19.md` in the kernel, then C and D by `native_decide`.
 5. Scale. Done: the trie lookup. With the earlier lookup by filtering the list, one field of the
    class of `1544` polynomials of degree `8` over `ℚ_2` took `59` s and `12` GB in the kernel; in
    a scratch experiment with a trie it took about `1` s, and about `10` s per field on average.

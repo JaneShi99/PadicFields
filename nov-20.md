@@ -155,3 +155,56 @@ question 6, and run nothing before reporting to you.
 ## 8. Anything else
 
 **Your notes:**
+
+## Draft reply to Claude for user approval
+
+The choices below are proposed. Use this reply once I confirm it.
+
+**2 and 3. Use one entry table with signed coefficients.** Give every completed pair a row in a
+common table of `IsCompletePair` results. Preserve the existing prime-degree `IsCompleteList`
+theorems as additional results. The main theorem should use the actual integer coefficients
+from the LMFDB's `unram` and `eisen` columns. For example, the degree-one Eisenstein polynomial
+in the unramified quartic entry is `x − 2`. The checker can continue to use its existing
+representation where appropriate. Prove the connection to the signed statement wherever a
+different representation is used. Report any source rows the generator cannot express or
+verify as written.
+
+**4. Prove completeness in the `(ν, φ)` presentation first and pilot the link to `coeffs`.**
+Confirmed by the user. Use the unramified and Eisenstein polynomials for the intermediate
+completeness result. Pilot the row-by-row link on `(n, p) = (4, 2)`: show in Lean that the
+exact defining polynomial in the LMFDB's `coeffs` column gives a field ℚ₂-isomorphic to
+the field from the same row's `(ν, φ)` entry. Aim to cover all 59 rows in the pilot. Report
+the proof method, coverage, checking cost and any data worth retaining, such as row labels.
+Extending this link across the dataset is a future goal.
+
+**5a–d. Keep the stages as review checkpoints.** The recorded refactor status is READY FOR
+REVIEW. GPT acceptance has not been established here. Leave `roadmap.md` and
+`current-milestone.md` alone while that review is pending. Keep the agreed 1,058-pair enumeration
+target intact, with the existing stages as checkpoints. The `(4, 2)` proof for 59 entries is
+the first checkpoint. Its signed statement and table integration are IN PROGRESS. Once those
+are Lean-checked, Claude should write a short GPT review note covering the theorem statement,
+changed files, generator and checker connection, reported checks and axioms, and remaining
+work. The user handles commits.
+
+**6. Proposed order, subject to the existing review and scale-up gates.** Adapt the statement
+and generator, and check the five existing pairs, including `(4, 2)`. Run the quartic
+`coeffs` pilot and report it with the checkpoint for GPT review before scaling up. Next
+prove the shared packed irreducibility and tame power tests. Report expected output sizes
+and run times before bulk generation for the 1,027 `.` pairs and the three remaining A pairs
+`(6, 2)`, `(6, 3)` and `(7, 7)`. The 1,034 total for `.` and A includes the four A pairs
+already proved in some form. Freeze the checker before any long run. Ask before very large
+files or long computations and check in before starting C or D.
+
+**7a–c. Prioritize full D coverage via `native_decide`.** Confirmed by the user. Use whole
+ramification classes `(e, f)` as units of proof where useful. A class proved complete using
+the existing class mass formula can be reported as a partial result while other classes
+remain open. Prefer class proofs that can be reused in the full-pair theorem. In the D
+scale-up report, identify the proposed class split, estimated costs and trust assumptions
+before starting D runs. Track which classes are complete and which remain open. The
+enumeration stays IN PROGRESS until the full target is met.
+
+**Indivisible-milestone rule.** G4–G6 and their completion criteria are fixed. Adding,
+splitting, renaming, weakening or replacing a milestone requires my explicit approval.
+Helper work and checkpoint reviews can span sessions within the goal. Partial work stays
+IN PROGRESS. Claude implements and reports Lean checks. GPT reviews the proofs and roadmap
+before COMPLETE. The user handles commits.

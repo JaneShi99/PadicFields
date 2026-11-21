@@ -1,4 +1,5 @@
 import Enumeration.RelComplete
+import Enumeration.Unram.Q2
 import Enumeration.Cases.Q2E2F2.Check
 
 /-!
@@ -25,6 +26,10 @@ theorem check :
       (conjs.map (twist (grBase 2 6 Unram.Q2.nu2).ops)) trie listed 0 ws = true :=
   check0
 
+/-- The root bounds of the list: the leaves of the trees. -/
+theorem bound : ClassBound 2 6 Unram.Q2.nu2 conjs listed ws :=
+  classBound_of_checkTargets Unram.Q2.irred2 conjOK_conjs classOK_listed trieOK_listed check
+
 open Polynomial IntermediateField ValuativeRel in
 /-- The fields of the 10 listed polynomials have degree `4` and residue degree `2` over `ℚ_2`,
 at most the listed numbers of automorphisms, and are pairwise non-isomorphic. -/
@@ -37,8 +42,7 @@ theorem sound {t : ℕ} (ht : t < listed.length) {ζ x : SeparableClosure ℚ_[2
         (hζ' : aeval ζ' (nuPoly 2 Unram.Q2.nu2) = 0),
         aeval y (monicPoly (grι hζ') (listed.getD j [])) = 0 →
           IsEmpty (↥(relField ζ' y) ≃ₐ[ℚ_[2]] ↥(relField ζ x)) :=
-  relClass_sound (irreducible_of_irredOK Unram.Q2.irredOK_nu2) conjOK_conjs classOK_listed
-    trieOK_listed check ht hζ hx
+  relClass_sound Unram.Q2.irred2 conjOK_conjs classOK_listed bound ht hζ hx
 
 open Polynomial IntermediateField ValuativeRel in
 /-- **The extensions of `ℚ_2` with `e = 2` and `f = 2`.** Every extension of `ℚ_2` of degree
@@ -49,6 +53,6 @@ theorem complete (E : IntermediateField ℚ_[2] (SeparableClosure ℚ_[2]))
     ∃! t, t < listed.length ∧ ∃ (ζ x : SeparableClosure ℚ_[2])
       (hζ : aeval ζ (nuPoly 2 Unram.Q2.nu2) = 0),
       aeval x (monicPoly (grι hζ) (listed.getD t [])) = 0 ∧ E = relField ζ x :=
-  relComplete Unram.Q2.irredOK_nu2 conjOK_conjs classOK_listed trieOK_listed check E hE
+  relComplete Unram.Q2.irred2 conjOK_conjs classOK_listed bound E hE
 
 end Enumeration.Q2E2F2

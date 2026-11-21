@@ -79,7 +79,7 @@ end Tot
 
 section Prime
 
-variable (hn : n.Prime) (hirr : irredOK p nuR = true) (hnu : nuR.length = n)
+variable (hn : n.Prime) (hirr : Irreducible (nuBar p nuR)) (hnu : nuR.length = n)
   (hclass : classOK (natBase p c) p 1 c n listed ws = true)
   (htrie : trieOK (natBase p c) c n listed trie = true)
   (hcheck : checkTargets (natBase p c) c n fuel [id] trie listed 0 ws = true)
@@ -94,7 +94,7 @@ theorem finrank_adjoin_prime {i : ℕ} (hi : i < (nuR.reverse :: listed).length)
   rcases i with _ | t
   · rw [List.getD_cons_zero] at hx
     rw [← hnu]
-    exact finrank_adjoin_zeta (irreducible_of_irredOK hirr) hx
+    exact finrank_adjoin_zeta hirr hx
   · rw [List.getD_cons_succ] at hx
     exact (class_sound hclass htrie hcheck (by simpa using hi) hx).1
 
@@ -119,18 +119,17 @@ theorem index_eq_of_adjoin_eq {i j : ℕ} (hi : i < (nuR.reverse :: listed).leng
     (hx : aeval x (monicPoly (natι p) ((nuR.reverse :: listed).getD i [])) = 0)
     (hy : aeval y (monicPoly (natι p) ((nuR.reverse :: listed).getD j [])) = 0)
     (h : ℚ_[p]⟮x⟯ = ℚ_[p]⟮y⟯) : i = j := by
-  have hirr' := irreducible_of_irredOK hirr
   rcases i with _ | t <;> rcases j with _ | s
   · rfl
   · -- residue degrees `n` and `1`
     rw [List.getD_cons_zero] at hx
     rw [List.getD_cons_succ] at hy
-    have hfx := inertiaDeg_adjoin_zeta hirr' hx
+    have hfx := inertiaDeg_adjoin_zeta hirr hx
     rw [h, inertiaDeg_adjoin_listed hclass htrie hcheck (by simpa using hj) hy, hnu] at hfx
     exact absurd hfx.symm hn.one_lt.ne'
   · rw [List.getD_cons_succ] at hx
     rw [List.getD_cons_zero] at hy
-    have hfy := inertiaDeg_adjoin_zeta hirr' hy
+    have hfy := inertiaDeg_adjoin_zeta hirr hy
     rw [← h, inertiaDeg_adjoin_listed hclass htrie hcheck (by simpa using hi) hx, hnu] at hfy
     exact absurd hfy.symm hn.one_lt.ne'
   · rw [List.getD_cons_succ] at hx hy
@@ -140,14 +139,13 @@ theorem index_eq_of_adjoin_eq {i j : ℕ} (hi : i < (nuR.reverse :: listed).leng
       hts' y hy).false (IntermediateField.equivOfEq h.symm)
 
 /-- **The extensions of prime degree.** Let `n` be prime, `ν` a monic polynomial of degree `n`
-accepted by `irredOK`, and `listed` a list of Eisenstein polynomials of degree `n` accepted by the
+irreducible modulo `p`, and `listed` a list of Eisenstein polynomials of degree `n` accepted by the
 checker. Then every extension of `ℚ_[p]` of degree `n` inside the separable closure is generated
 by a root of exactly one polynomial of the list `nuR.reverse :: listed`. -/
 theorem complete_prime (E : IntermediateField ℚ_[p] (SeparableClosure ℚ_[p]))
     (hE : Module.finrank ℚ_[p] E = n) :
     ∃! i, i < (nuR.reverse :: listed).length ∧ ∃ x : SeparableClosure ℚ_[p],
       aeval x (monicPoly (natι p) ((nuR.reverse :: listed).getD i [])) = 0 ∧ E = ℚ_[p]⟮x⟯ := by
-  have hirr' := irreducible_of_irredOK hirr
   have : FiniteDimensional ℚ_[p] ↥E := Module.finite_of_finrank_pos (by rw [hE]; exact hn.pos)
   have hef := ramificationIdx_mul_inertiaDeg E
   rw [hE] at hef
@@ -163,9 +161,9 @@ theorem complete_prime (E : IntermediateField ℚ_[p] (SeparableClosure ℚ_[p])
         (adjoin_simple_le_iff.2 (σ.symm _).2) ?_).symm
       rw [finrank_adjoin hok hx, hE]
     · -- residue degree `n`: the unramified extension
-      obtain ⟨ζ, hζ⟩ := exists_root_nuPoly hirr'
+      obtain ⟨ζ, hζ⟩ := exists_root_nuPoly hirr
       exact ⟨0, by simp, ζ, by rw [List.getD_cons_zero]; exact hζ,
-        eq_adjoin_zeta_of_mem_partition hirr' hζ ⟨by rw [one_mul, hnu]; exact hE, by rw [hnu, hf]⟩⟩
+        eq_adjoin_zeta_of_mem_partition hirr hζ ⟨by rw [one_mul, hnu]; exact hE, by rw [hnu, hf]⟩⟩
   obtain ⟨i, hi, x, hx, rfl⟩ := hex
   refine ⟨i, ⟨hi, x, hx, rfl⟩, ?_⟩
   rintro j ⟨hj, y, hy, hEy⟩

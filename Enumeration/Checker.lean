@@ -42,6 +42,12 @@ of `1, X, …, X ^ (e - 1)`. Let `φ` be Eisenstein, `B` the ring of integers of
 A `ℚ_p`-isomorphism between two of the fields induces an automorphism of `U`. So the tree of a
 field is walked once for each automorphism of `U`, starting from the polynomial `φ` with that
 automorphism applied to its coefficients (`checkTarget`, argument `twists`).
+
+## Frozen
+
+This file is frozen since 2026-11-20, by the user's decision: every file of data imports it, so
+a change here makes the kernel repeat all their computations. New tests go in files of their
+own, as `Enumeration.TameChecker` and `Enumeration.LinkChecker` do.
 -/
 
 namespace Enumeration
@@ -534,26 +540,101 @@ def conjOK (p c : Nat) (nuR : List Nat) (conjs : List (List Nat)) : Bool :=
   nuR.all (· < p ^ c) && conjs.length == nuR.length &&
     conjs.all (fun s => Bs.ok s && Bs.ops.isZero (evalNu Bs.ops nuR s)) && pairwiseDistinct Bs conjs
 
+/-! ### The residue field `𝔽_p[t] / (ν)`
+
+The tests that compute in the residue field of the base (that `ν` is irreducible, and the power
+test of the tame classes) use it through an implementation, so that they run on lists of
+coefficients or on any faster representation with the same specification
+(`ResImpl.Sound` in `Enumeration/Irreducible.lean`). -/
+
+/-- An implementation of the field `𝔽_p[t] / (ν)`: the ring operations on some type of codes,
+and the passage from and to the list of the coefficients of `t ^ (f - 1), …, 1`. -/
+structure ResImpl (τ : Type) where
+  ops : Ops τ
+  /-- the element with the given coefficients (any natural numbers) -/
+  ofList : List Nat → τ
+  /-- the coefficients, reduced modulo `p` -/
+  toList : τ → List Nat
+
+/-- The implementation by lists of coefficients. -/
+def listRes (p : Nat) (nuR : List Nat) : ResImpl (List Nat) where
+  ops := (natOps p).ext (nuR.map (· % p))
+  ofList l := l.map (· % p)
+  toList l := l
+
+/-! Packed numbers: the element `∑ aᵢ tⁱ` of `𝔽_p[t] / (ν)`, `aᵢ < p`, is the natural number
+`∑ aᵢ Bⁱ` for a base `B > 2 f p ^ 2`. The product of two elements is then one product of natural
+numbers, in which no coefficient reaches `B`, followed by the reduction modulo `ν` and modulo
+`p`. The kernel multiplies natural numbers in one step, so this is much faster than lists. -/
+
+/-- The base of the packed numbers: a power of `2` above `2 f p ^ 2`. -/
+def packBase (p f : Nat) : Nat := 2 ^ (Nat.log2 (2 * f * p * p) + 1)
+
+/-- Remove the coefficients of `t ^ (f + n - 1), …, t ^ f`, replacing `t ^ f` by `-ν`, whose
+packed number is `negNu`. -/
+def packReduce (p f B negNu : Nat) : Nat → Nat → Nat
+  | 0, z => z
+  | n + 1, z =>
+    let d := z / B ^ (f + n)
+    packReduce p f B negNu n (z - d * B ^ (f + n) + d % p * negNu * B ^ n)
+
+/-- Reduce the `n` lowest coefficients modulo `p`, and drop the others. -/
+def packNorm (p B : Nat) : Nat → Nat → Nat
+  | 0, _ => 0
+  | n + 1, z => z % B % p + B * packNorm p B n (z / B)
+
+/-- The packed number of a list of coefficients (highest first), reduced modulo `p`. -/
+def packList (p B : Nat) : List Nat → Nat → Nat
+  | [], acc => acc
+  | a :: l, acc => packList p B l (acc * B + a % p)
+
+/-- The `n` lowest coefficients of a packed number, highest first. -/
+def unpackList (B : Nat) : Nat → Nat → List Nat → List Nat
+  | 0, _, acc => acc
+  | n + 1, z, acc => unpackList B n (z / B) (z % B :: acc)
+
+/-- The implementation by packed numbers. -/
+def packedRes (p : Nat) (nuR : List Nat) : ResImpl Nat :=
+  let f := nuR.length
+  let B := packBase p f
+  let negNu := packList p B (nuR.map fun a => p - a % p) 0
+  { ops :=
+      { zero := 0
+        one := 1
+        add := fun a b => packNorm p B f (a + b)
+        sub := fun a b => packNorm p B f (a + (p - 1) * b)
+        mul := fun a b => packNorm p B f (packReduce p f B negNu (f - 1) (a * b))
+        nsmul := fun n a => packNorm p B f (n % p * a)
+        isZero := fun a => a == 0 }
+    ofList := fun l => packList p B l 0
+    toList := fun z => unpackList B f z [] }
+
 /-- The code of `t` in `R[t] / (ν)`, `ν` of degree `f ≥ 1`. -/
 def tCode (R : Ops Nat) (nuR : List Nat) : List Nat :=
   mulX R nuR (oneVec R nuR.length)
 
-/-- `[t, t ^ p, …, t ^ (p ^ n)]` in `𝔽_p[t] / (ν)`. -/
-def frobList (G : Ops (List Nat)) (p : Nat) : Nat → List Nat → List (List Nat)
+/-- `[x, x ^ p, …, x ^ (p ^ n)]`. -/
+def frobList (G : Ops σ) (p : Nat) : Nat → σ → List σ
   | 0, x => [x]
   | n + 1, x => x :: frobList G p n (npow G x p)
 
+variable {τ : Type}
+
+/-- Is `h = (d, v)` with `d < f` and `v` the list of the inverse of `t ^ (p ^ d) - t`? Here `fr`
+is the list of the `t ^ (p ^ k)`. -/
+def invOK (I : ResImpl τ) (f : Nat) (t : τ) (fr : List τ) (h : Nat × List Nat) : Bool :=
+  h.1 < f && h.2.length == f &&
+    I.ops.isZero (I.ops.sub
+      (I.ops.mul (I.ops.sub (fr.getD h.1 I.ops.zero) t) (I.ofList h.2)) I.ops.one)
+
 /-- **`ν` is irreducible modulo `p`** (Rabin's test): in `𝔽_p[t] / (ν)`, `t ^ (p ^ f) = t`, and
-`t ^ (p ^ d) - t` is invertible for every proper divisor `d` of `f`. -/
-def irredOK (p : Nat) (nuR : List Nat) : Bool :=
+every proper divisor of `f` divides some `d < f` for which `t ^ (p ^ d) - t` is invertible.
+`invs` lists such `d`, each with the inverse, which the test only has to multiply. -/
+def irredOK (I : ResImpl τ) (p : Nat) (nuR : List Nat) (invs : List (Nat × List Nat)) : Bool :=
   let f := nuR.length
-  let G := (natOps p).ext (nuR.map (· % p))
-  let t := tCode (natOps p) (nuR.map (· % p))
-  let fr := frobList G p f t
-  1 ≤ f && G.isZero (G.sub (fr.getD f []) t) &&
-    (List.range f).all fun d =>
-      d == 0 || f % d != 0 ||
-        (let u := G.sub (fr.getD d []) t
-         G.isZero (G.sub (G.mul u (npow G u (p ^ f - 2))) G.one))
+  let t := I.ofList (tCode (natOps p) (nuR.map (· % p)))
+  let fr := frobList I.ops p f t
+  1 ≤ f && I.ops.isZero (I.ops.sub (fr.getD f I.ops.zero) t) && invs.all (invOK I f t fr) &&
+    (List.range f).all fun d => d == 0 || f % d != 0 || invs.any fun h => h.1 % d == 0
 
 end Enumeration

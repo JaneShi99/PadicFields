@@ -4,7 +4,7 @@ import Enumeration.Complete
 /-!
 # Completeness of a class with residue degree `f > 1`
 
-Let `ν` of degree `f` be accepted by `irredOK`, with conjugates accepted by `conjOK`, and let a
+Let `ν` of degree `f` be irreducible modulo `p`, with conjugates accepted by `conjOK`, and let a
 list of Eisenstein polynomials of degree `e` over `ℤ_p[ζ]` pass `classOK` and `checkTargets` for
 the twists by the conjugates, with a trie accepted by `trieOK`.
 
@@ -78,23 +78,21 @@ theorem relRoot_map {L : IntermediateField ℚ_[p] (SeparableClosure ℚ_[p])}
 
 section Complete
 
-variable {fuel : ℕ} {listed : List (List (List ℕ))} {ws : List ℕ} {trie : Trie (List ℕ)}
-  {conjs : List (List ℕ)}
+variable {listed : List (List (List ℕ))} {ws : List ℕ} {conjs : List (List ℕ)}
 
 set_option synthInstance.maxHeartbeats 400000 in
 -- Instance search in the `integralClosure` subtype is expensive.
 set_option maxHeartbeats 4000000 in
 -- Same reason, in a long proof.
-/-- **Completeness of a class with residue degree `f`.** If `ν`, its conjugates and the list
-`listed` of Eisenstein polynomials of degree `e` over `ℤ_p[ζ]`, with claimed automorphism counts
-`ws`, pass the checker, then every extension of `ℚ_[p]` of degree `e f` and residue degree `f`
-inside the separable closure is `ℚ_[p]⟮ζ, x⟯` for a root `ζ` of `ν` and a root `x` of exactly one
-listed polynomial. -/
-theorem relComplete (hirr : irredOK p nuR = true) (hconj : conjOK p c nuR conjs = true)
+/-- **Completeness of a class with residue degree `f`.** If `ν` and its conjugates pass the
+checker, and the list `listed` of Eisenstein polynomials of degree `e` over `ℤ_p[ζ]`, with
+claimed automorphism counts `ws`, passes `classOK` and has root bounds (`ClassBound`, from the
+trees or from the power test), then every extension of `ℚ_[p]` of degree `e f` and residue
+degree `f` inside the separable closure is `ℚ_[p]⟮ζ, x⟯` for a root `ζ` of `ν` and a root `x` of
+exactly one listed polynomial. -/
+theorem relComplete (hirr : Irreducible (nuBar p nuR)) (hconj : conjOK p c nuR conjs = true)
     (hclass : classOK (grBase p c nuR) (p ^ nuR.length) nuR.length c e listed ws = true)
-    (htrie : trieOK (grBase p c nuR) c e listed trie = true)
-    (hcheck : checkTargets (grBase p c nuR) c e fuel (conjs.map (twist (grBase p c nuR).ops))
-      trie listed 0 ws = true)
+    (hb : ClassBound p c nuR conjs listed ws)
     (E : IntermediateField ℚ_[p] (SeparableClosure ℚ_[p]))
     (hE : E ∈ partition ℚ_[p] e nuR.length) :
     ∃! t, t < listed.length ∧ ∃ (ζ x : SeparableClosure ℚ_[p])
@@ -102,8 +100,7 @@ theorem relComplete (hirr : irredOK p nuR = true) (hconj : conjOK p c nuR conjs 
       aeval x (monicPoly (grι hζ) (listed.getD t [])) = 0 ∧ E = relField ζ x := by
   classical
   have hp := (Fact.out : p.Prime)
-  have hirr' := irreducible_of_irredOK hirr
-  have hf := length_pos_of_irreducible hirr'
+  have hf := length_pos_of_irreducible hirr
   have : NeZero nuR.length := ⟨hf.ne'⟩
   have he : 0 < e := lt_of_lt_of_le two_pos (classOK_two_le hclass)
   have hnu := nu_lt_of_conjOK hconj
@@ -111,7 +108,7 @@ theorem relComplete (hirr : irredOK p nuR = true) (hconj : conjOK p c nuR conjs 
       polyOK (grBase p c nuR) c e (listed.getD j []) = true := fun j hj => classOK_polyOK hclass hj
   have hlen := classOK_length hclass
   -- chosen roots
-  obtain ⟨ζ₀, hζ₀⟩ := exists_root_nuPoly hirr'
+  obtain ⟨ζ₀, hζ₀⟩ := exists_root_nuPoly hirr
   have hex : ∀ t, ∃ x : SeparableClosure ℚ_[p], t < listed.length →
       aeval x (monicPoly (grι hζ₀) (listed.getD t [])) = 0 := by
     intro t
@@ -122,7 +119,7 @@ theorem relComplete (hirr : irredOK p nuR = true) (hconj : conjOK p c nuR conjs 
     · exact ⟨0, fun h => absurd h ht⟩
   choose xs hxs using hex
   have hsound := fun t (ht : t < listed.length) =>
-    relClass_sound hirr' hconj hclass htrie hcheck ht hζ₀ (hxs t ht)
+    relClass_sound hirr hconj hclass hb ht hζ₀ (hxs t ht)
   -- isomorphic fields of listed polynomials come from the same polynomial
   have hinj : ∀ t < listed.length, ∀ s < listed.length,
       Nonempty (↥(relField ζ₀ (xs t)) ≃ₐ[ℚ_[p]] ↥(relField ζ₀ (xs s))) → t = s := by
@@ -162,7 +159,7 @@ theorem relComplete (hirr : irredOK p nuR = true) (hconj : conjOK p c nuR conjs 
     refine Finset.sum_le_sum fun t ht => ?_
     rw [Finset.mem_range] at ht
     have hw := (hsound t ht).2.1
-    have hd := d_relField_le he hnu hirr' hζ₀ (hlisted t ht) (hxs t ht)
+    have hd := d_relField_le he hnu hirr hζ₀ (hlisted t ht) (hxs t ht)
     have hDt : (listed.map (discExp (grBase p c nuR) c e)).getD t 0 =
         discExp (grBase p c nuR) c e (listed.getD t []) := by
       rw [getD_of_lt _ _ (by simpa using ht), List.getElem_map, ← getD_of_lt _ [] ht]
@@ -196,7 +193,7 @@ theorem relComplete (hirr : irredOK p nuR = true) (hconj : conjOK p c nuR conjs 
         exact (σ.symm (zetaRel ζ₀ (xs t))).2
       · rw [Set.mem_singleton_iff.1 hv]
         exact (σ.symm (xRel ζ₀ (xs t))).2
-    · rw [(mem_partition_relField he hnu hirr' hζ (hlisted t ht) hx).1, hE.1]
+    · rw [(mem_partition_relField he hnu hirr hζ (hlisted t ht) hx).1, hE.1]
   refine ⟨t, ⟨ht, ζ, x, hζ, hx, hEeq⟩, ?_⟩
   rintro s ⟨hs, ζ', x', hζ', hx', hE'⟩
   by_contra hst
