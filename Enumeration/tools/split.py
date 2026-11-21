@@ -1,0 +1,96 @@
+"""The trees of a class in pieces: shared by `gen_case.py` and `gen_rel.py` (option `--budget`).
+
+The plans (where the trees are cut, and the nodes at the cuts) are found by running the
+checker's own functions as compiled code (`Enumeration/SplitPlan.lean`). Lean trusts none of it:
+the kernel recomputes every piece (`Enumeration/SplitChecker.lean`), and
+`Enumeration.checkTargets_of_plan` turns the pieces into the checker's verdict on the field.
+"""
+import os
+import subprocess
+import tempfile
+
+REPO = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
+
+
+def wrap_words(text, width=100, indent="  "):
+    """Break a line at spaces, the continuation lines indented."""
+    words = text.split(" ")
+    lines, cur = [], words[0]
+    for w in words[1:]:
+        if len(cur) + 1 + len(w) > width:
+            lines.append(cur)
+            cur = indent + w
+        else:
+            cur += " " + w
+    return lines + [cur]
+
+
+def run_planner(imports, data, base, c, e, twists, budget, count):
+    """Run `printPlans` on a class. `data` is the Lean text that defines `listed` and `trie`
+    (and what they need); `imports` are the modules it needs. Returns, for each field, the
+    number of pieces and the plan as a Lean term."""
+    subprocess.run(["lake", "build", "Enumeration.SplitPlan"] + imports, cwd=REPO, check=True,
+                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    src = ["import Enumeration.SplitPlan"] + ["import " + m for m in imports]
+    src += ["namespace Enumeration.Planning"] + data
+    src += ["#eval printPlans (%s) %d %d %s trie listed %d" % (base, c, e, twists, budget),
+            "end Enumeration.Planning"]
+    with tempfile.TemporaryDirectory() as d:
+        path = os.path.join(d, "Planning.lean")
+        open(path, "w").write("\n".join(src) + "\n")
+        res = subprocess.run(["lake", "env", "lean", path], cwd=REPO, capture_output=True, text=True)
+    plans = {}
+    for line in res.stdout.splitlines():
+        if line.startswith("PLAN "):
+            _, t, pieces, _, text = line.split(" ", 4)
+            plans[int(t)] = (int(pieces), text)
+        elif line.startswith("FAIL "):
+            raise SystemExit("no plan for the field number " + line.split()[1])
+    if sorted(plans) != list(range(count)):
+        raise SystemExit("the planner failed:\n" + res.stdout[-2000:] + res.stderr[-2000:])
+    return plans
+
+
+def check_lines(base, c, e, fuel, twists, sigma, plans, ws):
+    """The part of `Check.lean` that replaces the theorems `check k`."""
+    if " " in sigma:
+        sigma = "(%s)" % sigma
+    out = ["/-- The piece number `i` of the plan `plan` for the trees of the field number `t`. -/",
+           "def cutOK (t : Nat) (plan : List (Level %s)) (i : Nat) : Bool :=" % sigma,
+           "  pieceOK (%s) %d %d (pascalRows %d [1]) trie t" % (base, c, e, e),
+           "    (treeRoots (%s) %d %s (listed.getD t [])) plan i" % (base, e, twists),
+           "",
+           "/-- The bookkeeping of the plan `plan` for the field number `t`, with `w` automorphisms and",
+           "`n` pieces. -/",
+           "def planFits (t : Nat) (plan : List (Level %s)) (w n : Nat) : Bool :=" % sigma,
+           "  planOK (treeRoots (%s) %d %s (listed.getD t [])) plan %d w n" % (base, e, twists, fuel),
+           ""]
+    for t in range(len(ws)):
+        pieces, text = plans[t]
+        out += wrap_words("def plan%d : List (Level %s) := %s" % (t, sigma, text))
+        out += ["theorem plan%d_fits : planFits %d plan%d %d %d = true := by decide +kernel"
+                % (t, t, t, ws[t], pieces)]
+        for i in range(pieces):
+            out += ["theorem cut%d_%d : cutOK %d plan%d %d = true := by decide +kernel" % (t, i, t, t, i)]
+        out.append("")
+    return out
+
+
+def statement_lines(base, c, e, fuel, twists, plans, ws):
+    """The theorems `check t` of the statement file, one for each field, from its pieces."""
+    out = []
+    for t in range(len(ws)):
+        pieces = plans[t][0]
+        head = "theorem check%d :" % t
+        stmt = "checkTargets (%s) %d %d %d %s trie listed %d [%d] = true :=" % (
+            base, c, e, fuel, twists, t, ws[t])
+        if len(head) + 1 + len(stmt) <= 100:
+            out.append(head + " " + stmt)
+        else:
+            out += [head] + wrap_words("    " + stmt, indent="      ")
+        chain = "(AllBelow.zero (P := fun i => cutOK %d plan%d i = true)" % (t, t)
+        chain += "".join(" |>.succ cut%d_%d" % (t, i) for i in range(pieces)) + ")"
+        out += ["  checkTargets_of_plan plan%d_fits" % t]
+        out += wrap_words("    " + chain, indent="      ")
+    out.append("")
+    return out

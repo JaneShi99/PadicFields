@@ -1,0 +1,92 @@
+import Enumeration.SplitChecker
+
+/-!
+# Plans for the trees in pieces: an untrusted tool
+
+`Enumeration/SplitChecker.lean` checks a tree in pieces, given a plan: where to cut, and the
+nodes at the cuts. This file finds such plans, by running the checker's own functions as
+compiled code. It proves nothing and no proof depends on it: a wrong plan makes a kernel check
+fail. The class generators (`Enumeration/tools/gen_case.py`, `gen_rel.py`, option `--budget`)
+run `printPlans` and copy what it prints.
+
+* `costTop`: the number of nodes that `exploreTop` visits.
+* `planLevels`: the levels of a plan. A level explores its nodes as deep as the costliest of
+  them allows within the budget (at least one step), and groups consecutive nodes into slices
+  of at most that cost.
+* `printPlans`: the plan of every field of a class, as Lean text.
+-/
+
+namespace Enumeration
+
+variable {σ : Type}
+
+/-- The number of nodes that `exploreTop` visits. -/
+def costTop (Bs : Base σ) (c e : Nat) (rows : List (List Nat)) (trie : Trie σ) (self : Nat) :
+    Nat → Nat → List σ → Nat
+  | 0, _, _ => 1
+  | d + 1, m, chi =>
+    match stopAt Bs c e rows trie self m chi with
+    | some _ => 1
+    | none =>
+      1 + (Bs.reps.map fun gamma =>
+        match child Bs c e chi m gamma with
+        | none => 0
+        | some chi' => costTop Bs c e rows trie self d (m + 1) chi').sum
+
+/-- Consecutive groups of total cost at most `budget` (a group has at least one element). -/
+def groupByCost (budget : Nat) : List Nat → Nat → Nat → List Nat
+  | [], k, _ => if k = 0 then [] else [k]
+  | x :: xs, k, acc =>
+    if k = 0 ∨ acc + x ≤ budget then groupByCost budget xs (k + 1) (acc + x)
+    else k :: groupByCost budget xs 1 x
+
+/-- The slices of a level: each with its number of nodes, its number of leaves and the nodes it
+leaves. -/
+def planSlices (Bs : Base σ) (c e : Nat) (rows : List (List Nat)) (trie : Trie σ) (self d : Nat) :
+    List Nat → List (Nat × List σ) → Option (List (Nat × Nat × Nat) × List (Nat × List σ))
+  | [], _ => some ([], [])
+  | k :: ks, nodes =>
+    match exploreTops Bs c e rows trie self d (nodes.take k),
+      planSlices Bs c e rows trie self d ks (nodes.drop k) with
+    | some (cnt, F), some (sl, next) => some ((k, cnt, F.length) :: sl, F ++ next)
+    | _, _ => none
+
+/-- The levels of a plan for the trees below `nodes`. The first level may have depth `0` (it
+then only sorts out the nodes at which `explore` stops); the others have depth at least `1`. -/
+partial def planLevels (Bs : Base σ) (c e : Nat) (rows : List (List Nat)) (trie : Trie σ)
+    (self budget : Nat) (first : Bool) (nodes : List (Nat × List σ)) : Option (List (Level σ)) :=
+  if nodes.isEmpty then some []
+  else
+    let cost := fun d => (nodes.map fun n => costTop Bs c e rows trie self d n.1 n.2)
+    let maxCost := fun d => (cost d).foldl max 0
+    let rec pick (d : Nat) : Nat :=
+      if d ≥ 64 then d
+      else if maxCost (d + 1) ≤ budget ∧ (cost (d + 1)).sum > (cost d).sum then pick (d + 1)
+      else d
+    let d := if first then pick 0 else pick 1
+    match planSlices Bs c e rows trie self d (groupByCost budget (cost d) 0 0) nodes with
+    | none => none
+    | some (sl, next) =>
+      match planLevels Bs c e rows trie self budget false next with
+      | none => none
+      | some Ls => some (⟨d, sl, next⟩ :: Ls)
+
+/-- The plan of a level as Lean text. -/
+def levelText [ToString σ] (L : Level σ) : String :=
+  let slices := ", ".intercalate (L.slices.map fun x => s!"({x.1}, {x.2.1}, {x.2.2})")
+  s!"⟨{L.d}, [{slices}], {L.next}⟩"
+
+/-- Print, for each field `t` of the class, a line `PLAN t pieces levels text`, where `text` is
+the plan as a Lean term; or `FAIL t` if no plan is found. -/
+def printPlans [ToString σ] (Bs : Base σ) (c e : Nat) (twists : List (σ → σ)) (trie : Trie σ)
+    (listed : List (List σ)) (budget : Nat) : IO Unit := do
+  for t in List.range listed.length do
+    let roots := treeRoots Bs e twists (listed.getD t [])
+    match planLevels Bs c e (pascalRows e [1]) trie t budget true roots with
+    | none => IO.println s!"FAIL {t}"
+    | some plan =>
+      let pieces := (plan.map (·.slices.length)).sum
+      let text := ", ".intercalate (plan.map levelText)
+      IO.println s!"PLAN {t} {pieces} {plan.length} [{text}]"
+
+end Enumeration

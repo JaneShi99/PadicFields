@@ -648,3 +648,51 @@ field of (7, 7). The tame data is 1.5 MB, not "under 1 MB".
 
 **Not done.** (7, 7) and the 24 pairs coded B, C, D. The link to `coeffs` for the 578 pairs
 with a tame class with e, f > 1.
+
+## 18. Trees in pieces, and (7, 7): 21 November, later
+
+Decided by the user on 21 November: build the split of a single field's check.
+
+**Why one field was too much [measured].** The trees are small: by running the checker as
+compiled code, the 49 fields of (7, 7) class (7, 1) have 48 to 503 nodes each, and all 49 are
+evaluated in 4 seconds. The kernel's cost per node grows with the depth, because a node's
+polynomial is a pending computation on its parent's. Started from a written-out polynomial, a
+piece of 36 nodes takes 5 s and 1.7 GB.
+
+**The method [proved].** The trees of a field are cut into levels. The nodes at each cut are
+data in the file, and every piece starts from them.
+
+- `Enumeration/SplitChecker.lean` (130 lines): `exploreTop`, the tree cut at a depth; `pieceOK`,
+  one piece; `planOK`, the bookkeeping.
+- `Enumeration/Split.lean` (431 lines): `checkTargets_of_plan`. A plan whose bookkeeping is
+  right and whose pieces all hold gives the checker's own verdict (`checkTargets`) on the
+  field. So nothing downstream changes, and `Enumeration/Checker.lean` stays frozen.
+- `Enumeration/SplitPlan.lean`: finds the plans by running the checker as compiled code.
+  Untrusted: a wrong plan fails in the kernel. Not imported by the library.
+- Generators: `gen_case.py` and `gen_rel.py`, option `--budget N` (nodes per piece).
+
+**[measured]** Kernel, budget 40:
+
+| Class | Fields | Pieces | Time | Peak memory | Before |
+|---|---|---|---|---|---|
+| (7, 7) class (7, 1) | 49 | 243 | 626 s | 2.1 GB | over 13 GB for one field, stopped |
+| (6, 3) class (3, 2) | 21 | 65 | 139 s | 1.8 GB | 139–163 s, 6.4 GB |
+| (6, 2) class (2, 3) | 14 | 24 | 40 s | 1.4 GB | 43 s, 5.8 GB |
+
+Planning takes 34 s for (7, 7), 9 s for (6, 3) class (3, 2), 3 s for (6, 2) class (2, 3).
+Memory falls by a factor of 3.5 to 4 or more; time is unchanged where the old check finished.
+
+**[proved]** (n, p) = (7, 7) is complete. `table_complete`: 1,034 pairs, 8,117 fields.
+`listTable_complete`: 5 pairs of prime degree, 96 fields.
+
+**Checks.** `lake build Enumeration`: 9,198 jobs. Standard axioms for `checkTargets_of_plan`,
+`table_complete`, `Pairs.Q7.complete7`. Counts by evaluation: 1,034 rows, 1,034 distinct pairs,
+8,117 fields. Negative tests of the pieces, all rejected: wrong automorphism count, wrong number
+of pieces, last level dropped, a node at a cut left out, a wrong coefficient in a node, a slice
+that does not take all the roots, the plan of another field, a leaf count moved between
+pieces.
+
+**What this changes for the 24 pairs left.** Memory per field is no longer the obstacle. Not
+known: the kernel time of the B classes when cut (about 0.1 s per node here, for e = 7), and
+the planner's time on classes with thousands of fields. The node counts can be had quickly by
+the compiled checker, so the estimates of section 6 can be replaced by counts.

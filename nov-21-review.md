@@ -84,3 +84,24 @@ specification `ResImpl.Sound` that the tests' proofs use. The generated files co
 - **`Checker.lean` is frozen** (20 November). New tests go in files of their own.
 - **Memory:** a tree check needs up to 6.4 GB; build with `LEAN_NUM_THREADS=2` on 16 GB.
 - **C and D** pairs: `native_decide`, by whole classes, after checking in with the user.
+
+## 7. Addendum: trees in pieces, and (7, 7)
+
+Added later on 21 November; details in `nov-19.md`, section 18.
+
+- **New theorem to review:** `Enumeration.checkTargets_of_plan` (`Enumeration/Split.lean`). It
+  says that a plan accepted by `planOK`, all of whose pieces pass `pieceOK`
+  (`Enumeration/SplitChecker.lean`), implies `checkTargets` for that field. It is a statement
+  about the checker's functions only; no field theory is involved, and every theorem that
+  consumed `checkTargets` is unchanged.
+- **Why:** one field of (7, 7) class (7, 1) needs over 13 GB as a single kernel computation.
+  Cut into 15 pieces that start from written-out polynomials, it needs 2 GB.
+- **Trust:** the plans come from `Enumeration/SplitPlan.lean`, which runs the checker as
+  compiled code. Nothing depends on it; the kernel recomputes every piece and compares it with
+  the plan.
+- **Coverage now:** 1,034 pairs, 8,117 fields; (7, 7) is included. The classes (7, 1) of ℚ_7,
+  (3, 2) of ℚ_3 and (2, 3) of ℚ_2 are checked in pieces. Sections 1 and 6 above still say
+  1,033 pairs and list (7, 7) as missing.
+- **Checks:** `lake build Enumeration` succeeds (9,198 jobs); standard axioms for
+  `checkTargets_of_plan`, `table_complete`, `Pairs.Q7.complete7`; eight negative tests of the
+  pieces rejected.

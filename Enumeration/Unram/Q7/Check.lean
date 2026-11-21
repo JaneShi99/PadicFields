@@ -74,6 +74,12 @@ def conj6 : List (List Nat) := [[0, 0, 0, 0, 1, 0], [34, 9, 38, 36, 18, 42], [42
   36], [4, 28, 13, 19, 11, 34], [24, 19, 21, 33, 30, 38], [43, 37, 0, 41, 42, 46]]
 theorem conjOK_nu6 : conjOK 7 2 nu6 conj6 = true := by decide +kernel
 
+/-- `t^7 + 6*t + 4`, LMFDB label `7.7.1.0a1.1`. -/
+def nu7 : List Nat := [0, 0, 0, 0, 0, 6, 4]
+def inv7 : List (Nat × List Nat) := [(1, [0, 0, 0, 0, 0, 0, 5])]
+theorem irredOK_nu7 : irredOK (packedRes 7 nu7) 7 nu7 inv7 = true := by
+  decide +kernel
+
 /-- `t^8 + 4*t^3 + 6*t^2 + 2*t + 3`, LMFDB label `7.8.1.0a1.1`. -/
 def nu8 : List Nat := [0, 0, 0, 0, 4, 6, 2, 3]
 def inv8 : List (Nat × List Nat) := [(4, [5, 6, 4, 1, 5, 2, 6, 2])]

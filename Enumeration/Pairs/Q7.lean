@@ -1,6 +1,7 @@
 import Enumeration.Link
 import Enumeration.Unram.Q7
 import Enumeration.TameCases.Q7
+import Enumeration.Cases.Q7E7
 
 /-!
 # The extensions of `ℚ_7`, degree by degree
@@ -29,6 +30,12 @@ of these polynomials (`Enumeration.IsCompletePair.existsUnique_root`).
 
 `rows` is the table of the rows `(n, 7, deg n)`, and `rows_complete` says that every
 row is a complete list (`Enumeration.IsCompleteTable`).
+
+For a prime degree `n` whose totally ramified class is checked by trees over `ℤ_7`,
+`polys n` is in addition the list of the LMFDB's defining polynomials (column `coeffs`):
+the unramified polynomial, then the Eisenstein polynomials in the order of
+`Enumeration.Q7E‹n›.listed`; `completeList n` says that it is a complete list without
+repetition (`Enumeration.IsCompleteList`).
 -/
 
 namespace Enumeration.Pairs.Q7
@@ -194,6 +201,42 @@ theorem complete6 : IsCompletePair 7 6 deg6 :=
         Q7E6F1.classOK_listed Q7E6F1.tameOK_listed) <|
       .nil)
     (by decide) (by decide) (by decide)
+
+/-- The 50 extensions of degree 7 of `ℚ_7`, class by class:
+
+* `e = 1`, `f = 7`: the unramified field `7.7.1.0a1.1`, with `x - 7`;
+* `e = 7`, `f = 1`: the 49 fields of `Q7E7.listed`, over `t + 4` as in the LMFDB.
+-/
+def deg7 : List (List Entry) := [
+  [(Unram.Q7.nu7.map Nat.cast, [[0, 0, 0, 0, 0, 0, -7]])],
+  Q7E7.listed.map fun phi => Entry.ofNat [4] (phi.map fun b => [b])
+]
+theorem complete7 : IsCompletePair 7 7 deg7 :=
+  isCompletePair_of_classes (by norm_num)
+    (efs := [(1, 7), (7, 1)])
+    (.cons (isCompleteClass_unram Unram.Q7.irred7 _) <|
+      .cons (isCompleteClass_tot 4 Q7E7.classOK_listed Q7E7.trieOK_listed Q7E7.check) <|
+      .nil)
+    (by decide) (by decide) (by decide)
+
+/-- The LMFDB's defining polynomials of the 50 extensions of degree 7 of `ℚ_7`, in the
+order of `deg7`: the coefficients of `1, x, …, x ^ 7`. -/
+def coeffs7 : List (List (List ℤ)) := [
+  [(Unram.Q7.nu7.reverse ++ [1]).map Nat.cast],
+  Q7E7.listed.map fun phi => (phi ++ [1]).map Nat.cast
+]
+theorem linked7 : IsLinkedPair 7 coeffs7 deg7 :=
+  isLinkedPair_of_classes
+    (.cons (.cons (isDefiningPoly_unram _ _) .nil) <|
+      .cons (forall₂_isDefiningPoly_tot 4 _) <|
+      .nil)
+
+/-- The defining polynomials of the 50 extensions of degree 7 of `ℚ_7`: that of
+`7.7.1.0a1.1` and the 49 of `Q7E7.listed`. -/
+def polys7 : List (List ℕ) := Unram.Q7.nu7.reverse :: Q7E7.listed
+theorem completeList7 : IsCompleteList 7 7 polys7 :=
+  isCompleteList_prime (by norm_num) Unram.Q7.irred7 rfl Q7E7.classOK_listed
+    Q7E7.trieOK_listed Q7E7.check
 
 /-- The 8 extensions of degree 8 of `ℚ_7`, class by class:
 
@@ -605,7 +648,7 @@ theorem linked23 : IsLinkedPair 7 coeffs23 deg23 :=
       .cons (forall₂_isDefiningPoly_codes _ Q7E23F1.classOK_listed) <|
       .nil)
 
-/-- The rows `(n, 7, deg n)` of the degrees `n` treated: 20 rows, 137 fields. -/
+/-- The rows `(n, 7, deg n)` of the degrees `n` treated: 21 rows, 187 fields. -/
 def rows : List (ℕ × ℕ × List (List Entry)) := [
   (1, 7, deg1),  -- 1 field
   (2, 7, deg2),  -- 3 fields
@@ -613,6 +656,7 @@ def rows : List (ℕ × ℕ × List (List Entry)) := [
   (4, 7, deg4),  -- 5 fields
   (5, 7, deg5),  -- 2 fields
   (6, 7, deg6),  -- 12 fields
+  (7, 7, deg7),  -- 50 fields
   (8, 7, deg8),  -- 8 fields
   (9, 7, deg9),  -- 7 fields
   (10, 7, deg10),  -- 6 fields
@@ -635,6 +679,7 @@ theorem rows_complete : IsCompleteTable rows :=
   .cons complete4 <|
   .cons complete5 <|
   .cons complete6 <|
+  .cons complete7 <|
   .cons complete8 <|
   .cons complete9 <|
   .cons complete10 <|
