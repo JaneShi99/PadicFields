@@ -766,3 +766,78 @@ checker:
 
 For the classes with f = 1 the cost is the number of operations of `child` (about e³ per
 pass); only a change of the checker's algorithm would lower it, and none is proposed.
+
+## 20. The trie as data, and pieces smaller than a node: 21 November, night
+
+Decided by the user on 21 November: do steps 1 and 2 of section 19, and keep step 3 (a packed
+base for f > 1) as a possible test for later (`notes.md`). The frozen checker is unchanged.
+
+**Step 1: the trie as data.** With `--budget`, `gen_case.py` and `gen_rel.py` write the trie
+of the class into `Check.lean` (`trie_def` in `Enumeration/tools/split.py`), and `trieOK`
+checks it once, as it checked the computed one. No Lean file changes for this: the checker
+always took a given trie. Lean's compiler needs a recursion depth that follows the size of the
+term, so the definition carries `set_option maxRecDepth`, computed from the size. **[measured]**
+(8, 2) class (8, 1), 1,544 fields: the trie is 4,608 terms; Lean reads the data in 7 s; `trieOK`
+takes 13 s and 3.9 GB, once.
+
+**Step 2: a level cut by children [proved].** `Level` has a new field `byChild`. In such a
+level the items of the slices are the pairs of a node and a representative (`childTasks`), and
+the work on a pair is `childTop`: the node goes on, its child is computed and explored. So a
+piece computes some of the children of a node.
+
+- `Enumeration/SplitChecker.lean`: `childTop`, `childTasks`, `levelOK`; `sliceOK` now takes
+  any items and any work on them; `levelsOK` and `planOK` take the number of representatives,
+  and ask of a level cut by children that this number is positive and the depth at least 1.
+- `Enumeration/Split.lean`: `exploreTops_of_childTasks` (the pairs, worked one by one, give
+  `exploreTops` one level deeper), `collect2_of_slices`, `exploreTops_of_level`. The statement of
+  `checkTargets_of_plan` is the same, with `planOK Bs.reps.length …`.
+- `Enumeration/SplitPlan.lean`: the planner cuts a level by children when one node with its
+  children costs more than the budget; a slice then computes at most `budget` children.
+
+**Checks.** `lake build Enumeration`: 9,199 jobs. The three classes in pieces were generated
+again in the new format: `Q7E7` 617 s (626 s before), `Q3E3F2` 147 s (139 s), `Q2E2F3` 43 s
+(40 s); their tries are small, so no gain was expected there. Standard axioms for
+`checkTargets_of_plan`, `table_complete`, `Pairs.Q7.complete7`, `Pairs.Q3.complete6`,
+`Pairs.Q2.complete6`; `exploreTops_of_childTasks` uses `propext` and `Quot.sound` only.
+
+Negative tests on field 3 of (8, 2) class (2, 4), budget 8 (24 pieces, two levels cut by
+children), all rejected by the kernel: a level by children declared by nodes, and the
+reverse; a child left out of the slices; a level by children with depth 0, and with depth one
+more; a leaf moved between two slices; a node left moved between two slices; one automorphism
+more; a node at the cut left out. One change is accepted, rightly: moving a child that gives
+no leaf and no node from one slice to the next is another correct plan.
+
+**[measured]** Kernel, on samples, before and after (same fields; nothing else running):
+
+| Sample | Before | After |
+|---|---|---|
+| (8, 2) class (8, 1), 4 fields, 612 nodes, budget 40 | 20 pieces, 140 s, 2.8 GB | 20 pieces, 67 s, 2.0 GB |
+| the same, budget 15 | 46 pieces, 234 s, 2.2 GB | 46 pieces, 64 s, 1.4 GB |
+| (9, 3) class (9, 1), 4 fields, 716 nodes, budget 40 | 22 pieces, 150 s, 2.9 GB | 22 pieces, 110 s, 2.5 GB |
+| (12, 3) class (3, 4), field 47, budget 16 | one node with its 81 children: 50 s, 10 GB | the field, 58 pieces: 237 s, 2.6 GB |
+| (14, 2) class (2, 7), field 17, budget 16 | stopped by the memory guard | the field, 120 pieces: 577 s, 3.3 GB |
+
+What this gives for the classes [estimates from these samples]:
+
+- (8, 2) class (8, 1): 0.10 s per node, about 4.6 hours (11.0 before). Small pieces no longer
+  cost time, so the budget can be chosen for memory.
+- (9, 3) class (9, 1): 0.15 s per node, about 3.3 hours (4.8 before).
+- (12, 3) class (3, 4): 0.42 s per child computed, 55,080 children, about 6.4 hours (8.4
+  before), within 2.6 GB (10.3 GB before).
+- (14, 2) class (2, 7): 0.56 s per child computed, 50,432 children, about 7.9 hours. Not
+  measurable before.
+
+So every one of the 16 wild classes now fits in memory, and the classes with long lists are
+faster. The other classes were not measured again; their cost is the computation of the
+children, which these steps do not change. With these four figures in place of those of
+section 19, the 16 classes come to about 67 hours of kernel time on one thread (69 hours
+before, for 15 classes).
+
+**A correction.** One reading of 6.6 GB for (8, 2) class (8, 1) was wrong: the tool took the
+largest of all Lean processes on the machine, and another one was running. Measured again
+alone: 2.0 GB. `tree_size.py` now measures, and stops, only its own run; before, its memory
+guard would have stopped every Lean process of the user.
+
+**Not done.** No B pair is generated. The table of section 19 was not measured again as a
+whole.
+

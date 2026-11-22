@@ -13,8 +13,8 @@ The data are read from the LMFDB's public read-only mirror through its MCP endpo
 (https://mcp.lmfdb.org/mcp), or from a JSON file saved earlier with --save. Nothing here is
 trusted by Lean: the generated `Check.lean` only contains the polynomials, the claimed numbers of
 automorphisms and `by decide +kernel`; a wrong entry makes the build fail. The trie of the
-polynomials is computed in Lean from the list (or written as data, with --literal-trie) and
-checked by `trieOK` in both cases.
+polynomials is computed in Lean from the list, or written as data (with --literal-trie, and
+always with --budget); `trieOK` checks it in both cases.
 
 The polynomials are listed in the order of their p-adic digits (the digit of level H is the digit
 number H // e of the coefficient number H % e), which is the order of the leaves of the trie.
@@ -29,7 +29,7 @@ import sys
 import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from split import run_planner, check_lines, statement_lines  # noqa: E402
+from split import run_planner, check_lines, statement_lines, trie_def  # noqa: E402
 
 URL = "https://mcp.lmfdb.org/mcp"
 HEADERS = {
@@ -257,32 +257,16 @@ def main():
     rows, polys, c, fuel, dig, Ds = prepare_class(p, e, rows)
     levels = e * c
 
-    def trie_lines(group, H, indent):
-        pad = " " * indent
-        if not group:
-            return [pad + ".empty"]
-        if len(group) == 1:
-            i = group[0]
-            return [pad + ".leaf %d %d [%s]" % (i, Ds[i], ", ".join(map(str, polys[i])))]
-        assert H < levels, "two listed polynomials coincide modulo p^c"
-        kids = [[i for i in group if dig[i][H] == d] for d in range(p)]
-        while not kids[-1]:
-            kids.pop()
-        lines = [pad + ".node %d [" % max(Ds[i] for i in group)]
-        for k, kid in enumerate(kids):
-            sub = trie_lines(kid, H + 1, indent + 1)
-            if k < len(kids) - 1:
-                sub[-1] += ","
-            lines += sub
-        lines[-1] += "]"
-        return lines
     if args.budget:
         args.chunk = 1
+        args.literal_trie = True
     chunks = [list(range(a, min(a + args.chunk, N))) for a in range(0, N, args.chunk)]
     name = "Q%dE%d" % (p, e)
     root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Cases")
     os.makedirs(os.path.join(root, name), exist_ok=True)
     coeffs = ", ".join(["1"] + ["x"] + ["x^%d" % i for i in range(2, e)][: max(0, e - 2)])
+    if e > 5:
+        coeffs = "1, x, …, x^%d" % (e - 1)
 
     # ---- Check.lean ----------------------------------------------------------------------
     def wrap(prefix, items, width=100):
@@ -333,11 +317,7 @@ def main():
     out += wrap("def ws : List Nat := ", [str(r["aut"]) for r in rows])
     out.append("")
     if args.literal_trie:
-        out += ["set_option maxRecDepth 1000000 in",
-                "/-- A trie of `listed`: each leaf gives the index, the different exponent and the coefficients",
-                "of a listed polynomial; each node gives a bound for the different exponents below it. -/",
-                "def trie : Trie Nat :="]
-        out += trie_lines(list(range(N)), 0, 2)
+        out += trie_def("Nat", ["[%s]" % ", ".join(map(str, q)) for q in polys], dig, Ds, levels)
     else:
         out += ["/-- A trie of `listed`, computed from the list. -/",
                 "def trie : Trie Nat := mkTrie (%s) %d %d listed" % (base, c, e)]

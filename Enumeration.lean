@@ -92,7 +92,9 @@ p-adic fields*, ANTS XVII), `Enumeration.le_coeff_sub_of_root`.
 * `Enumeration.SplitChecker`: the trees of a field in pieces. `exploreTop` is `explore` cut at a
   given depth; a plan (`Level`) says where the trees are cut and lists the nodes at the cuts;
   `pieceOK` is the computation of one piece, started from written-out polynomials, and `planOK`
-  the bookkeeping. The kernel needs far less memory for the pieces than for the whole tree.
+  the bookkeeping. A level can also be cut by children (`childTop`, `childTasks`): a piece then
+  computes some of the children of a node, so that it can be smaller than a node with all its
+  children. The kernel needs far less memory for the pieces than for the whole tree.
 * `Enumeration.Split`: `checkTargets_of_plan`: a plan whose bookkeeping is right and whose
   pieces all hold gives the checker's verdict `checkTargets` on the field, so nothing else
   changes. `Enumeration.SplitPlan` (not imported here) finds the plans by running the checker
@@ -232,7 +234,8 @@ Proved, without `sorry` and with the axioms `propext`, `Classical.choice`, `Quot
   fields are unramified;
 * a tree can be checked in pieces (`checkTargets_of_plan`): the classes `(7, 1)` of `ℚ_7`,
   `(3, 2)` of `ℚ_3` and `(2, 3)` of `ℚ_2` are. One field of `(7, 1)` of `ℚ_7` takes more than
-  13 GB as one computation of the kernel, and 2 GB in 15 pieces;
+  13 GB as one computation of the kernel, and 2 GB in 15 pieces. A piece can be a part of the
+  children of one node, and with pieces the trie of the class is data in the file;
 * for 456 of these pairs, the LMFDB's defining polynomial over `ℤ` (column `coeffs`) of each
   field defines the same fields as its entry (`Pairs.Qp.linked n`): the pairs all of whose
   classes have `e = 1` or `f = 1`, and `(4, 2)`, whose 10 fields with `(e, f) = (2, 2)` have
@@ -248,8 +251,8 @@ repeats every kernel computation.
 Building. A check of one tree class needs several GB of memory where the trees are not in
 pieces (`2` to `4.5` GB for `Q2E4`, `Q5E5`), and Lake starts one job per processor. On a
 machine with 16 GB, `LEAN_NUM_THREADS=2 lake build Enumeration` keeps a build from nothing
-within memory. The three classes in pieces need at most `2.1` GB: `Q7E7` 243 pieces in `626` s,
-`Q3E3F2` 65 pieces in `139` s (it took `6.4` GB unsplit), `Q2E2F3` 24 pieces in `40` s. Measured
+within memory. The three classes in pieces need at most `2.1` GB: `Q7E7` 243 pieces in `617` s,
+`Q3E3F2` 65 pieces in `147` s (it took `6.4` GB unsplit), `Q2E2F3` 24 pieces in `43` s. Measured
 on 2026-11-21: the files of the 46 primes (`Unram`, `TameCases`, `Pairs`: 184 files, 90,000
 lines, 3.8 MB) build in 7 minutes with 4 jobs; per prime, 5 to 12 s for the unramified
 polynomials and 12 to 18 s for the tame classes in the kernel, at 1 to 2 GB.
@@ -259,8 +262,10 @@ Remaining obligations, in order:
 1. Review by the reviewer (`nov-20-review.md`, `nov-21-review.md`). Nothing of this library is
    in `roadmap.md` or `current-milestone.md`, by the user's decision of 2026-11-20.
 2. The 24 pairs that are left, coded B, C, D in `nov-19.md`. Each has a wild class without
-   files. Memory no longer stops a single field, since its trees can be cut. Not known yet:
-   the kernel time of these classes when cut, and whether the planner is fast enough for them.
+   files. The 8 pairs coded B were counted on 2026-11-21 (`nov-19.md`, sections 19 and 20):
+   16 wild classes, 4,685 fields, 869,339 nodes, all accepted by the checker run as compiled
+   code. Every class fits in memory when cut; the kernel time is estimated at 65 to 70 hours on
+   one thread. None of them is generated.
 3. The LMFDB's defining polynomials (column `coeffs`) beyond `(n, p) = (4, 2)`: a future goal.
    The approximate roots are found by a search that tries all `p ^ f` residues at each step,
    and the test uses the precision of the class; both need work for larger classes.

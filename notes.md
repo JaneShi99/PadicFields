@@ -103,3 +103,20 @@ interface. (e) Report sizes and times before generating many pairs.
 4. The twists of the power test in the residue field on packed numbers, not on lists modulo
    p². This changes `Tame.lean`.
 
+## 21 November 2026: a packed base for the classes with f > 1 (a test for later)
+
+Kept by the user on 21 November as a potential test for the future. Not built, not measured.
+
+- **What it would be.** A base of the tree checker in which an element of `ℤ_p[ζ] / p^c` is one
+  number, as `packedRes` does for the residue field (`Enumeration/Packed.lean`), with a proof
+  of `Base.Model` for it. The frozen checker takes any base, so it would not change.
+- **Why.** **[measured]** In the kernel, the cost of a tree is the computation of the children
+  (`child`), and for f > 1 that is arithmetic of the base on lists: one child of (12, 3) class
+  (3, 4) takes about 0.5 s and 120 MB, and needs about 130 products of the base
+  (`nov-19.md`, section 19).
+- **Where it would count.** The 8 wild classes with f > 1 of the B pairs: 40% of the 869,339
+  nodes.
+- **The test to run first.** Time one piece of (12, 3) class (3, 4) in the kernel with packed
+  operations and no proofs. Write the proof of `Base.Model` only if the gain is clear.
+- **Not covered.** For f = 1 the base is already one number; the cost there is the number of
+  operations of `child`.

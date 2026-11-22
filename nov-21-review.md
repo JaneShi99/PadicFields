@@ -105,3 +105,28 @@ Added later on 21 November; details in `nov-19.md`, section 18.
 - **Checks:** `lake build Enumeration` succeeds (9,198 jobs); standard axioms for
   `checkTargets_of_plan`, `table_complete`, `Pairs.Q7.complete7`; eight negative tests of the
   pieces rejected.
+
+## 8. Addendum: pieces smaller than a node, and the trie as data
+
+Added on the night of 21 November; details in `nov-19.md`, sections 19 and 20.
+
+- **Changed, to review:** `Enumeration/SplitChecker.lean` and `Enumeration/Split.lean`. A level
+  of a plan can be cut *by children* (`Level.byChild`): the items of its slices are then the
+  pairs of a node and a representative (`childTasks`), and the work on a pair is `childTop`.
+  New: `exploreTops_of_childTasks`, `collect2_of_slices` (the old `exploreTops_of_slices` for
+  any items), `exploreTops_of_level`. `planOK` takes the number of representatives.
+- **Unchanged:** the statement of `checkTargets_of_plan` apart from that argument, every
+  theorem that consumes `checkTargets`, and `Enumeration/Checker.lean` (frozen).
+- **Why:** a piece could not be smaller than one node with its `p ^ f` children. In (12, 3)
+  class (3, 4) that is 10 GB; in (14, 2) class (2, 7) it did not fit.
+- **The trie as data:** with pieces, the generators write the trie into the file; `trieOK`
+  checks it, as before. No Lean theorem changes for this. The definition carries
+  `set_option maxRecDepth`, because the recursion of Lean's compiler follows the size of the
+  term.
+- **Regenerated:** the three classes in pieces, in the new plan format: (7, 1) of ℚ_7, (3, 2)
+  of ℚ_3, (2, 3) of ℚ_2.
+- **Checks:** `lake build Enumeration` succeeds (9,199 jobs); standard axioms; nine negative
+  tests of plans with levels cut by children rejected; one changed plan accepted because it
+  is a correct plan (`nov-19.md`, section 20).
+- **Coverage:** unchanged, 1,034 pairs and 8,117 fields. No B pair is generated.
+

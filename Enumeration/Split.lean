@@ -13,7 +13,9 @@ whole tree, so that nothing else changes: the result is a `checkTargets` for the
   survivor, and the survivor is always the field's own polynomial.
 * `exists_explore_of_exploreTop`, `goodAll_of_exploreTops`: a cut exploration, and good nodes at
   the cut, give a good tree.
-* `exploreTops_of_slices`: the slices of a level give the level.
+* `exploreTops_of_childTasks`: a level cut by children gives the same exploration, one level
+  deeper.
+* `collect2_of_slices`: the slices of a level give the level.
 * `goodAll_of_plan`: the pieces of a plan give good roots.
 * `checkTargets_of_plan`: **a plan whose bookkeeping is right and whose pieces all hold gives
   `checkTargets` for the field.** No field theory is involved: this is a statement about the
@@ -85,6 +87,11 @@ theorem collect2_append_eq {α β : Type} (f : α → Option (ℕ × List β)) :
   | a :: l₁, l₂ => by
     rw [List.cons_append, collect2_cons_eq, collect2_cons_eq, collect2_append_eq f l₁ l₂]
     cases f a <;> cases collect2 f l₁ <;> cases collect2 f l₂ <;> simp [Nat.add_assoc]
+
+theorem collect2_map {α β γ : Type} (f : β → Option (ℕ × List γ)) (g : α → β) : ∀ l : List α,
+    collect2 f (l.map g) = collect2 (fun a => f (g a)) l
+  | [] => rfl
+  | a :: l => by rw [List.map_cons, collect2_cons_eq, collect2_cons_eq, collect2_map f g l]
 
 /-! ### One step of `explore` -/
 
@@ -329,6 +336,58 @@ theorem goodAll_of_exploreTops (d : ℕ) : ∀ (N : List (ℕ × List σ)) {cnt 
         rw [he] at h3
         exact h3
 
+/-! ### A level cut by children -/
+
+theorem childTasks_cons (Bs : Base σ) (n : ℕ × List σ) (N : List (ℕ × List σ)) :
+    childTasks Bs (n :: N) = Bs.reps.map (fun gamma => (n, gamma)) ++ childTasks Bs N := by
+  rw [childTasks, List.flatMap_cons]
+  rfl
+
+theorem length_childTasks (Bs : Base σ) : ∀ N : List (ℕ × List σ),
+    (childTasks Bs N).length = N.length * Bs.reps.length
+  | [] => by simp [childTasks]
+  | n :: N => by
+    rw [childTasks_cons, List.length_append, List.length_map, length_childTasks Bs N,
+      List.length_cons, Nat.succ_mul, Nat.add_comm]
+
+/-- **A level cut by children.** The pairs of a node and a representative, worked one by one in
+the order of `childTasks`, give the exploration of the nodes one level deeper. -/
+theorem exploreTops_of_childTasks (d : ℕ) (hq : 0 < Bs.reps.length) :
+    ∀ (N : List (ℕ × List σ)) {r : ℕ × List (ℕ × List σ)},
+    collect2 (childTop Bs c e rows trie self d) (childTasks Bs N) = some r →
+      exploreTops Bs c e rows trie self (d + 1) N = some r
+  | [], r, h => h
+  | n :: N, r, h => by
+    rw [childTasks_cons, collect2_append_eq, collect2_map] at h
+    rw [exploreTops, collect2_cons_eq]
+    cases hs : stopAt Bs c e rows trie self n.1 n.2 with
+    | some l =>
+      -- a node that stops has no child task that succeeds
+      exfalso
+      obtain ⟨g, tl, hreps⟩ := List.exists_cons_of_length_pos hq
+      rw [hreps, collect2_cons_eq] at h
+      simp [childTop, hs] at h
+    | none =>
+      have hn : collect2 (fun gamma => childTop Bs c e rows trie self d (n, gamma)) Bs.reps =
+          exploreTop Bs c e rows trie self (d + 1) n.1 n.2 := by
+        rw [exploreTop, hs]
+        congr 1
+        funext gamma
+        simp only [childTop, hs]
+      rw [hn] at h
+      cases hx : exploreTop Bs c e rows trie self (d + 1) n.1 n.2 with
+      | none => rw [hx] at h; simp at h
+      | some x =>
+        rw [hx] at h
+        cases hy : collect2 (childTop Bs c e rows trie self d) (childTasks Bs N) with
+        | none => rw [hy] at h; simp at h
+        | some y =>
+          rw [hy] at h
+          have ih := exploreTops_of_childTasks d hq N hy
+          rw [exploreTops] at ih
+          rw [ih]
+          exact h
+
 end Explore
 
 /-! ### Listing the pieces -/
@@ -351,11 +410,12 @@ section Plan
 variable [BEq σ] [LawfulBEq σ] {Bs : Base σ} {c e : ℕ} {rows : List (List ℕ)} {trie : Trie σ}
   {self : ℕ}
 
-/-- **The slices of a level give the level.** -/
-theorem exploreTops_of_slices (d : ℕ) : ∀ (slices : List (ℕ × ℕ × ℕ)) (N N' : List (ℕ × List σ)),
+/-- **The slices of a level give the level**, whatever the items and the work on each. -/
+theorem collect2_of_slices {α : Type} (step : α → Option (ℕ × List (ℕ × List σ))) :
+    ∀ (slices : List (ℕ × ℕ × ℕ)) (N : List α) (N' : List (ℕ × List σ)),
     (slices.map (·.1)).sum = N.length → (slices.map (·.2.2)).sum = N'.length →
-    (∀ s < slices.length, sliceOK Bs c e rows trie self d N N' slices s = true) →
-    exploreTops Bs c e rows trie self d N = some ((slices.map (·.2.1)).sum, N')
+    (∀ s < slices.length, sliceOK step N N' slices s = true) →
+    collect2 step N = some ((slices.map (·.2.1)).sum, N')
   | [], N, N', hN, hN', _ => by
     obtain rfl : N = [] := List.length_eq_zero_iff.1 (by simpa using hN.symm)
     obtain rfl : N' = [] := List.length_eq_zero_iff.1 (by simpa using hN'.symm)
@@ -364,20 +424,47 @@ theorem exploreTops_of_slices (d : ℕ) : ∀ (slices : List (ℕ × ℕ × ℕ)
     simp only [List.map_cons, List.sum_cons] at hN hN' ⊢
     have h0 := hs 0 (by simp)
     rw [sliceOK, beq_iff_eq] at h0
-    have ih := exploreTops_of_slices d rest (N.drop k) (N'.drop l)
+    have ih := collect2_of_slices step rest (N.drop k) (N'.drop l)
       (by rw [List.length_drop]; omega) (by rw [List.length_drop]; omega)
       (fun s hs' => by
         have := hs (s + 1) (by simpa using hs')
         rwa [sliceOK] at this)
     have hsplit : N = N.take k ++ N.drop k := (List.take_append_drop k N).symm
-    rw [hsplit, exploreTops, collect2_append_eq]
-    rw [exploreTops] at h0 ih
-    rw [h0, ih]
+    rw [hsplit, collect2_append_eq, h0, ih]
     simp only [Option.bind_some, Option.map_some, List.take_append_drop]
+
+/-- **The slices of a level of a plan give the exploration of its nodes**, whether the level is
+cut by nodes or by children. -/
+theorem exploreTops_of_level {q : ℕ} (hq : q = Bs.reps.length) (L : Level σ)
+    (N : List (ℕ × List σ))
+    (hk : (L.slices.map (·.1)).sum = if L.byChild then N.length * q else N.length)
+    (hchild : (!L.byChild || decide (0 < q ∧ 0 < L.d)) = true)
+    (hl : (L.slices.map (·.2.2)).sum = L.next.length)
+    (hs : ∀ s < L.slices.length, levelOK Bs c e rows trie self N L s = true) :
+    exploreTops Bs c e rows trie self L.d N = some ((L.slices.map (·.2.1)).sum, L.next) := by
+  subst hq
+  cases hb : L.byChild with
+  | false =>
+    rw [hb] at hk
+    exact collect2_of_slices _ L.slices N L.next (by simpa using hk) hl (fun s hs' => by
+      have := hs s hs'
+      simpa [levelOK, hb] using this)
+  | true =>
+    rw [hb] at hk hchild
+    obtain ⟨hq, hd⟩ : 0 < Bs.reps.length ∧ 0 < L.d := by simpa using hchild
+    obtain ⟨d, hd'⟩ : ∃ d, L.d = d + 1 := ⟨L.d - 1, by omega⟩
+    rw [hd']
+    refine exploreTops_of_childTasks d hq N ?_
+    refine collect2_of_slices _ L.slices (childTasks Bs N) L.next ?_ hl (fun s hs' => ?_)
+    · rw [length_childTasks]
+      simpa using hk
+    · have := hs s hs'
+      rw [levelOK, hb, hd'] at this
+      simpa using this
 
 /-- **The pieces of a plan give good roots.** -/
 theorem goodAll_of_plan : ∀ (plan : List (Level σ)) (N : List (ℕ × List σ)),
-    levelsOK N plan = true →
+    levelsOK Bs.reps.length N plan = true →
     (∀ i < (plan.map (·.slices.length)).sum, pieceOK Bs c e rows trie self N plan i = true) →
     GoodAll Bs c e rows trie self (plan.map (·.d + 1)).sum N
       ((plan.flatMap (·.slices)).map (·.2.1)).sum
@@ -386,10 +473,10 @@ theorem goodAll_of_plan : ∀ (plan : List (Level σ)) (N : List (ℕ × List σ
     exact goodAll_nil _
   | L :: Ls, N, hN, hp => by
     simp only [levelsOK, Bool.and_eq_true, beq_iff_eq] at hN
-    obtain ⟨⟨hk, hl⟩, hLs⟩ := hN
+    obtain ⟨⟨⟨hk, hchild⟩, hl⟩, hLs⟩ := hN
     simp only [List.map_cons, List.sum_cons] at hp
-    have htop := exploreTops_of_slices (Bs := Bs) (c := c) (e := e) (rows := rows) (trie := trie)
-      (self := self) L.d L.slices N L.next hk hl (fun s hs => by
+    have htop := exploreTops_of_level (c := c) (e := e) (rows := rows) (trie := trie)
+      (self := self) rfl L N hk hchild hl (fun s hs => by
         have := hp s (by omega)
         rwa [pieceOK, ite_eq_left hs] at this)
     have ih := goodAll_of_plan Ls L.next hLs (fun i hi => by
@@ -406,7 +493,7 @@ pieces all hold (`pieceOK`), then the checker accepts the field: `checkTargets` 
 target `t` with `w` automorphisms. -/
 theorem checkTargets_of_plan {fuel : ℕ} {twists : List (σ → σ)} {listed : List (List σ)}
     {t w n : ℕ} {plan : List (Level σ)}
-    (hplan : planOK (treeRoots Bs e twists (listed.getD t [])) plan fuel w n = true)
+    (hplan : planOK Bs.reps.length (treeRoots Bs e twists (listed.getD t [])) plan fuel w n = true)
     (hpieces : AllBelow (fun i => pieceOK Bs c e (pascalRows e [1]) trie t
       (treeRoots Bs e twists (listed.getD t [])) plan i = true) n) :
     checkTargets Bs c e fuel twists trie listed t [w] = true := by

@@ -129,7 +129,7 @@ def main():
     assert e >= 2 and f >= 2
     date = args.date or datetime.date.today().isoformat()
     name = "Q%dE%dF%d" % (p, e, f)
-    rows, nu, polys, c, _, _ = prepare_class(p, e, f, fetch_class(p, e, f))
+    rows, nu, polys, c, _, _, _ = prepare_class(p, e, f, fetch_class(p, e, f))
     crows = run_sql("SELECT new_label, coeffs FROM lf_fields WHERE p=%d AND n=%d AND e=%d AND f=%d"
                     % (p, e * f, e, f))
     coeffs = {r["new_label"]: r["coeffs"] for r in crows}

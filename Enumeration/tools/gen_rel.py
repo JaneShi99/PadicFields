@@ -17,8 +17,10 @@ entry makes the build fail.
 A coefficient of an Eisenstein polynomial is a polynomial in `t` of degree below F with natural
 coefficients; it is written as the list of its coefficients of t^(F-1), ..., t, 1. The
 polynomials are listed in the order of their p-adic digits, which is the order of the leaves of
-the trie. The conjugates of `t` are the F roots of the unramified polynomial modulo p^c, found
-here by Newton's method from t, t^p, t^(p^2), ...
+the trie. The trie is computed in Lean from the list, or written as data (with --literal-trie,
+and always with --budget); `trieOK` checks it in both cases. The conjugates of `t` are the F
+roots of the unramified polynomial modulo p^c, found here by Newton's method from t, t^p,
+t^(p^2), ...
 """
 import argparse
 import datetime
@@ -28,7 +30,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from gen_case import run_sql, parse_poly  # noqa: E402
-from split import run_planner, check_lines, statement_lines  # noqa: E402
+from split import run_planner, check_lines, statement_lines, trie_def  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -117,9 +119,10 @@ def fetch_class(p, e, f, json_file=None):
 def prepare_class(p, e, f, rows):
     """The polynomials in the order of the generated list, with the checker's parameters.
 
-    Returns (rows, nu, polys, c, fuel, Ds): nu lists the coefficients of 1, t, ..., t^f; a
+    Returns (rows, nu, polys, c, fuel, Ds, dig): nu lists the coefficients of 1, t, ..., t^f; a
     polynomial is the list of its coefficients of 1, x, ..., x^(e-1), each the list of the
-    coefficients of t^(f-1), ..., 1 (a code of the checker).
+    coefficients of t^(f-1), ..., 1 (a code of the checker); Ds are the different exponents
+    over the unramified base and dig the digits in level order.
     """
     d = parse_poly(rows[0]["unram"])
     assert all(r["unram"] == rows[0]["unram"] for r in rows)
@@ -167,7 +170,7 @@ def prepare_class(p, e, f, rows):
     Ds = [disc_exp(q) for q in polys]
     assert [D * f for D in Ds] == [r["c"] for r in rows], \
         "the discriminant exponents differ from the LMFDB's"
-    return rows, nu, polys, c, fuel, Ds
+    return rows, nu, polys, c, fuel, Ds, [digits(q) for q in polys]
 
 
 def lean(x):
@@ -185,6 +188,8 @@ def main():
     ap.add_argument("--json", help="read the LMFDB rows from this file instead of the network")
     ap.add_argument("--save", help="save the LMFDB rows to this file")
     ap.add_argument("--date", help="retrieval date to record (default: today)")
+    ap.add_argument("--literal-trie", action="store_true",
+                    help="write the trie as data instead of computing it from the list")
     ap.add_argument("--budget", type=int,
                     help="check the trees of each field in pieces of about this many nodes "
                          "(see split.py); needed where one field is too much for the kernel")
@@ -198,11 +203,12 @@ def main():
     N = len(rows)
     if N == 0:
         sys.exit("no fields found")
-    rows, nu, polys, c, fuel, _ = prepare_class(p, e, f, rows)
+    rows, nu, polys, c, fuel, Ds, dig = prepare_class(p, e, f, rows)
     gr = GR(p, c, nu)
     conjs = [list(reversed(s)) for s in gr.conjugates()]
     if args.budget:
         args.chunk = 1
+        args.literal_trie = True
     chunks = [list(range(a, min(a + args.chunk, N))) for a in range(0, N, args.chunk)]
     cmd = "Enumeration/tools/gen_rel.py %d %d %d" % (p, e, f) + (
         " --budget %d" % args.budget if args.budget else "")
@@ -271,9 +277,12 @@ def main():
         out.append("  %s%s  -- %d: %s" % (lean(q), "," if i < N - 1 else "", i, r["new_label"]))
     out += ["]", "", "/-- The LMFDB's automorphism counts. -/"]
     out += wrap("def ws : List Nat := ", [str(r["aut"]) for r in rows])
-    out += ["",
-            "/-- A trie of `listed`, computed from the list. -/",
-            "def trie : Trie (List Nat) := mkTrie (%s) %d %d listed" % (base, c, e)]
+    out.append("")
+    if args.literal_trie:
+        out += trie_def("List Nat", [lean(q) for q in polys], dig, Ds, e * c)
+    else:
+        out += ["/-- A trie of `listed`, computed from the list. -/",
+                "def trie : Trie (List Nat) := mkTrie (%s) %d %d listed" % (base, c, e)]
     data = out[out.index("namespace Enumeration.%s" % name) + 1:]
     twists = "(conjs.map (twist (%s).ops))" % base
     auts = [r["aut"] for r in rows]
