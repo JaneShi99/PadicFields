@@ -1,6 +1,7 @@
 import Enumeration.Link
 import Enumeration.Unram.Q11
 import Enumeration.TameCases.Q11
+import Enumeration.Cases.Q11E11
 
 /-!
 # The extensions of `ℚ_11`, degree by degree
@@ -29,6 +30,12 @@ of these polynomials (`Enumeration.IsCompletePair.existsUnique_root`).
 
 `rows` is the table of the rows `(n, 11, deg n)`, and `rows_complete` says that every
 row is a complete list (`Enumeration.IsCompleteTable`).
+
+For a prime degree `n` whose totally ramified class is checked by trees over `ℤ_11`,
+`polys n` is in addition the list of the LMFDB's defining polynomials (column `coeffs`):
+the unramified polynomial, then the Eisenstein polynomials in the order of
+`Enumeration.Q11E‹n›.listed`; `completeList n` says that it is a complete list without
+repetition (`Enumeration.IsCompleteList`).
 -/
 
 namespace Enumeration.Pairs.Q11
@@ -90,7 +97,7 @@ theorem linked2 : IsLinkedPair 11 coeffs2 deg2 :=
 /-- The 2 extensions of degree 3 of `ℚ_11`, class by class:
 
 * `e = 1`, `f = 3`: the unramified field `11.3.1.0a1.1`, with `x - 11`;
-* `e = 3`, `f = 1`: the 1 fields of `Q11E3F1.listed`, over `Unram.Q11.nu1`.
+* `e = 3`, `f = 1`: the field of `Q11E3F1.listed`, over `Unram.Q11.nu1`.
 -/
 def deg3 : List (List Entry) := [
   [(Unram.Q11.nu3.map Nat.cast, [[0, 0, -11]])],
@@ -198,7 +205,7 @@ theorem complete6 : IsCompletePair 11 6 deg6 :=
 /-- The 2 extensions of degree 7 of `ℚ_11`, class by class:
 
 * `e = 1`, `f = 7`: the unramified field `11.7.1.0a1.1`, with `x - 11`;
-* `e = 7`, `f = 1`: the 1 fields of `Q11E7F1.listed`, over `Unram.Q11.nu1`.
+* `e = 7`, `f = 1`: the field of `Q11E7F1.listed`, over `Unram.Q11.nu1`.
 -/
 def deg7 : List (List Entry) := [
   [(Unram.Q11.nu7.map Nat.cast, [[0, 0, 0, 0, 0, 0, -11]])],
@@ -254,8 +261,8 @@ theorem complete8 : IsCompletePair 11 8 deg8 :=
 /-- The 3 extensions of degree 9 of `ℚ_11`, class by class:
 
 * `e = 1`, `f = 9`: the unramified field `11.9.1.0a1.1`, with `x - 11`;
-* `e = 3`, `f = 3`: the 1 fields of `Q11E3F3.listed`, over `Unram.Q11.nu3`;
-* `e = 9`, `f = 1`: the 1 fields of `Q11E9F1.listed`, over `Unram.Q11.nu1`.
+* `e = 3`, `f = 3`: the field of `Q11E3F3.listed`, over `Unram.Q11.nu3`;
+* `e = 9`, `f = 1`: the field of `Q11E9F1.listed`, over `Unram.Q11.nu1`.
 -/
 def deg9 : List (List Entry) := [
   [(Unram.Q11.nu9.map Nat.cast, [[0, 0, 0, 0, 0, 0, 0, 0, -11]])],
@@ -299,6 +306,42 @@ theorem complete10 : IsCompletePair 11 10 deg10 :=
       .nil)
     (by decide) (by decide) (by decide)
 
+/-- The 122 extensions of degree 11 of `ℚ_11`, class by class:
+
+* `e = 1`, `f = 11`: the unramified field `11.11.1.0a1.1`, with `x - 11`;
+* `e = 11`, `f = 1`: the 121 fields of `Q11E11.listed`, over `t + 9` as in the LMFDB.
+-/
+def deg11 : List (List Entry) := [
+  [(Unram.Q11.nu11.map Nat.cast, [[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -11]])],
+  Q11E11.listed.map fun phi => Entry.ofNat [9] (phi.map fun b => [b])
+]
+theorem complete11 : IsCompletePair 11 11 deg11 :=
+  isCompletePair_of_classes (by norm_num)
+    (efs := [(1, 11), (11, 1)])
+    (.cons (isCompleteClass_unram Unram.Q11.irred11 _) <|
+      .cons (isCompleteClass_tot 9 Q11E11.classOK_listed Q11E11.trieOK_listed Q11E11.check) <|
+      .nil)
+    (by decide) (by decide) (by decide)
+
+/-- The LMFDB's defining polynomials of the 122 extensions of degree 11 of `ℚ_11`, in the
+order of `deg11`: the coefficients of `1, x, …, x ^ 11`. -/
+def coeffs11 : List (List (List ℤ)) := [
+  [(Unram.Q11.nu11.reverse ++ [1]).map Nat.cast],
+  Q11E11.listed.map fun phi => (phi ++ [1]).map Nat.cast
+]
+theorem linked11 : IsLinkedPair 11 coeffs11 deg11 :=
+  isLinkedPair_of_classes
+    (.cons (.cons (isDefiningPoly_unram _ _) .nil) <|
+      .cons (forall₂_isDefiningPoly_tot 9 _) <|
+      .nil)
+
+/-- The defining polynomials of the 122 extensions of degree 11 of `ℚ_11`: that of
+`11.11.1.0a1.1` and the 121 of `Q11E11.listed`. -/
+def polys11 : List (List ℕ) := Unram.Q11.nu11.reverse :: Q11E11.listed
+theorem completeList11 : IsCompleteList 11 11 polys11 :=
+  isCompleteList_prime (by norm_num) Unram.Q11.irred11 rfl Q11E11.classOK_listed
+    Q11E11.trieOK_listed Q11E11.check
+
 /-- The 13 extensions of degree 12 of `ℚ_11`, class by class:
 
 * `e = 1`, `f = 12`: the unramified field `11.12.1.0a1.1`, with `x - 11`;
@@ -336,7 +379,7 @@ theorem complete12 : IsCompletePair 11 12 deg12 :=
 /-- The 2 extensions of degree 13 of `ℚ_11`, class by class:
 
 * `e = 1`, `f = 13`: the unramified field `11.13.1.0a1.1`, with `x - 11`;
-* `e = 13`, `f = 1`: the 1 fields of `Q11E13F1.listed`, over `Unram.Q11.nu1`.
+* `e = 13`, `f = 1`: the field of `Q11E13F1.listed`, over `Unram.Q11.nu1`.
 -/
 def deg13 : List (List Entry) := [
   [(Unram.Q11.nu13.map Nat.cast, [[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -11]])],
@@ -367,7 +410,7 @@ theorem linked13 : IsLinkedPair 11 coeffs13 deg13 :=
 
 * `e = 1`, `f = 14`: the unramified field `11.14.1.0a1.1`, with `x - 11`;
 * `e = 2`, `f = 7`: the 2 fields of `Q11E2F7.listed`, over `Unram.Q11.nu7`;
-* `e = 7`, `f = 2`: the 1 fields of `Q11E7F2.listed`, over `Unram.Q11.nu2`;
+* `e = 7`, `f = 2`: the field of `Q11E7F2.listed`, over `Unram.Q11.nu2`;
 * `e = 14`, `f = 1`: the 2 fields of `Q11E14F1.listed`, over `Unram.Q11.nu1`.
 -/
 def deg14 : List (List Entry) := [
@@ -392,7 +435,7 @@ theorem complete14 : IsCompletePair 11 14 deg14 :=
 /-- The 12 extensions of degree 15 of `ℚ_11`, class by class:
 
 * `e = 1`, `f = 15`: the unramified field `11.15.1.0a1.1`, with `x - 11`;
-* `e = 3`, `f = 5`: the 1 fields of `Q11E3F5.listed`, over `Unram.Q11.nu5`;
+* `e = 3`, `f = 5`: the field of `Q11E3F5.listed`, over `Unram.Q11.nu5`;
 * `e = 5`, `f = 3`: the 5 fields of `Q11E5F3.listed`, over `Unram.Q11.nu3`;
 * `e = 15`, `f = 1`: the 5 fields of `Q11E15F1.listed`, over `Unram.Q11.nu1`.
 -/
@@ -448,7 +491,7 @@ theorem complete16 : IsCompletePair 11 16 deg16 :=
 /-- The 2 extensions of degree 17 of `ℚ_11`, class by class:
 
 * `e = 1`, `f = 17`: the unramified field `11.17.1.0a1.1`, with `x - 11`;
-* `e = 17`, `f = 1`: the 1 fields of `Q11E17F1.listed`, over `Unram.Q11.nu1`.
+* `e = 17`, `f = 1`: the field of `Q11E17F1.listed`, over `Unram.Q11.nu1`.
 -/
 def deg17 : List (List Entry) := [
   [(Unram.Q11.nu17.map Nat.cast, [[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -11]])],
@@ -512,7 +555,7 @@ theorem complete18 : IsCompletePair 11 18 deg18 :=
 /-- The 2 extensions of degree 19 of `ℚ_11`, class by class:
 
 * `e = 1`, `f = 19`: the unramified field `11.19.1.0a1.1`, with `x - 11`;
-* `e = 19`, `f = 1`: the 1 fields of `Q11E19F1.listed`, over `Unram.Q11.nu1`.
+* `e = 19`, `f = 1`: the field of `Q11E19F1.listed`, over `Unram.Q11.nu1`.
 -/
 def deg19 : List (List Entry) := [
   [(Unram.Q11.nu19.map Nat.cast, [[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -11]])],
@@ -576,9 +619,9 @@ theorem complete20 : IsCompletePair 11 20 deg20 :=
 /-- The 6 extensions of degree 21 of `ℚ_11`, class by class:
 
 * `e = 1`, `f = 21`: the unramified field `11.21.1.0a1.1`, with `x - 11`;
-* `e = 3`, `f = 7`: the 1 fields of `Q11E3F7.listed`, over `Unram.Q11.nu7`;
+* `e = 3`, `f = 7`: the field of `Q11E3F7.listed`, over `Unram.Q11.nu7`;
 * `e = 7`, `f = 3`: the 3 fields of `Q11E7F3.listed`, over `Unram.Q11.nu3`;
-* `e = 21`, `f = 1`: the 1 fields of `Q11E21F1.listed`, over `Unram.Q11.nu1`.
+* `e = 21`, `f = 1`: the field of `Q11E21F1.listed`, over `Unram.Q11.nu1`.
 -/
 def deg21 : List (List Entry) := [
   [(Unram.Q11.nu21.map Nat.cast, [[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
@@ -603,7 +646,7 @@ theorem complete21 : IsCompletePair 11 21 deg21 :=
 /-- The 2 extensions of degree 23 of `ℚ_11`, class by class:
 
 * `e = 1`, `f = 23`: the unramified field `11.23.1.0a1.1`, with `x - 11`;
-* `e = 23`, `f = 1`: the 1 fields of `Q11E23F1.listed`, over `Unram.Q11.nu1`.
+* `e = 23`, `f = 1`: the field of `Q11E23F1.listed`, over `Unram.Q11.nu1`.
 -/
 def deg23 : List (List Entry) := [
   [(Unram.Q11.nu23.map Nat.cast, [[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
@@ -631,7 +674,7 @@ theorem linked23 : IsLinkedPair 11 coeffs23 deg23 :=
       .cons (forall₂_isDefiningPoly_codes _ Q11E23F1.classOK_listed) <|
       .nil)
 
-/-- The rows `(n, 11, deg n)` of the degrees `n` treated: 21 rows, 154 fields. -/
+/-- The rows `(n, 11, deg n)` of the degrees `n` treated: 22 rows, 276 fields. -/
 def rows : List (ℕ × ℕ × List (List Entry)) := [
   (1, 11, deg1),  -- 1 field
   (2, 11, deg2),  -- 3 fields
@@ -643,6 +686,7 @@ def rows : List (ℕ × ℕ × List (List Entry)) := [
   (8, 11, deg8),  -- 8 fields
   (9, 11, deg9),  -- 3 fields
   (10, 11, deg10),  -- 18 fields
+  (11, 11, deg11),  -- 122 fields
   (12, 11, deg12),  -- 13 fields
   (13, 11, deg13),  -- 2 fields
   (14, 11, deg14),  -- 6 fields
@@ -666,6 +710,7 @@ theorem rows_complete : IsCompleteTable rows :=
   .cons complete8 <|
   .cons complete9 <|
   .cons complete10 <|
+  .cons complete11 <|
   .cons complete12 <|
   .cons complete13 <|
   .cons complete14 <|

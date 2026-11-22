@@ -130,3 +130,39 @@ Added on the night of 21 November; details in `nov-19.md`, sections 19 and 20.
   is a correct plan (`nov-19.md`, section 20).
 - **Coverage:** unchanged, 1,034 pairs and 8,117 fields. No B pair is generated.
 
+## 9. Addendum: (10, 2), and how pieces and fields are put together
+
+Added late on 21 November; details in `nov-19.md`, section 21.
+
+- **Coverage now:** 1,035 pairs, 8,275 fields: (10, 2) is included, with its classes (2, 5)
+  and (10, 1) by trees in pieces.
+- **Changed, to review:** in `Enumeration/Split.lean`, `AllBelow` is replaced by `AllIn` (a
+  property on a range, with `AllIn.one` and `AllIn.join`), and `checkTargets_of_allIn` is new:
+  `checkTargets` for each field alone, with the count `ws.getD t 0`, gives `checkTargets` for
+  the class. `checkTargets_of_plan` now takes its pieces as an `AllIn`.
+- **Why:** a chain of 126 steps exceeded the elaborator's recursion limit; a balanced tree has
+  depth 7 for 126 fields and 11 for 1,544.
+- **Layout:** for a class in pieces, `Cases/X/Check.lean` has the data, the trie and the static
+  checks; `Cases/X/Part k.lean` have the plans and the kernel's computations, at most 200 pieces
+  each. The five classes in pieces were generated again in this layout.
+- **Checks:** `lake build Enumeration` succeeds (9,211 jobs); standard axioms; seven negative
+  tests of the assembly rejected.
+
+## 10. Addendum: (11, 11), (10, 5), (9, 3)
+
+Added on 22 November; details in `nov-19.md`, section 22.
+
+- **Coverage now:** 1,038 pairs, 9,450 fields: (11, 11) (122 fields), (10, 5) (258) and
+  (9, 3) (795) are included. Their wild classes are by trees in pieces: (11, 11) class (11, 1);
+  (10, 5) classes (5, 2), (10, 1); (9, 3) classes (3, 3), (9, 1). (10, 5) class (2, 5) is by
+  the power test.
+- **New, generated only:** `Cases/Q11E11`, `Q5E5F2`, `Q5E10`, `Q3E3F3`, `Q3E9` (57 files,
+  8,396 pieces in 47 part files), and the rows of the three pairs in `Pairs`.
+- **Checks:** `lake build Enumeration` succeeds (9,267 jobs; 15.6 h of kernel time, 5.3 h with
+  3 jobs); standard axioms for `table_complete`, `Pairs.Q11.complete11`, `Pairs.Q5.complete10`,
+  `Pairs.Q3.complete9`; no `sorry`, no `native_decide`.
+- **`coeffs`:** `linked n` for 457 pairs, (11, 11) added. (10, 5) and (9, 3) have none
+  (classes with e, f > 1).
+- **Not done:** 20 pairs, among them the B pairs (8, 2), (12, 3), (13, 13), (14, 2), about 53
+  hours of kernel time on one thread by the estimates; not started.
+

@@ -7,6 +7,8 @@ import Enumeration.Cases.Q2E2F2
 import Enumeration.Cases.Q2E4
 import Enumeration.Cases.Q2E2F3
 import Enumeration.Cases.Q2E6
+import Enumeration.Cases.Q2E2F5
+import Enumeration.Cases.Q2E10
 
 /-!
 # The extensions of `ℚ_2`, degree by degree
@@ -108,7 +110,7 @@ theorem completeList2 : IsCompleteList 2 2 polys2 :=
 /-- The 2 extensions of degree 3 of `ℚ_2`, class by class:
 
 * `e = 1`, `f = 3`: the unramified field `2.3.1.0a1.1`, with `x - 2`;
-* `e = 3`, `f = 1`: the 1 fields of `Q2E3F1.listed`, over `Unram.Q2.nu1`.
+* `e = 3`, `f = 1`: the field of `Q2E3F1.listed`, over `Unram.Q2.nu1`.
 -/
 def deg3 : List (List Entry) := [
   [(Unram.Q2.nu3.map Nat.cast, [[0, 0, -2]])],
@@ -174,7 +176,7 @@ theorem linked4 : IsLinkedPair 2 coeffs4 deg4 :=
 /-- The 2 extensions of degree 5 of `ℚ_2`, class by class:
 
 * `e = 1`, `f = 5`: the unramified field `2.5.1.0a1.1`, with `x - 2`;
-* `e = 5`, `f = 1`: the 1 fields of `Q2E5F1.listed`, over `Unram.Q2.nu1`.
+* `e = 5`, `f = 1`: the field of `Q2E5F1.listed`, over `Unram.Q2.nu1`.
 -/
 def deg5 : List (List Entry) := [
   [(Unram.Q2.nu5.map Nat.cast, [[0, 0, 0, 0, -2]])],
@@ -229,7 +231,7 @@ theorem complete6 : IsCompletePair 2 6 deg6 :=
 /-- The 2 extensions of degree 7 of `ℚ_2`, class by class:
 
 * `e = 1`, `f = 7`: the unramified field `2.7.1.0a1.1`, with `x - 2`;
-* `e = 7`, `f = 1`: the 1 fields of `Q2E7F1.listed`, over `Unram.Q2.nu1`.
+* `e = 7`, `f = 1`: the field of `Q2E7F1.listed`, over `Unram.Q2.nu1`.
 -/
 def deg7 : List (List Entry) := [
   [(Unram.Q2.nu7.map Nat.cast, [[0, 0, 0, 0, 0, 0, -2]])],
@@ -259,8 +261,8 @@ theorem linked7 : IsLinkedPair 2 coeffs7 deg7 :=
 /-- The 3 extensions of degree 9 of `ℚ_2`, class by class:
 
 * `e = 1`, `f = 9`: the unramified field `2.9.1.0a1.1`, with `x - 2`;
-* `e = 3`, `f = 3`: the 1 fields of `Q2E3F3.listed`, over `Unram.Q2.nu3`;
-* `e = 9`, `f = 1`: the 1 fields of `Q2E9F1.listed`, over `Unram.Q2.nu1`.
+* `e = 3`, `f = 3`: the field of `Q2E3F3.listed`, over `Unram.Q2.nu3`;
+* `e = 9`, `f = 1`: the field of `Q2E9F1.listed`, over `Unram.Q2.nu1`.
 -/
 def deg9 : List (List Entry) := [
   [(Unram.Q2.nu9.map Nat.cast, [[0, 0, 0, 0, 0, 0, 0, 0, -2]])],
@@ -278,10 +280,35 @@ theorem complete9 : IsCompletePair 2 9 deg9 :=
       .nil)
     (by decide) (by decide) (by decide)
 
+/-- The 158 extensions of degree 10 of `ℚ_2`, class by class:
+
+* `e = 1`, `f = 10`: the unramified field `2.10.1.0a1.1`, with `x - 2`;
+* `e = 2`, `f = 5`: the 30 fields of `Q2E2F5.listed`, over `Unram.Q2.nu5`;
+* `e = 5`, `f = 2`: the field of `Q2E5F2.listed`, over `Unram.Q2.nu2`;
+* `e = 10`, `f = 1`: the 126 fields of `Q2E10.listed`, over `t + 1` as in the LMFDB.
+-/
+def deg10 : List (List Entry) := [
+  [(Unram.Q2.nu10.map Nat.cast, [[0, 0, 0, 0, 0, 0, 0, 0, 0, -2]])],
+  Q2E2F5.listed.map fun phi => Entry.ofNat Unram.Q2.nu5 phi,
+  Q2E5F2.listed.map fun phi => Entry.ofNat Unram.Q2.nu2 phi,
+  Q2E10.listed.map fun phi => Entry.ofNat [1] (phi.map fun b => [b])
+]
+theorem complete10 : IsCompletePair 2 10 deg10 :=
+  isCompletePair_of_classes (by norm_num)
+    (efs := [(1, 10), (2, 5), (5, 2), (10, 1)])
+    (.cons (isCompleteClass_unram Unram.Q2.irred10 _) <|
+      .cons (isCompleteClass_rel Unram.Q2.irred5 Q2E2F5.conjOK_conjs
+        Q2E2F5.classOK_listed Q2E2F5.bound) <|
+      .cons (isCompleteClass_tame Unram.Q2.irred2 Unram.Q2.conjOK_nu2
+        Q2E5F2.classOK_listed Q2E5F2.tameOK_listed) <|
+      .cons (isCompleteClass_tot 1 Q2E10.classOK_listed Q2E10.trieOK_listed Q2E10.check) <|
+      .nil)
+    (by decide) (by decide) (by decide)
+
 /-- The 2 extensions of degree 11 of `ℚ_2`, class by class:
 
 * `e = 1`, `f = 11`: the unramified field `2.11.1.0a1.1`, with `x - 2`;
-* `e = 11`, `f = 1`: the 1 fields of `Q2E11F1.listed`, over `Unram.Q2.nu1`.
+* `e = 11`, `f = 1`: the field of `Q2E11F1.listed`, over `Unram.Q2.nu1`.
 -/
 def deg11 : List (List Entry) := [
   [(Unram.Q2.nu11.map Nat.cast, [[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -2]])],
@@ -311,7 +338,7 @@ theorem linked11 : IsLinkedPair 2 coeffs11 deg11 :=
 /-- The 2 extensions of degree 13 of `ℚ_2`, class by class:
 
 * `e = 1`, `f = 13`: the unramified field `2.13.1.0a1.1`, with `x - 2`;
-* `e = 13`, `f = 1`: the 1 fields of `Q2E13F1.listed`, over `Unram.Q2.nu1`.
+* `e = 13`, `f = 1`: the field of `Q2E13F1.listed`, over `Unram.Q2.nu1`.
 -/
 def deg13 : List (List Entry) := [
   [(Unram.Q2.nu13.map Nat.cast, [[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -2]])],
@@ -341,9 +368,9 @@ theorem linked13 : IsLinkedPair 2 coeffs13 deg13 :=
 /-- The 4 extensions of degree 15 of `ℚ_2`, class by class:
 
 * `e = 1`, `f = 15`: the unramified field `2.15.1.0a1.1`, with `x - 2`;
-* `e = 3`, `f = 5`: the 1 fields of `Q2E3F5.listed`, over `Unram.Q2.nu5`;
-* `e = 5`, `f = 3`: the 1 fields of `Q2E5F3.listed`, over `Unram.Q2.nu3`;
-* `e = 15`, `f = 1`: the 1 fields of `Q2E15F1.listed`, over `Unram.Q2.nu1`.
+* `e = 3`, `f = 5`: the field of `Q2E3F5.listed`, over `Unram.Q2.nu5`;
+* `e = 5`, `f = 3`: the field of `Q2E5F3.listed`, over `Unram.Q2.nu3`;
+* `e = 15`, `f = 1`: the field of `Q2E15F1.listed`, over `Unram.Q2.nu1`.
 -/
 def deg15 : List (List Entry) := [
   [(Unram.Q2.nu15.map Nat.cast, [[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -2]])],
@@ -367,7 +394,7 @@ theorem complete15 : IsCompletePair 2 15 deg15 :=
 /-- The 2 extensions of degree 17 of `ℚ_2`, class by class:
 
 * `e = 1`, `f = 17`: the unramified field `2.17.1.0a1.1`, with `x - 2`;
-* `e = 17`, `f = 1`: the 1 fields of `Q2E17F1.listed`, over `Unram.Q2.nu1`.
+* `e = 17`, `f = 1`: the field of `Q2E17F1.listed`, over `Unram.Q2.nu1`.
 -/
 def deg17 : List (List Entry) := [
   [(Unram.Q2.nu17.map Nat.cast, [[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -2]])],
@@ -397,7 +424,7 @@ theorem linked17 : IsLinkedPair 2 coeffs17 deg17 :=
 /-- The 2 extensions of degree 19 of `ℚ_2`, class by class:
 
 * `e = 1`, `f = 19`: the unramified field `2.19.1.0a1.1`, with `x - 2`;
-* `e = 19`, `f = 1`: the 1 fields of `Q2E19F1.listed`, over `Unram.Q2.nu1`.
+* `e = 19`, `f = 1`: the field of `Q2E19F1.listed`, over `Unram.Q2.nu1`.
 -/
 def deg19 : List (List Entry) := [
   [(Unram.Q2.nu19.map Nat.cast, [[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -2]])],
@@ -427,9 +454,9 @@ theorem linked19 : IsLinkedPair 2 coeffs19 deg19 :=
 /-- The 6 extensions of degree 21 of `ℚ_2`, class by class:
 
 * `e = 1`, `f = 21`: the unramified field `2.21.1.0a1.1`, with `x - 2`;
-* `e = 3`, `f = 7`: the 1 fields of `Q2E3F7.listed`, over `Unram.Q2.nu7`;
+* `e = 3`, `f = 7`: the field of `Q2E3F7.listed`, over `Unram.Q2.nu7`;
 * `e = 7`, `f = 3`: the 3 fields of `Q2E7F3.listed`, over `Unram.Q2.nu3`;
-* `e = 21`, `f = 1`: the 1 fields of `Q2E21F1.listed`, over `Unram.Q2.nu1`.
+* `e = 21`, `f = 1`: the field of `Q2E21F1.listed`, over `Unram.Q2.nu1`.
 -/
 def deg21 : List (List Entry) := [
   [(Unram.Q2.nu21.map Nat.cast, [[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
@@ -454,7 +481,7 @@ theorem complete21 : IsCompletePair 2 21 deg21 :=
 /-- The 2 extensions of degree 23 of `ℚ_2`, class by class:
 
 * `e = 1`, `f = 23`: the unramified field `2.23.1.0a1.1`, with `x - 2`;
-* `e = 23`, `f = 1`: the 1 fields of `Q2E23F1.listed`, over `Unram.Q2.nu1`.
+* `e = 23`, `f = 1`: the field of `Q2E23F1.listed`, over `Unram.Q2.nu1`.
 -/
 def deg23 : List (List Entry) := [
   [(Unram.Q2.nu23.map Nat.cast, [[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
@@ -482,7 +509,7 @@ theorem linked23 : IsLinkedPair 2 coeffs23 deg23 :=
       .cons (forall₂_isDefiningPoly_codes _ Q2E23F1.classOK_listed) <|
       .nil)
 
-/-- The rows `(n, 2, deg n)` of the degrees `n` treated: 15 rows, 143 fields. -/
+/-- The rows `(n, 2, deg n)` of the degrees `n` treated: 16 rows, 301 fields. -/
 def rows : List (ℕ × ℕ × List (List Entry)) := [
   (1, 2, deg1),  -- 1 field
   (2, 2, deg2),  -- 7 fields
@@ -492,6 +519,7 @@ def rows : List (ℕ × ℕ × List (List Entry)) := [
   (6, 2, deg6),  -- 47 fields
   (7, 2, deg7),  -- 2 fields
   (9, 2, deg9),  -- 3 fields
+  (10, 2, deg10),  -- 158 fields
   (11, 2, deg11),  -- 2 fields
   (13, 2, deg13),  -- 2 fields
   (15, 2, deg15),  -- 4 fields
@@ -509,6 +537,7 @@ theorem rows_complete : IsCompleteTable rows :=
   .cons complete6 <|
   .cons complete7 <|
   .cons complete9 <|
+  .cons complete10 <|
   .cons complete11 <|
   .cons complete13 <|
   .cons complete15 <|

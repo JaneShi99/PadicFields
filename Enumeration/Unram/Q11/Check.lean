@@ -119,6 +119,12 @@ def conj10 : List (List Nat) := [[0, 0, 0, 0, 0, 0, 0, 0, 1, 0], [33, 22, 33, 81
   92, 51, 86, 16], [47, 82, 57, 0, 15, 101, 67, 39, 22, 22]]
 theorem conjOK_nu10 : conjOK 11 2 nu10 conj10 = true := by decide +kernel
 
+/-- `t^11 + 10*t + 9`, LMFDB label `11.11.1.0a1.1`. -/
+def nu11 : List Nat := [0, 0, 0, 0, 0, 0, 0, 0, 0, 10, 9]
+def inv11 : List (Nat × List Nat) := [(1, [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 6])]
+theorem irredOK_nu11 : irredOK (packedRes 11 nu11) 11 nu11 inv11 = true := by
+  decide +kernel
+
 /-- `t^12 + t^8 + t^7 + 4*t^6 + 2*t^5 + 5*t^4 + 5*t^3 + 6*t^2 + 5*t + 2`, LMFDB label
 `11.12.1.0a1.1`. -/
 def nu12 : List Nat := [0, 0, 0, 1, 1, 4, 2, 5, 5, 6, 5, 2]

@@ -4,7 +4,7 @@ import Enumeration.Unram.Q5.Check
 /-!
 # The tame classes of extensions of `ℚ_5`: data and computation
 
-The 88 fields of the LMFDB (table `lf_fields`; retrieved 2026-11-21) in 41 classes with
+The 90 fields of the LMFDB (table `lf_fields`; retrieved 2026-11-21) in 42 classes with
 ramification index `e` prime to 5. The fields of a class with residue degree `f` are given
 by binomials `x ^ e + 5 a` over `ℤ_5[t] / (ν)`, `ν` the polynomial `Unram.Q5.nu f`. In the
 namespace `Enumeration.Q5E‹e›F‹f›` of the class, `listed` holds for each field the
@@ -230,6 +230,22 @@ theorem tameOK_listed :
   decide +kernel
 
 end Enumeration.Q5E9F1
+
+namespace Enumeration.Q5E2F5
+
+def listed : List (List (List Nat)) := [
+  [[0, 0, 0, 5, 0], [0, 0, 0, 0, 0]],  -- 0: 5.5.2.5a1.1
+  [[0, 0, 0, 0, 5], [0, 0, 0, 0, 0]]  -- 1: 5.5.2.5a1.2
+]
+def ws : List Nat := [10, 10]
+theorem classOK_listed :
+    classOK (grBase 5 2 nu5) (5 ^ nu5.length) nu5.length 2 2 listed ws = true := by
+  decide +kernel
+theorem tameOK_listed :
+    tameOK (packedRes 5 nu5) 5 2 2 nu5 conj5 listed ws = true := by
+  decide +kernel
+
+end Enumeration.Q5E2F5
 
 namespace Enumeration.Q5E11F1
 

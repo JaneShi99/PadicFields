@@ -90,7 +90,7 @@ theorem linked2 : IsLinkedPair 137 coeffs2 deg2 :=
 /-- The 2 extensions of degree 3 of `ℚ_137`, class by class:
 
 * `e = 1`, `f = 3`: the unramified field `137.3.1.0a1.1`, with `x - 137`;
-* `e = 3`, `f = 1`: the 1 fields of `Q137E3F1.listed`, over `Unram.Q137.nu1`.
+* `e = 3`, `f = 1`: the field of `Q137E3F1.listed`, over `Unram.Q137.nu1`.
 -/
 def deg3 : List (List Entry) := [
   [(Unram.Q137.nu3.map Nat.cast, [[0, 0, -137]])],
@@ -142,7 +142,7 @@ theorem complete4 : IsCompletePair 137 4 deg4 :=
 /-- The 2 extensions of degree 5 of `ℚ_137`, class by class:
 
 * `e = 1`, `f = 5`: the unramified field `137.5.1.0a1.1`, with `x - 137`;
-* `e = 5`, `f = 1`: the 1 fields of `Q137E5F1.listed`, over `Unram.Q137.nu1`.
+* `e = 5`, `f = 1`: the field of `Q137E5F1.listed`, over `Unram.Q137.nu1`.
 -/
 def deg5 : List (List Entry) := [
   [(Unram.Q137.nu5.map Nat.cast, [[0, 0, 0, 0, -137]])],
@@ -198,7 +198,7 @@ theorem complete6 : IsCompletePair 137 6 deg6 :=
 /-- The 2 extensions of degree 7 of `ℚ_137`, class by class:
 
 * `e = 1`, `f = 7`: the unramified field `137.7.1.0a1.1`, with `x - 137`;
-* `e = 7`, `f = 1`: the 1 fields of `Q137E7F1.listed`, over `Unram.Q137.nu1`.
+* `e = 7`, `f = 1`: the field of `Q137E7F1.listed`, over `Unram.Q137.nu1`.
 -/
 def deg7 : List (List Entry) := [
   [(Unram.Q137.nu7.map Nat.cast, [[0, 0, 0, 0, 0, 0, -137]])],
@@ -254,8 +254,8 @@ theorem complete8 : IsCompletePair 137 8 deg8 :=
 /-- The 3 extensions of degree 9 of `ℚ_137`, class by class:
 
 * `e = 1`, `f = 9`: the unramified field `137.9.1.0a1.1`, with `x - 137`;
-* `e = 3`, `f = 3`: the 1 fields of `Q137E3F3.listed`, over `Unram.Q137.nu3`;
-* `e = 9`, `f = 1`: the 1 fields of `Q137E9F1.listed`, over `Unram.Q137.nu1`.
+* `e = 3`, `f = 3`: the field of `Q137E3F3.listed`, over `Unram.Q137.nu3`;
+* `e = 9`, `f = 1`: the field of `Q137E9F1.listed`, over `Unram.Q137.nu1`.
 -/
 def deg9 : List (List Entry) := [
   [(Unram.Q137.nu9.map Nat.cast, [[0, 0, 0, 0, 0, 0, 0, 0, -137]])],
@@ -277,7 +277,7 @@ theorem complete9 : IsCompletePair 137 9 deg9 :=
 
 * `e = 1`, `f = 10`: the unramified field `137.10.1.0a1.1`, with `x - 137`;
 * `e = 2`, `f = 5`: the 2 fields of `Q137E2F5.listed`, over `Unram.Q137.nu5`;
-* `e = 5`, `f = 2`: the 1 fields of `Q137E5F2.listed`, over `Unram.Q137.nu2`;
+* `e = 5`, `f = 2`: the field of `Q137E5F2.listed`, over `Unram.Q137.nu2`;
 * `e = 10`, `f = 1`: the 2 fields of `Q137E10F1.listed`, over `Unram.Q137.nu1`.
 -/
 def deg10 : List (List Entry) := [
@@ -302,7 +302,7 @@ theorem complete10 : IsCompletePair 137 10 deg10 :=
 /-- The 2 extensions of degree 11 of `ℚ_137`, class by class:
 
 * `e = 1`, `f = 11`: the unramified field `137.11.1.0a1.1`, with `x - 137`;
-* `e = 11`, `f = 1`: the 1 fields of `Q137E11F1.listed`, over `Unram.Q137.nu1`.
+* `e = 11`, `f = 1`: the field of `Q137E11F1.listed`, over `Unram.Q137.nu1`.
 -/
 def deg11 : List (List Entry) := [
   [(Unram.Q137.nu11.map Nat.cast, [[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -137]])],
@@ -366,7 +366,7 @@ theorem complete12 : IsCompletePair 137 12 deg12 :=
 /-- The 2 extensions of degree 13 of `ℚ_137`, class by class:
 
 * `e = 1`, `f = 13`: the unramified field `137.13.1.0a1.1`, with `x - 137`;
-* `e = 13`, `f = 1`: the 1 fields of `Q137E13F1.listed`, over `Unram.Q137.nu1`.
+* `e = 13`, `f = 1`: the field of `Q137E13F1.listed`, over `Unram.Q137.nu1`.
 -/
 def deg13 : List (List Entry) := [
   [(Unram.Q137.nu13.map Nat.cast, [[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -137]])],
@@ -397,7 +397,7 @@ theorem linked13 : IsLinkedPair 137 coeffs13 deg13 :=
 
 * `e = 1`, `f = 14`: the unramified field `137.14.1.0a1.1`, with `x - 137`;
 * `e = 2`, `f = 7`: the 2 fields of `Q137E2F7.listed`, over `Unram.Q137.nu7`;
-* `e = 7`, `f = 2`: the 1 fields of `Q137E7F2.listed`, over `Unram.Q137.nu2`;
+* `e = 7`, `f = 2`: the field of `Q137E7F2.listed`, over `Unram.Q137.nu2`;
 * `e = 14`, `f = 1`: the 2 fields of `Q137E14F1.listed`, over `Unram.Q137.nu1`.
 -/
 def deg14 : List (List Entry) := [
@@ -422,9 +422,9 @@ theorem complete14 : IsCompletePair 137 14 deg14 :=
 /-- The 4 extensions of degree 15 of `ℚ_137`, class by class:
 
 * `e = 1`, `f = 15`: the unramified field `137.15.1.0a1.1`, with `x - 137`;
-* `e = 3`, `f = 5`: the 1 fields of `Q137E3F5.listed`, over `Unram.Q137.nu5`;
-* `e = 5`, `f = 3`: the 1 fields of `Q137E5F3.listed`, over `Unram.Q137.nu3`;
-* `e = 15`, `f = 1`: the 1 fields of `Q137E15F1.listed`, over `Unram.Q137.nu1`.
+* `e = 3`, `f = 5`: the field of `Q137E3F5.listed`, over `Unram.Q137.nu5`;
+* `e = 5`, `f = 3`: the field of `Q137E5F3.listed`, over `Unram.Q137.nu3`;
+* `e = 15`, `f = 1`: the field of `Q137E15F1.listed`, over `Unram.Q137.nu1`.
 -/
 def deg15 : List (List Entry) := [
   [(Unram.Q137.nu15.map Nat.cast, [[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -137]])],
@@ -542,7 +542,7 @@ theorem complete18 : IsCompletePair 137 18 deg18 :=
 /-- The 2 extensions of degree 19 of `ℚ_137`, class by class:
 
 * `e = 1`, `f = 19`: the unramified field `137.19.1.0a1.1`, with `x - 137`;
-* `e = 19`, `f = 1`: the 1 fields of `Q137E19F1.listed`, over `Unram.Q137.nu1`.
+* `e = 19`, `f = 1`: the field of `Q137E19F1.listed`, over `Unram.Q137.nu1`.
 -/
 def deg19 : List (List Entry) := [
   [(Unram.Q137.nu19.map Nat.cast, [[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -137]])],
@@ -607,9 +607,9 @@ theorem complete20 : IsCompletePair 137 20 deg20 :=
 /-- The 6 extensions of degree 21 of `ℚ_137`, class by class:
 
 * `e = 1`, `f = 21`: the unramified field `137.21.1.0a1.1`, with `x - 137`;
-* `e = 3`, `f = 7`: the 1 fields of `Q137E3F7.listed`, over `Unram.Q137.nu7`;
+* `e = 3`, `f = 7`: the field of `Q137E3F7.listed`, over `Unram.Q137.nu7`;
 * `e = 7`, `f = 3`: the 3 fields of `Q137E7F3.listed`, over `Unram.Q137.nu3`;
-* `e = 21`, `f = 1`: the 1 fields of `Q137E21F1.listed`, over `Unram.Q137.nu1`.
+* `e = 21`, `f = 1`: the field of `Q137E21F1.listed`, over `Unram.Q137.nu1`.
 -/
 def deg21 : List (List Entry) := [
   [(Unram.Q137.nu21.map Nat.cast, [[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
@@ -635,7 +635,7 @@ theorem complete21 : IsCompletePair 137 21 deg21 :=
 
 * `e = 1`, `f = 22`: the unramified field `137.22.1.0a1.1`, with `x - 137`;
 * `e = 2`, `f = 11`: the 2 fields of `Q137E2F11.listed`, over `Unram.Q137.nu11`;
-* `e = 11`, `f = 2`: the 1 fields of `Q137E11F2.listed`, over `Unram.Q137.nu2`;
+* `e = 11`, `f = 2`: the field of `Q137E11F2.listed`, over `Unram.Q137.nu2`;
 * `e = 22`, `f = 1`: the 2 fields of `Q137E22F1.listed`, over `Unram.Q137.nu1`.
 -/
 def deg22 : List (List Entry) := [
@@ -661,7 +661,7 @@ theorem complete22 : IsCompletePair 137 22 deg22 :=
 /-- The 2 extensions of degree 23 of `ℚ_137`, class by class:
 
 * `e = 1`, `f = 23`: the unramified field `137.23.1.0a1.1`, with `x - 137`;
-* `e = 23`, `f = 1`: the 1 fields of `Q137E23F1.listed`, over `Unram.Q137.nu1`.
+* `e = 23`, `f = 1`: the field of `Q137E23F1.listed`, over `Unram.Q137.nu1`.
 -/
 def deg23 : List (List Entry) := [
   [(Unram.Q137.nu23.map Nat.cast, [[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,

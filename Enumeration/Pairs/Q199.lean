@@ -142,7 +142,7 @@ theorem complete4 : IsCompletePair 199 4 deg4 :=
 /-- The 2 extensions of degree 5 of `ℚ_199`, class by class:
 
 * `e = 1`, `f = 5`: the unramified field `199.5.1.0a1.1`, with `x - 199`;
-* `e = 5`, `f = 1`: the 1 fields of `Q199E5F1.listed`, over `Unram.Q199.nu1`.
+* `e = 5`, `f = 1`: the field of `Q199E5F1.listed`, over `Unram.Q199.nu1`.
 -/
 def deg5 : List (List Entry) := [
   [(Unram.Q199.nu5.map Nat.cast, [[0, 0, 0, 0, -199]])],
@@ -198,7 +198,7 @@ theorem complete6 : IsCompletePair 199 6 deg6 :=
 /-- The 2 extensions of degree 7 of `ℚ_199`, class by class:
 
 * `e = 1`, `f = 7`: the unramified field `199.7.1.0a1.1`, with `x - 199`;
-* `e = 7`, `f = 1`: the 1 fields of `Q199E7F1.listed`, over `Unram.Q199.nu1`.
+* `e = 7`, `f = 1`: the field of `Q199E7F1.listed`, over `Unram.Q199.nu1`.
 -/
 def deg7 : List (List Entry) := [
   [(Unram.Q199.nu7.map Nat.cast, [[0, 0, 0, 0, 0, 0, -199]])],
@@ -366,7 +366,7 @@ theorem complete12 : IsCompletePair 199 12 deg12 :=
 /-- The 2 extensions of degree 13 of `ℚ_199`, class by class:
 
 * `e = 1`, `f = 13`: the unramified field `199.13.1.0a1.1`, with `x - 199`;
-* `e = 13`, `f = 1`: the 1 fields of `Q199E13F1.listed`, over `Unram.Q199.nu1`.
+* `e = 13`, `f = 1`: the field of `Q199E13F1.listed`, over `Unram.Q199.nu1`.
 -/
 def deg13 : List (List Entry) := [
   [(Unram.Q199.nu13.map Nat.cast, [[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -199]])],
@@ -397,7 +397,7 @@ theorem linked13 : IsLinkedPair 199 coeffs13 deg13 :=
 
 * `e = 1`, `f = 14`: the unramified field `199.14.1.0a1.1`, with `x - 199`;
 * `e = 2`, `f = 7`: the 2 fields of `Q199E2F7.listed`, over `Unram.Q199.nu7`;
-* `e = 7`, `f = 2`: the 1 fields of `Q199E7F2.listed`, over `Unram.Q199.nu2`;
+* `e = 7`, `f = 2`: the field of `Q199E7F2.listed`, over `Unram.Q199.nu2`;
 * `e = 14`, `f = 1`: the 2 fields of `Q199E14F1.listed`, over `Unram.Q199.nu1`.
 -/
 def deg14 : List (List Entry) := [
@@ -423,7 +423,7 @@ theorem complete14 : IsCompletePair 199 14 deg14 :=
 
 * `e = 1`, `f = 15`: the unramified field `199.15.1.0a1.1`, with `x - 199`;
 * `e = 3`, `f = 5`: the 3 fields of `Q199E3F5.listed`, over `Unram.Q199.nu5`;
-* `e = 5`, `f = 3`: the 1 fields of `Q199E5F3.listed`, over `Unram.Q199.nu3`;
+* `e = 5`, `f = 3`: the field of `Q199E5F3.listed`, over `Unram.Q199.nu3`;
 * `e = 15`, `f = 1`: the 3 fields of `Q199E15F1.listed`, over `Unram.Q199.nu1`.
 -/
 def deg15 : List (List Entry) := [
@@ -478,7 +478,7 @@ theorem complete16 : IsCompletePair 199 16 deg16 :=
 /-- The 2 extensions of degree 17 of `ℚ_199`, class by class:
 
 * `e = 1`, `f = 17`: the unramified field `199.17.1.0a1.1`, with `x - 199`;
-* `e = 17`, `f = 1`: the 1 fields of `Q199E17F1.listed`, over `Unram.Q199.nu1`.
+* `e = 17`, `f = 1`: the field of `Q199E17F1.listed`, over `Unram.Q199.nu1`.
 -/
 def deg17 : List (List Entry) := [
   [(Unram.Q199.nu17.map Nat.cast, [[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -199]])],
@@ -542,7 +542,7 @@ theorem complete18 : IsCompletePair 199 18 deg18 :=
 /-- The 2 extensions of degree 19 of `ℚ_199`, class by class:
 
 * `e = 1`, `f = 19`: the unramified field `199.19.1.0a1.1`, with `x - 199`;
-* `e = 19`, `f = 1`: the 1 fields of `Q199E19F1.listed`, over `Unram.Q199.nu1`.
+* `e = 19`, `f = 1`: the field of `Q199E19F1.listed`, over `Unram.Q199.nu1`.
 -/
 def deg19 : List (List Entry) := [
   [(Unram.Q199.nu19.map Nat.cast, [[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -199]])],
@@ -608,7 +608,7 @@ theorem complete20 : IsCompletePair 199 20 deg20 :=
 
 * `e = 1`, `f = 21`: the unramified field `199.21.1.0a1.1`, with `x - 199`;
 * `e = 3`, `f = 7`: the 3 fields of `Q199E3F7.listed`, over `Unram.Q199.nu7`;
-* `e = 7`, `f = 3`: the 1 fields of `Q199E7F3.listed`, over `Unram.Q199.nu3`;
+* `e = 7`, `f = 3`: the field of `Q199E7F3.listed`, over `Unram.Q199.nu3`;
 * `e = 21`, `f = 1`: the 3 fields of `Q199E21F1.listed`, over `Unram.Q199.nu1`.
 -/
 def deg21 : List (List Entry) := [
@@ -661,7 +661,7 @@ theorem complete22 : IsCompletePair 199 22 deg22 :=
 /-- The 2 extensions of degree 23 of `ℚ_199`, class by class:
 
 * `e = 1`, `f = 23`: the unramified field `199.23.1.0a1.1`, with `x - 199`;
-* `e = 23`, `f = 1`: the 1 fields of `Q199E23F1.listed`, over `Unram.Q199.nu1`.
+* `e = 23`, `f = 1`: the field of `Q199E23F1.listed`, over `Unram.Q199.nu1`.
 -/
 def deg23 : List (List Entry) := [
   [(Unram.Q199.nu23.map Nat.cast, [[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,

@@ -90,6 +90,12 @@ def conj8 : List (List Nat) := [[0, 0, 0, 0, 0, 0, 1, 0], [0, 0, 6, 0, 7, 3, 0, 
   3, 1, 4, 8, 0], [6, 7, 6, 3, 7, 6, 1, 0]]
 theorem conjOK_nu8 : conjOK 3 2 nu8 conj8 = true := by decide +kernel
 
+/-- `t^9 + 2*t^3 + 2*t^2 + t + 1`, LMFDB label `3.9.1.0a1.1`. -/
+def nu9 : List Nat := [0, 0, 0, 0, 0, 2, 2, 1, 1]
+def inv9 : List (Nat × List Nat) := [(3, [2, 2, 0, 0, 2, 2, 0, 0, 1])]
+theorem irredOK_nu9 : irredOK (packedRes 3 nu9) 3 nu9 inv9 = true := by
+  decide +kernel
+
 /-- `t^10 + 2*t^6 + 2*t^5 + 2*t^4 + t + 2`, LMFDB label `3.10.1.0a1.1`. -/
 def nu10 : List Nat := [0, 0, 0, 2, 2, 2, 0, 0, 1, 2]
 def inv10 : List (Nat × List Nat) := [(2, [2, 1, 1, 2, 0, 2, 1, 0, 1, 0]), (5, [1, 0, 1, 0, 2, 0, 2,

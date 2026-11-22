@@ -61,6 +61,9 @@ def nu5 : List Nat := [0, 0, 0, 4, 3]
 def inv5 : List (Nat × List Nat) := [(1, [0, 0, 0, 0, 3])]
 theorem irredOK_nu5 : irredOK (packedRes 5 nu5) 5 nu5 inv5 = true := by
   decide +kernel
+def conj5 : List (List Nat) := [[0, 0, 0, 1, 0], [10, 15, 5, 6, 17], [20, 10, 15, 6, 19], [5, 10,
+  10, 6, 6], [15, 15, 20, 6, 8]]
+theorem conjOK_nu5 : conjOK 5 2 nu5 conj5 = true := by decide +kernel
 
 /-- `t^6 + t^4 + 4*t^3 + t^2 + 2`, LMFDB label `5.6.1.0a1.1`. -/
 def nu6 : List Nat := [0, 1, 4, 1, 0, 2]
@@ -101,6 +104,13 @@ def conj9 : List (List Nat) := [[0, 0, 0, 0, 0, 0, 0, 1, 0], [20, 5, 15, 6, 10, 
   14, 16], [17, 19, 15, 4, 7, 5, 12, 13, 24], [12, 11, 12, 18, 17, 11, 16, 13, 10], [22, 0, 24, 16,
   4, 13, 2, 18, 21], [7, 15, 9, 14, 4, 11, 20, 20, 21]]
 theorem conjOK_nu9 : conjOK 5 2 nu9 conj9 = true := by decide +kernel
+
+/-- `t^10 + 3*t^5 + 3*t^4 + 2*t^3 + 4*t^2 + t + 2`, LMFDB label `5.10.1.0a1.1`. -/
+def nu10 : List Nat := [0, 0, 0, 0, 3, 3, 2, 4, 1, 2]
+def inv10 : List (Nat × List Nat) := [(2, [2, 1, 4, 2, 3, 0, 0, 4, 4, 2]), (5, [3, 4, 4, 3, 3, 1, 4,
+  3, 0, 3])]
+theorem irredOK_nu10 : irredOK (packedRes 5 nu10) 5 nu10 inv10 = true := by
+  decide +kernel
 
 /-- `t^11 + 3*t + 3`, LMFDB label `5.11.1.0a1.1`. -/
 def nu11 : List Nat := [0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 3]

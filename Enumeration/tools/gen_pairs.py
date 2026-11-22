@@ -83,6 +83,10 @@ def sql(query):
     return rows
 
 
+def fields(n):
+    return "field" if n == 1 else "%d fields" % n
+
+
 def is_prime(n):
     return n >= 2 and all(n % k for k in range(2, n))
 
@@ -416,15 +420,15 @@ def write_pairs(p, ns, pairs, unram, date, cmd):
             elif kind == "tot":
                 N, a, ustr = data
                 total += N
-                doc.append("* `e = %d`, `f = 1`: the %d fields of `%s.listed`, over `%s` as in the LMFDB;"
-                           % (e, N, cls, ustr))
+                doc.append("* `e = %d`, `f = 1`: the %s of `%s.listed`, over `%s` as in the LMFDB;"
+                           % (e, fields(N), cls, ustr))
                 lists.append("%s.listed.map fun phi => Entry.ofNat [%d] (phi.map fun b => [b])" % (cls, a))
                 proofs.append(["isCompleteClass_tot %d %s.classOK_listed %s.trieOK_listed %s.check"
                                % (a, cls, cls, cls)])
             else:
                 total += data[0]
-                doc.append("* `e = %d`, `f = %d`: the %d fields of `%s.listed`, over `Unram.Q%d.nu%d`;"
-                           % (e, f, data[0], cls, p, f))
+                doc.append("* `e = %d`, `f = %d`: the %s of `%s.listed`, over `Unram.Q%d.nu%d`;"
+                           % (e, f, fields(data[0]), cls, p, f))
                 lists.append("%s.listed.map fun phi => Entry.ofNat Unram.Q%d.nu%d phi" % (cls, p, f))
                 if kind == "tame":
                     proofs.append(["isCompleteClass_tame Unram.Q%d.irred%d Unram.Q%d.conjOK_nu%d" % (p, f, p, f),

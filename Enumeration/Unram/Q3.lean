@@ -27,6 +27,8 @@ theorem irred7 : Irreducible (nuBar 3 nu7) :=
   irreducible_of_irredOK_packed irredOK_nu7
 theorem irred8 : Irreducible (nuBar 3 nu8) :=
   irreducible_of_irredOK_packed irredOK_nu8
+theorem irred9 : Irreducible (nuBar 3 nu9) :=
+  irreducible_of_irredOK_packed irredOK_nu9
 theorem irred10 : Irreducible (nuBar 3 nu10) :=
   irreducible_of_irredOK_packed irredOK_nu10
 theorem irred11 : Irreducible (nuBar 3 nu11) :=

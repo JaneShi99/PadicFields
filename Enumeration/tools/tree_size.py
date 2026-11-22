@@ -40,7 +40,8 @@ def load(p, e, f):
         rows.sort(key=lambda r: (r["c"], r["new_label"]))
         rows, polys, c, fuel, dig, Ds = prepare_tot(p, e, rows)
         base = "natBase %d %d" % (p, c)
-        data = ["def listed : List (List Nat) := %s" % lean(polys)]
+        data = ["def listed : List (List Nat) := %s" % lean(polys),
+                "def ws : List Nat := %s" % lean([r["aut"] for r in rows])]
         data += trie_def("Nat", [lean(q) for q in polys], dig, Ds, e * c)
         return data, base, "[id]", "Nat", c, fuel, [r["aut"] for r in rows]
     rows = gen_pairs.sql("SELECT p, n, e, f, c, aut, new_label, unram, eisen FROM lf_fields "
@@ -51,7 +52,8 @@ def load(p, e, f):
     base = "grBase %d %d nu" % (p, c)
     data = ["def nu : List Nat := %s" % lean([nu[i] for i in range(f - 1, -1, -1)]),
             "def conjs : List (List Nat) := %s" % lean(conjs),
-            "def listed : List (List (List Nat)) := %s" % lean(polys)]
+            "def listed : List (List (List Nat)) := %s" % lean(polys),
+            "def ws : List Nat := %s" % lean([r["aut"] for r in rows])]
     data += trie_def("List Nat", [lean(q) for q in polys], dig, Ds, e * c)
     return data, base, "(conjs.map (twist (%s).ops))" % base, "List Nat", c, fuel, [r["aut"] for r in rows]
 
@@ -118,7 +120,7 @@ def main():
     plans = run_planner([], data, base, c, e, twists, args.budget, targets)
     head = ["import Enumeration.SplitChecker", "namespace Enumeration.Sample"] + data
     end = ["end Enumeration.Sample"]
-    lines = check_lines(base, c, e, fuel, twists, sigma, plans, auts)
+    lines = check_lines(base, c, e, fuel, twists, sigma, plans)
     start, _, out0 = kernel_run(head + end)
     trie, trie_peak, out1 = kernel_run(head + [
         "example : trieOK (%s) %d %d listed trie = true := by decide +kernel" % (base, c, e)] + end)

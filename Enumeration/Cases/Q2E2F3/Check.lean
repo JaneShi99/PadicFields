@@ -14,11 +14,10 @@ evaluates in a small environment: `conjOK_conjs` says that `conjs` lists the roo
 modulo `2 ^ 6`, `classOK_listed` is the static check, `trieOK_listed` says that `trie` is a
 trie of `listed`. The trees of a field, one for each conjugate, are too large for one
 computation of the kernel, so they are checked in pieces
-(`Enumeration/SplitChecker.lean`): for the field number `t`, `plan t` says where the trees
-are cut and lists the nodes at the cuts, `plan t_fits` is the bookkeeping of the plan, and
-`cut t_i` are its pieces. The plans were found by `Enumeration/SplitPlan.lean` with the
-budget 40, and nothing of them is trusted. What these computations mean is stated in
-`Enumeration.Cases.Q2E2F3`.
+(`Enumeration/SplitChecker.lean`): `cutOK` is one piece of a plan and `planFits` its
+bookkeeping. The plans and the computations are in the files `Part1`, … next to this one.
+The plans were found by `Enumeration/SplitPlan.lean` with the budget 40, and nothing of
+them is trusted. What these computations mean is stated in `Enumeration.Cases.Q2E2F3`.
 -/
 
 namespace Enumeration.Q2E2F3
@@ -75,77 +74,10 @@ def cutOK (t : Nat) (plan : List (Level (List Nat))) (i : Nat) : Bool :=
     (treeRoots (grBase 2 6 Unram.Q2.nu3) 2 (conjs.map (twist (grBase 2 6 Unram.Q2.nu3).ops))
       (listed.getD t [])) plan i
 
-/-- The bookkeeping of the plan `plan` for the field number `t`, with `w` automorphisms and
-`n` pieces. -/
-def planFits (t : Nat) (plan : List (Level (List Nat))) (w n : Nat) : Bool :=
+/-- The bookkeeping of the plan `plan` for the field number `t`, with its claimed number of
+automorphisms `ws[t]` and `n` pieces. -/
+def planFits (t : Nat) (plan : List (Level (List Nat))) (n : Nat) : Bool :=
   planOK (grBase 2 6 Unram.Q2.nu3).reps.length (treeRoots (grBase 2 6 Unram.Q2.nu3) 2 (conjs.map
-    (twist (grBase 2 6 Unram.Q2.nu3).ops)) (listed.getD t [])) plan 32 w n
-
-def plan0 : List (Level (List Nat)) := [⟨2, false, [(8, 4, 0), (13, 2, 0)], []⟩]
-theorem plan0_fits : planFits 0 plan0 6 2 = true := by decide +kernel
-theorem cut0_0 : cutOK 0 plan0 0 = true := by decide +kernel
-theorem cut0_1 : cutOK 0 plan0 1 = true := by decide +kernel
-
-def plan1 : List (Level (List Nat)) := [⟨2, false, [(8, 4, 0), (13, 2, 0)], []⟩]
-theorem plan1_fits : planFits 1 plan1 6 2 = true := by decide +kernel
-theorem cut1_0 : cutOK 1 plan1 0 = true := by decide +kernel
-theorem cut1_1 : cutOK 1 plan1 1 = true := by decide +kernel
-
-def plan2 : List (Level (List Nat)) := [⟨2, false, [(8, 4, 0), (13, 2, 0)], []⟩]
-theorem plan2_fits : planFits 2 plan2 6 2 = true := by decide +kernel
-theorem cut2_0 : cutOK 2 plan2 0 = true := by decide +kernel
-theorem cut2_1 : cutOK 2 plan2 1 = true := by decide +kernel
-
-def plan3 : List (Level (List Nat)) := [⟨2, false, [(8, 4, 0), (13, 2, 0)], []⟩]
-theorem plan3_fits : planFits 3 plan3 6 2 = true := by decide +kernel
-theorem cut3_0 : cutOK 3 plan3 0 = true := by decide +kernel
-theorem cut3_1 : cutOK 3 plan3 1 = true := by decide +kernel
-
-def plan4 : List (Level (List Nat)) := [⟨2, false, [(14, 2, 0), (7, 0, 0)], []⟩]
-theorem plan4_fits : planFits 4 plan4 2 2 = true := by decide +kernel
-theorem cut4_0 : cutOK 4 plan4 0 = true := by decide +kernel
-theorem cut4_1 : cutOK 4 plan4 1 = true := by decide +kernel
-
-def plan5 : List (Level (List Nat)) := [⟨2, false, [(14, 2, 0), (7, 0, 0)], []⟩]
-theorem plan5_fits : planFits 5 plan5 2 2 = true := by decide +kernel
-theorem cut5_0 : cutOK 5 plan5 0 = true := by decide +kernel
-theorem cut5_1 : cutOK 5 plan5 1 = true := by decide +kernel
-
-def plan6 : List (Level (List Nat)) := [⟨2, false, [(14, 2, 0), (7, 0, 0)], []⟩]
-theorem plan6_fits : planFits 6 plan6 2 2 = true := by decide +kernel
-theorem cut6_0 : cutOK 6 plan6 0 = true := by decide +kernel
-theorem cut6_1 : cutOK 6 plan6 1 = true := by decide +kernel
-
-def plan7 : List (Level (List Nat)) := [⟨2, false, [(14, 2, 0), (7, 0, 0)], []⟩]
-theorem plan7_fits : planFits 7 plan7 2 2 = true := by decide +kernel
-theorem cut7_0 : cutOK 7 plan7 0 = true := by decide +kernel
-theorem cut7_1 : cutOK 7 plan7 1 = true := by decide +kernel
-
-def plan8 : List (Level (List Nat)) := [⟨1, false, [(16, 6, 0), (5, 0, 0)], []⟩]
-theorem plan8_fits : planFits 8 plan8 6 2 = true := by decide +kernel
-theorem cut8_0 : cutOK 8 plan8 0 = true := by decide +kernel
-theorem cut8_1 : cutOK 8 plan8 1 = true := by decide +kernel
-
-def plan9 : List (Level (List Nat)) := [⟨1, false, [(16, 6, 0), (5, 0, 0)], []⟩]
-theorem plan9_fits : planFits 9 plan9 6 2 = true := by decide +kernel
-theorem cut9_0 : cutOK 9 plan9 0 = true := by decide +kernel
-theorem cut9_1 : cutOK 9 plan9 1 = true := by decide +kernel
-
-def plan10 : List (Level (List Nat)) := [⟨1, false, [(21, 2, 0)], []⟩]
-theorem plan10_fits : planFits 10 plan10 2 1 = true := by decide +kernel
-theorem cut10_0 : cutOK 10 plan10 0 = true := by decide +kernel
-
-def plan11 : List (Level (List Nat)) := [⟨1, false, [(21, 2, 0)], []⟩]
-theorem plan11_fits : planFits 11 plan11 2 1 = true := by decide +kernel
-theorem cut11_0 : cutOK 11 plan11 0 = true := by decide +kernel
-
-def plan12 : List (Level (List Nat)) := [⟨1, false, [(21, 2, 0)], []⟩]
-theorem plan12_fits : planFits 12 plan12 2 1 = true := by decide +kernel
-theorem cut12_0 : cutOK 12 plan12 0 = true := by decide +kernel
-
-def plan13 : List (Level (List Nat)) := [⟨1, false, [(21, 2, 0)], []⟩]
-theorem plan13_fits : planFits 13 plan13 2 1 = true := by decide +kernel
-theorem cut13_0 : cutOK 13 plan13 0 = true := by decide +kernel
-
+    (twist (grBase 2 6 Unram.Q2.nu3).ops)) (listed.getD t [])) plan 32 (ws.getD t 0) n
 
 end Enumeration.Q2E2F3

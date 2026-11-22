@@ -84,6 +84,13 @@ def inv9 : List (Nat × List Nat) := [(3, [0, 1, 1, 1, 1, 0, 1, 0, 0])]
 theorem irredOK_nu9 : irredOK (packedRes 2 nu9) 2 nu9 inv9 = true := by
   decide +kernel
 
+/-- `t^10 + t^6 + t^5 + t^3 + t^2 + t + 1`, LMFDB label `2.10.1.0a1.1`. -/
+def nu10 : List Nat := [0, 0, 0, 1, 1, 0, 1, 1, 1, 1]
+def inv10 : List (Nat × List Nat) := [(2, [0, 0, 0, 1, 0, 0, 1, 1, 1, 1]), (5, [0, 0, 1, 0, 1, 1, 1,
+  0, 1, 0])]
+theorem irredOK_nu10 : irredOK (packedRes 2 nu10) 2 nu10 inv10 = true := by
+  decide +kernel
+
 /-- `t^11 + t^2 + 1`, LMFDB label `2.11.1.0a1.1`. -/
 def nu11 : List Nat := [0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1]
 def inv11 : List (Nat × List Nat) := [(1, [0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0])]

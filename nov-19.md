@@ -841,3 +841,120 @@ guard would have stopped every Lean process of the user.
 **Not done.** No B pair is generated. The table of section 19 was not measured again as a
 whole.
 
+## 21. (n, p) = (10, 2), the first B pair: 21 November, late
+
+Decided by the user on 21 November: commit sections 19 and 20 (commit `f871940`) and generate
+(10, 2) first, reporting before any long run.
+
+**[proved]** (10, 2) is complete: `Pairs.Q2.complete10`, 158 fields in the classes (1, 10),
+(2, 5), (5, 2), (10, 1). `table_complete`: 1,035 pairs, 8,275 fields.
+
+**[measured]** The two wild classes in the kernel, budget 40, against the estimates of section 19:
+
+| Class | Fields | Pieces | Kernel time | Estimate | Planning |
+|---|---|---|---|---|---|
+| (10, 2) class (2, 5) | 30 | 272 | 1,349 s | 21 min | 53 s |
+| (10, 2) class (10, 1) | 126 | 246 | 987 s | 16 min | 80 s |
+
+**What the pilot showed, and what was changed.**
+
+1. *Putting 126 fields together failed.* The proof of `check` for class (10, 1) was a chain of
+   126 steps, one inside the other, and Lean's elaborator stopped at its recursion limit. (49
+   steps had worked for (7, 7).) The largest class has 1,544 fields.
+   **[proved]** Now pieces and fields are listed as balanced trees of ranges: `AllIn`,
+   `AllIn.one`, `AllIn.join` in `Enumeration/Split.lean`, and `checkTargets_of_allIn` (the
+   fields of a class, checked one by one, give `checkTargets` for the class). The theorem of a
+   field now names its automorphism count as `ws.getD t 0`, the entry of the class's list,
+   because Lean's elaborator cannot look up entry 800 of a list by itself. **[measured]** A
+   mock tree with 1,544 leaves elaborates in 5 s.
+2. *One file per class is one job.* A class would run for hours in one process, with nothing
+   kept if it stops. Now `Check.lean` holds the data, the trie and the static checks, and the
+   plans with their pieces are in files `Part1.lean`, `Part2.lean`, … of at most 200 pieces
+   (option `--part`). Lake checks the parts in parallel and keeps the finished ones.
+3. *Wording.* The pair files said "the 1 fields"; now "the field". 46 files changed, in
+   comments only.
+
+Because of 1 and 2 the five classes in pieces were generated and checked again. **[measured]**
+With 3 jobs: 23 minutes in all, 10.5 GB at the peak for the three jobs together. By class, the
+sum over its parts: `Q7E7` 701 s, `Q3E3F2` 150 s, `Q2E2F3` 36 s, `Q2E2F5` 1,357 s, `Q2E10` 933 s.
+
+**Checks.** `lake build Enumeration`: 9,211 jobs. Counts by evaluation: 1,035 rows, 1,035
+distinct pairs, 8,275 fields; (10, 2) has 1 + 30 + 1 + 126. Standard axioms for
+`table_complete`, `Pairs.Q2.complete10`, `checkTargets_of_allIn`, `Q2E10.complete`,
+`Q2E2F5.complete`. No `sorry`, no `native_decide`. Negative tests of the assembly on
+`Q2E2F3`, all rejected: one field fewer and one more claimed, a field left out of the tree, a
+field used twice, a piece of another field, the last piece left out, the plan of another
+field.
+
+**For the 7 B pairs left [estimates].**
+
+- Kernel: about 66 hours on one thread (section 20), so about 22 hours with 3 jobs.
+- Budget: 40 where the sample stayed under 3.5 GB; 16 for (12, 3) classes (3, 4), (6, 2),
+  (12, 1), (13, 13) class (13, 1), (14, 2) classes (2, 7), (14, 1). That makes about 40,000
+  pieces in about 200 part files.
+- Planning: about 4.5 hours in all if the classes are planned one after the other (from the
+  samples: (8, 2) class (8, 1) about 50 minutes); they can be planned side by side.
+- `(10, 2)` has no `linked10`: its classes (2, 5) and (5, 2) have e, f > 1 (section 17).
+
+## 22. (n, p) = (11, 11), (10, 5), (9, 3): 22 November
+
+Run from 01:41 to 07:18 on 22 November: the plans of the five wild classes found side by side
+(1,193 s), then `lake build Enumeration` with 3 jobs (`LEAN_NUM_THREADS=3`) under a memory guard.
+
+**[proved]** The three pairs are complete: `Pairs.Q11.complete11` (122 fields: classes (1, 11)
+1, (11, 1) 121), `Pairs.Q5.complete10` (258 fields: (1, 10) 1, (2, 5) 2 by the power test,
+(5, 2) 85 and (10, 1) 170 by trees), `Pairs.Q3.complete9` (795 fields: (1, 9) 1, (3, 3) 41,
+(9, 1) 753). `table_complete`: 1,038 pairs, 9,450 fields.
+
+**[measured]** The five classes in the kernel; kernel time is the sum over the part files,
+estimates from sections 19 and 20:
+
+| Class | Files | Fields | Budget | Pieces | Part files | Kernel time | Estimate |
+|---|---|---|---|---|---|---|---|
+| (11, 11) class (11, 1) | `Q11E11` | 121 | 24 | 2,060 | 11 | 16,537 s = 4.6 h | 4.1 h |
+| (10, 5) class (5, 2) | `Q5E5F2` | 85 | 24 | 1,966 | 12 | 14,299 s = 4.0 h | 3.3 h |
+| (10, 5) class (10, 1) | `Q5E10` | 170 | 40 | 1,052 | 6 | 8,336 s = 2.3 h | 1.9 h |
+| (9, 3) class (3, 3) | `Q3E3F3` | 41 | 40 | 379 | 3 | 2,146 s = 0.6 h | 32 min |
+| (9, 3) class (9, 1) | `Q3E9` | 753 | 40 | 2,939 | 15 | 14,769 s = 4.1 h | 3.3 h |
+
+The budget departs from the rule of section 21 in two classes, so that three jobs fit in 15 GB
+together: 24 for (11, 11) class (11, 1) (its sample took 3.8 GB at budget 40; the rule gave 16)
+and for (10, 5) class (5, 2) (3.4 GB at budget 40; the rule gave 40).
+
+Totals: 1,170 fields, 8,396 pieces in 47 part files, 56,087 s = 15.6 h of kernel time against
+13.1 h estimated (19 % more; the estimates were made with one job alone, the run had three at
+once). A part file took 16 to 1,812 s. On the clock the build took 19,029 s (5.3 h), was not
+stopped, and ended `Build completed successfully (9267 jobs)`. The least memory available
+during the build was 4.2 GB, of 15 GB. The new files: 57 Lean files, 1.82 MB, 25,923 lines, no
+line over 100 characters.
+
+**A caution about the memory guard.** It reported 6.5 GB resident for the largest single Lean
+process. That is not working memory: every file that imports Mathlib shows about 6.6 GB
+resident, because the compiled library is mapped from disk (measured afterwards:
+`Cases/Q11E11.lean` 3.6 s and 6.6 GB resident; `Cases/Q3E9/Check.lean`, which imports only the
+checker, 9 s and 2.0 GB). The figure that counts for this run is the least available memory,
+4.2 GB. The memory of the part files alone was not recorded; the guard records memory that is
+not file-backed from now on.
+
+**Checks.** Counts by evaluation: 1,038 rows, 1,038 distinct pairs, 9,450 fields (8,275 + 122
++ 258 + 795); the three new rows have classes [1, 121], [1, 2, 85, 170], [1, 41, 753]. Standard
+axioms for `table_complete`, `Pairs.Q11.complete11`, `Pairs.Q5.complete10`,
+`Pairs.Q3.complete9`. No `sorry`, no `native_decide`. Fields by trees: 1,591 (421 before); by
+the power test: 2,355 classes, 6,821 fields (the new class is (10, 5) class (2, 5)); unramified:
+1,038.
+
+**`coeffs`.** (11, 11) has `Pairs.Q11.linked11`, since its classes have e = 1 or f = 1: 457
+pairs have `linked n` (456 before). (10, 5) and (9, 3) have none: each has a class with
+e, f > 1 (section 17).
+
+**What is left [not started; the user is asked before any run].** 20 pairs, among them 4 coded
+B, estimated in sections 19 and 20:
+
+- (8, 2): about 5.9 h (class (2, 4) 4 min, (4, 2) 1.2 h, (8, 1) 4.6 h);
+- (12, 3): about 22 h (class (3, 4) 6.4 h, (6, 2) 9.3 h, (12, 1) 6.5 h);
+- (13, 13): 13.1 h (class (13, 1));
+- (14, 2): about 12.3 h (class (2, 7) 7.9 h, (14, 1) 4.4 h).
+
+Together about 53 hours on one thread. If they also run 19 % over: about 64 hours of kernel
+time, about 21 hours on the clock with 3 jobs.
+

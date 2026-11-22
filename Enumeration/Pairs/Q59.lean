@@ -90,7 +90,7 @@ theorem linked2 : IsLinkedPair 59 coeffs2 deg2 :=
 /-- The 2 extensions of degree 3 of `ℚ_59`, class by class:
 
 * `e = 1`, `f = 3`: the unramified field `59.3.1.0a1.1`, with `x - 59`;
-* `e = 3`, `f = 1`: the 1 fields of `Q59E3F1.listed`, over `Unram.Q59.nu1`.
+* `e = 3`, `f = 1`: the field of `Q59E3F1.listed`, over `Unram.Q59.nu1`.
 -/
 def deg3 : List (List Entry) := [
   [(Unram.Q59.nu3.map Nat.cast, [[0, 0, -59]])],
@@ -142,7 +142,7 @@ theorem complete4 : IsCompletePair 59 4 deg4 :=
 /-- The 2 extensions of degree 5 of `ℚ_59`, class by class:
 
 * `e = 1`, `f = 5`: the unramified field `59.5.1.0a1.1`, with `x - 59`;
-* `e = 5`, `f = 1`: the 1 fields of `Q59E5F1.listed`, over `Unram.Q59.nu1`.
+* `e = 5`, `f = 1`: the field of `Q59E5F1.listed`, over `Unram.Q59.nu1`.
 -/
 def deg5 : List (List Entry) := [
   [(Unram.Q59.nu5.map Nat.cast, [[0, 0, 0, 0, -59]])],
@@ -198,7 +198,7 @@ theorem complete6 : IsCompletePair 59 6 deg6 :=
 /-- The 2 extensions of degree 7 of `ℚ_59`, class by class:
 
 * `e = 1`, `f = 7`: the unramified field `59.7.1.0a1.1`, with `x - 59`;
-* `e = 7`, `f = 1`: the 1 fields of `Q59E7F1.listed`, over `Unram.Q59.nu1`.
+* `e = 7`, `f = 1`: the field of `Q59E7F1.listed`, over `Unram.Q59.nu1`.
 -/
 def deg7 : List (List Entry) := [
   [(Unram.Q59.nu7.map Nat.cast, [[0, 0, 0, 0, 0, 0, -59]])],
@@ -254,8 +254,8 @@ theorem complete8 : IsCompletePair 59 8 deg8 :=
 /-- The 3 extensions of degree 9 of `ℚ_59`, class by class:
 
 * `e = 1`, `f = 9`: the unramified field `59.9.1.0a1.1`, with `x - 59`;
-* `e = 3`, `f = 3`: the 1 fields of `Q59E3F3.listed`, over `Unram.Q59.nu3`;
-* `e = 9`, `f = 1`: the 1 fields of `Q59E9F1.listed`, over `Unram.Q59.nu1`.
+* `e = 3`, `f = 3`: the field of `Q59E3F3.listed`, over `Unram.Q59.nu3`;
+* `e = 9`, `f = 1`: the field of `Q59E9F1.listed`, over `Unram.Q59.nu1`.
 -/
 def deg9 : List (List Entry) := [
   [(Unram.Q59.nu9.map Nat.cast, [[0, 0, 0, 0, 0, 0, 0, 0, -59]])],
@@ -302,7 +302,7 @@ theorem complete10 : IsCompletePair 59 10 deg10 :=
 /-- The 2 extensions of degree 11 of `ℚ_59`, class by class:
 
 * `e = 1`, `f = 11`: the unramified field `59.11.1.0a1.1`, with `x - 59`;
-* `e = 11`, `f = 1`: the 1 fields of `Q59E11F1.listed`, over `Unram.Q59.nu1`.
+* `e = 11`, `f = 1`: the field of `Q59E11F1.listed`, over `Unram.Q59.nu1`.
 -/
 def deg11 : List (List Entry) := [
   [(Unram.Q59.nu11.map Nat.cast, [[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -59]])],
@@ -366,7 +366,7 @@ theorem complete12 : IsCompletePair 59 12 deg12 :=
 /-- The 2 extensions of degree 13 of `ℚ_59`, class by class:
 
 * `e = 1`, `f = 13`: the unramified field `59.13.1.0a1.1`, with `x - 59`;
-* `e = 13`, `f = 1`: the 1 fields of `Q59E13F1.listed`, over `Unram.Q59.nu1`.
+* `e = 13`, `f = 1`: the field of `Q59E13F1.listed`, over `Unram.Q59.nu1`.
 -/
 def deg13 : List (List Entry) := [
   [(Unram.Q59.nu13.map Nat.cast, [[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -59]])],
@@ -397,7 +397,7 @@ theorem linked13 : IsLinkedPair 59 coeffs13 deg13 :=
 
 * `e = 1`, `f = 14`: the unramified field `59.14.1.0a1.1`, with `x - 59`;
 * `e = 2`, `f = 7`: the 2 fields of `Q59E2F7.listed`, over `Unram.Q59.nu7`;
-* `e = 7`, `f = 2`: the 1 fields of `Q59E7F2.listed`, over `Unram.Q59.nu2`;
+* `e = 7`, `f = 2`: the field of `Q59E7F2.listed`, over `Unram.Q59.nu2`;
 * `e = 14`, `f = 1`: the 2 fields of `Q59E14F1.listed`, over `Unram.Q59.nu1`.
 -/
 def deg14 : List (List Entry) := [
@@ -422,9 +422,9 @@ theorem complete14 : IsCompletePair 59 14 deg14 :=
 /-- The 4 extensions of degree 15 of `ℚ_59`, class by class:
 
 * `e = 1`, `f = 15`: the unramified field `59.15.1.0a1.1`, with `x - 59`;
-* `e = 3`, `f = 5`: the 1 fields of `Q59E3F5.listed`, over `Unram.Q59.nu5`;
-* `e = 5`, `f = 3`: the 1 fields of `Q59E5F3.listed`, over `Unram.Q59.nu3`;
-* `e = 15`, `f = 1`: the 1 fields of `Q59E15F1.listed`, over `Unram.Q59.nu1`.
+* `e = 3`, `f = 5`: the field of `Q59E3F5.listed`, over `Unram.Q59.nu5`;
+* `e = 5`, `f = 3`: the field of `Q59E5F3.listed`, over `Unram.Q59.nu3`;
+* `e = 15`, `f = 1`: the field of `Q59E15F1.listed`, over `Unram.Q59.nu1`.
 -/
 def deg15 : List (List Entry) := [
   [(Unram.Q59.nu15.map Nat.cast, [[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -59]])],
@@ -478,7 +478,7 @@ theorem complete16 : IsCompletePair 59 16 deg16 :=
 /-- The 2 extensions of degree 17 of `ℚ_59`, class by class:
 
 * `e = 1`, `f = 17`: the unramified field `59.17.1.0a1.1`, with `x - 59`;
-* `e = 17`, `f = 1`: the 1 fields of `Q59E17F1.listed`, over `Unram.Q59.nu1`.
+* `e = 17`, `f = 1`: the field of `Q59E17F1.listed`, over `Unram.Q59.nu1`.
 -/
 def deg17 : List (List Entry) := [
   [(Unram.Q59.nu17.map Nat.cast, [[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -59]])],
@@ -542,7 +542,7 @@ theorem complete18 : IsCompletePair 59 18 deg18 :=
 /-- The 2 extensions of degree 19 of `ℚ_59`, class by class:
 
 * `e = 1`, `f = 19`: the unramified field `59.19.1.0a1.1`, with `x - 59`;
-* `e = 19`, `f = 1`: the 1 fields of `Q59E19F1.listed`, over `Unram.Q59.nu1`.
+* `e = 19`, `f = 1`: the field of `Q59E19F1.listed`, over `Unram.Q59.nu1`.
 -/
 def deg19 : List (List Entry) := [
   [(Unram.Q59.nu19.map Nat.cast, [[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -59]])],
@@ -606,9 +606,9 @@ theorem complete20 : IsCompletePair 59 20 deg20 :=
 /-- The 4 extensions of degree 21 of `ℚ_59`, class by class:
 
 * `e = 1`, `f = 21`: the unramified field `59.21.1.0a1.1`, with `x - 59`;
-* `e = 3`, `f = 7`: the 1 fields of `Q59E3F7.listed`, over `Unram.Q59.nu7`;
-* `e = 7`, `f = 3`: the 1 fields of `Q59E7F3.listed`, over `Unram.Q59.nu3`;
-* `e = 21`, `f = 1`: the 1 fields of `Q59E21F1.listed`, over `Unram.Q59.nu1`.
+* `e = 3`, `f = 7`: the field of `Q59E3F7.listed`, over `Unram.Q59.nu7`;
+* `e = 7`, `f = 3`: the field of `Q59E7F3.listed`, over `Unram.Q59.nu3`;
+* `e = 21`, `f = 1`: the field of `Q59E21F1.listed`, over `Unram.Q59.nu1`.
 -/
 def deg21 : List (List Entry) := [
   [(Unram.Q59.nu21.map Nat.cast, [[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
@@ -634,7 +634,7 @@ theorem complete21 : IsCompletePair 59 21 deg21 :=
 
 * `e = 1`, `f = 22`: the unramified field `59.22.1.0a1.1`, with `x - 59`;
 * `e = 2`, `f = 11`: the 2 fields of `Q59E2F11.listed`, over `Unram.Q59.nu11`;
-* `e = 11`, `f = 2`: the 1 fields of `Q59E11F2.listed`, over `Unram.Q59.nu2`;
+* `e = 11`, `f = 2`: the field of `Q59E11F2.listed`, over `Unram.Q59.nu2`;
 * `e = 22`, `f = 1`: the 2 fields of `Q59E22F1.listed`, over `Unram.Q59.nu1`.
 -/
 def deg22 : List (List Entry) := [
@@ -660,7 +660,7 @@ theorem complete22 : IsCompletePair 59 22 deg22 :=
 /-- The 2 extensions of degree 23 of `ℚ_59`, class by class:
 
 * `e = 1`, `f = 23`: the unramified field `59.23.1.0a1.1`, with `x - 59`;
-* `e = 23`, `f = 1`: the 1 fields of `Q59E23F1.listed`, over `Unram.Q59.nu1`.
+* `e = 23`, `f = 1`: the field of `Q59E23F1.listed`, over `Unram.Q59.nu1`.
 -/
 def deg23 : List (List Entry) := [
   [(Unram.Q59.nu23.map Nat.cast, [[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,

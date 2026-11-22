@@ -2,6 +2,7 @@ import Enumeration.RelComplete
 import Enumeration.Split
 import Enumeration.Unram.Q3
 import Enumeration.Cases.Q3E3F2.Check
+import Enumeration.Cases.Q3E3F2.Part1
 
 /-!
 # The extensions of `ℚ_3` with `e = 3` and `f = 2`
@@ -23,148 +24,125 @@ namespace Enumeration.Q3E3F2
 
 theorem check0 :
     checkTargets (grBase 3 6 Unram.Q3.nu2) 6 3 40 (conjs.map (twist (grBase 3 6 Unram.Q3.nu2).ops))
-      trie listed 0 [2] = true :=
+      trie listed 0 [ws.getD 0 0] = true :=
   checkTargets_of_plan plan0_fits
-    (AllBelow.zero (P := fun i => cutOK 0 plan0 i = true) |>.succ cut0_0 |>.succ cut0_1 |>.succ
-      cut0_2 |>.succ cut0_3)
+    (.join 2 (.join 1 (.one cut0_0) (.one cut0_1)) (.join 3 (.one cut0_2) (.one cut0_3)))
 theorem check1 :
     checkTargets (grBase 3 6 Unram.Q3.nu2) 6 3 40 (conjs.map (twist (grBase 3 6 Unram.Q3.nu2).ops))
-      trie listed 1 [2] = true :=
+      trie listed 1 [ws.getD 1 0] = true :=
   checkTargets_of_plan plan1_fits
-    (AllBelow.zero (P := fun i => cutOK 1 plan1 i = true) |>.succ cut1_0 |>.succ cut1_1 |>.succ
-      cut1_2 |>.succ cut1_3)
+    (.join 2 (.join 1 (.one cut1_0) (.one cut1_1)) (.join 3 (.one cut1_2) (.one cut1_3)))
 theorem check2 :
     checkTargets (grBase 3 6 Unram.Q3.nu2) 6 3 40 (conjs.map (twist (grBase 3 6 Unram.Q3.nu2).ops))
-      trie listed 2 [2] = true :=
+      trie listed 2 [ws.getD 2 0] = true :=
   checkTargets_of_plan plan2_fits
-    (AllBelow.zero (P := fun i => cutOK 2 plan2 i = true) |>.succ cut2_0 |>.succ cut2_1 |>.succ
-      cut2_2 |>.succ cut2_3)
+    (.join 2 (.join 1 (.one cut2_0) (.one cut2_1)) (.join 3 (.one cut2_2) (.one cut2_3)))
 theorem check3 :
     checkTargets (grBase 3 6 Unram.Q3.nu2) 6 3 40 (conjs.map (twist (grBase 3 6 Unram.Q3.nu2).ops))
-      trie listed 3 [1] = true :=
+      trie listed 3 [ws.getD 3 0] = true :=
   checkTargets_of_plan plan3_fits
-    (AllBelow.zero (P := fun i => cutOK 3 plan3 i = true) |>.succ cut3_0 |>.succ cut3_1)
+    (.join 1 (.one cut3_0) (.one cut3_1))
 theorem check4 :
     checkTargets (grBase 3 6 Unram.Q3.nu2) 6 3 40 (conjs.map (twist (grBase 3 6 Unram.Q3.nu2).ops))
-      trie listed 4 [1] = true :=
+      trie listed 4 [ws.getD 4 0] = true :=
   checkTargets_of_plan plan4_fits
-    (AllBelow.zero (P := fun i => cutOK 4 plan4 i = true) |>.succ cut4_0 |>.succ cut4_1)
+    (.join 1 (.one cut4_0) (.one cut4_1))
 theorem check5 :
     checkTargets (grBase 3 6 Unram.Q3.nu2) 6 3 40 (conjs.map (twist (grBase 3 6 Unram.Q3.nu2).ops))
-      trie listed 5 [1] = true :=
+      trie listed 5 [ws.getD 5 0] = true :=
   checkTargets_of_plan plan5_fits
-    (AllBelow.zero (P := fun i => cutOK 5 plan5 i = true) |>.succ cut5_0 |>.succ cut5_1)
+    (.join 1 (.one cut5_0) (.one cut5_1))
 theorem check6 :
     checkTargets (grBase 3 6 Unram.Q3.nu2) 6 3 40 (conjs.map (twist (grBase 3 6 Unram.Q3.nu2).ops))
-      trie listed 6 [6] = true :=
+      trie listed 6 [ws.getD 6 0] = true :=
   checkTargets_of_plan plan6_fits
-    (AllBelow.zero (P := fun i => cutOK 6 plan6 i = true) |>.succ cut6_0 |>.succ cut6_1 |>.succ
-      cut6_2 |>.succ cut6_3 |>.succ cut6_4 |>.succ cut6_5)
+    (.join 3 (.join 1 (.one cut6_0) (.join 2 (.one cut6_1) (.one cut6_2))) (.join 4 (.one cut6_3)
+      (.join 5 (.one cut6_4) (.one cut6_5))))
 theorem check7 :
     checkTargets (grBase 3 6 Unram.Q3.nu2) 6 3 40 (conjs.map (twist (grBase 3 6 Unram.Q3.nu2).ops))
-      trie listed 7 [3] = true :=
+      trie listed 7 [ws.getD 7 0] = true :=
   checkTargets_of_plan plan7_fits
-    (AllBelow.zero (P := fun i => cutOK 7 plan7 i = true) |>.succ cut7_0 |>.succ cut7_1 |>.succ
-      cut7_2)
+    (.join 1 (.one cut7_0) (.join 2 (.one cut7_1) (.one cut7_2)))
 theorem check8 :
     checkTargets (grBase 3 6 Unram.Q3.nu2) 6 3 40 (conjs.map (twist (grBase 3 6 Unram.Q3.nu2).ops))
-      trie listed 8 [6] = true :=
+      trie listed 8 [ws.getD 8 0] = true :=
   checkTargets_of_plan plan8_fits
-    (AllBelow.zero (P := fun i => cutOK 8 plan8 i = true) |>.succ cut8_0 |>.succ cut8_1 |>.succ
-      cut8_2 |>.succ cut8_3 |>.succ cut8_4 |>.succ cut8_5)
+    (.join 3 (.join 1 (.one cut8_0) (.join 2 (.one cut8_1) (.one cut8_2))) (.join 4 (.one cut8_3)
+      (.join 5 (.one cut8_4) (.one cut8_5))))
 theorem check9 :
     checkTargets (grBase 3 6 Unram.Q3.nu2) 6 3 40 (conjs.map (twist (grBase 3 6 Unram.Q3.nu2).ops))
-      trie listed 9 [6] = true :=
+      trie listed 9 [ws.getD 9 0] = true :=
   checkTargets_of_plan plan9_fits
-    (AllBelow.zero (P := fun i => cutOK 9 plan9 i = true) |>.succ cut9_0 |>.succ cut9_1 |>.succ
-      cut9_2 |>.succ cut9_3 |>.succ cut9_4 |>.succ cut9_5)
+    (.join 3 (.join 1 (.one cut9_0) (.join 2 (.one cut9_1) (.one cut9_2))) (.join 4 (.one cut9_3)
+      (.join 5 (.one cut9_4) (.one cut9_5))))
 theorem check10 :
     checkTargets (grBase 3 6 Unram.Q3.nu2) 6 3 40 (conjs.map (twist (grBase 3 6 Unram.Q3.nu2).ops))
-      trie listed 10 [6] = true :=
+      trie listed 10 [ws.getD 10 0] = true :=
   checkTargets_of_plan plan10_fits
-    (AllBelow.zero (P := fun i => cutOK 10 plan10 i = true) |>.succ cut10_0 |>.succ cut10_1 |>.succ
-      cut10_2 |>.succ cut10_3 |>.succ cut10_4 |>.succ cut10_5)
+    (.join 3 (.join 1 (.one cut10_0) (.join 2 (.one cut10_1) (.one cut10_2))) (.join 4 (.one
+      cut10_3) (.join 5 (.one cut10_4) (.one cut10_5))))
 theorem check11 :
     checkTargets (grBase 3 6 Unram.Q3.nu2) 6 3 40 (conjs.map (twist (grBase 3 6 Unram.Q3.nu2).ops))
-      trie listed 11 [1] = true :=
+      trie listed 11 [ws.getD 11 0] = true :=
   checkTargets_of_plan plan11_fits
-    (AllBelow.zero (P := fun i => cutOK 11 plan11 i = true) |>.succ cut11_0 |>.succ cut11_1)
+    (.join 1 (.one cut11_0) (.one cut11_1))
 theorem check12 :
     checkTargets (grBase 3 6 Unram.Q3.nu2) 6 3 40 (conjs.map (twist (grBase 3 6 Unram.Q3.nu2).ops))
-      trie listed 12 [3] = true :=
+      trie listed 12 [ws.getD 12 0] = true :=
   checkTargets_of_plan plan12_fits
-    (AllBelow.zero (P := fun i => cutOK 12 plan12 i = true) |>.succ cut12_0 |>.succ cut12_1 |>.succ
-      cut12_2)
+    (.join 1 (.one cut12_0) (.join 2 (.one cut12_1) (.one cut12_2)))
 theorem check13 :
     checkTargets (grBase 3 6 Unram.Q3.nu2) 6 3 40 (conjs.map (twist (grBase 3 6 Unram.Q3.nu2).ops))
-      trie listed 13 [3] = true :=
+      trie listed 13 [ws.getD 13 0] = true :=
   checkTargets_of_plan plan13_fits
-    (AllBelow.zero (P := fun i => cutOK 13 plan13 i = true) |>.succ cut13_0 |>.succ cut13_1 |>.succ
-      cut13_2)
+    (.join 1 (.one cut13_0) (.join 2 (.one cut13_1) (.one cut13_2)))
 theorem check14 :
     checkTargets (grBase 3 6 Unram.Q3.nu2) 6 3 40 (conjs.map (twist (grBase 3 6 Unram.Q3.nu2).ops))
-      trie listed 14 [3] = true :=
+      trie listed 14 [ws.getD 14 0] = true :=
   checkTargets_of_plan plan14_fits
-    (AllBelow.zero (P := fun i => cutOK 14 plan14 i = true) |>.succ cut14_0 |>.succ cut14_1 |>.succ
-      cut14_2)
+    (.join 1 (.one cut14_0) (.join 2 (.one cut14_1) (.one cut14_2)))
 theorem check15 :
     checkTargets (grBase 3 6 Unram.Q3.nu2) 6 3 40 (conjs.map (twist (grBase 3 6 Unram.Q3.nu2).ops))
-      trie listed 15 [1] = true :=
+      trie listed 15 [ws.getD 15 0] = true :=
   checkTargets_of_plan plan15_fits
-    (AllBelow.zero (P := fun i => cutOK 15 plan15 i = true) |>.succ cut15_0 |>.succ cut15_1)
+    (.join 1 (.one cut15_0) (.one cut15_1))
 theorem check16 :
     checkTargets (grBase 3 6 Unram.Q3.nu2) 6 3 40 (conjs.map (twist (grBase 3 6 Unram.Q3.nu2).ops))
-      trie listed 16 [2] = true :=
+      trie listed 16 [ws.getD 16 0] = true :=
   checkTargets_of_plan plan16_fits
-    (AllBelow.zero (P := fun i => cutOK 16 plan16 i = true) |>.succ cut16_0 |>.succ cut16_1)
+    (.join 1 (.one cut16_0) (.one cut16_1))
 theorem check17 :
     checkTargets (grBase 3 6 Unram.Q3.nu2) 6 3 40 (conjs.map (twist (grBase 3 6 Unram.Q3.nu2).ops))
-      trie listed 17 [2] = true :=
+      trie listed 17 [ws.getD 17 0] = true :=
   checkTargets_of_plan plan17_fits
-    (AllBelow.zero (P := fun i => cutOK 17 plan17 i = true) |>.succ cut17_0 |>.succ cut17_1)
+    (.join 1 (.one cut17_0) (.one cut17_1))
 theorem check18 :
     checkTargets (grBase 3 6 Unram.Q3.nu2) 6 3 40 (conjs.map (twist (grBase 3 6 Unram.Q3.nu2).ops))
-      trie listed 18 [1] = true :=
+      trie listed 18 [ws.getD 18 0] = true :=
   checkTargets_of_plan plan18_fits
-    (AllBelow.zero (P := fun i => cutOK 18 plan18 i = true) |>.succ cut18_0)
+    (.one cut18_0)
 theorem check19 :
     checkTargets (grBase 3 6 Unram.Q3.nu2) 6 3 40 (conjs.map (twist (grBase 3 6 Unram.Q3.nu2).ops))
-      trie listed 19 [1] = true :=
+      trie listed 19 [ws.getD 19 0] = true :=
   checkTargets_of_plan plan19_fits
-    (AllBelow.zero (P := fun i => cutOK 19 plan19 i = true) |>.succ cut19_0)
+    (.one cut19_0)
 theorem check20 :
     checkTargets (grBase 3 6 Unram.Q3.nu2) 6 3 40 (conjs.map (twist (grBase 3 6 Unram.Q3.nu2).ops))
-      trie listed 20 [1] = true :=
+      trie listed 20 [ws.getD 20 0] = true :=
   checkTargets_of_plan plan20_fits
-    (AllBelow.zero (P := fun i => cutOK 20 plan20 i = true) |>.succ cut20_0)
+    (.one cut20_0)
 
 /-- The pieces of the kernel's computation, put together. -/
 theorem check :
     checkTargets (grBase 3 6 Unram.Q3.nu2) 6 3 40
       (conjs.map (twist (grBase 3 6 Unram.Q3.nu2).ops)) trie listed 0 ws = true :=
-  by
-    have h0 := check0
-    have h1 := checkTargets_append _ _ 0 h0 check1
-    have h2 := checkTargets_append _ _ 0 h1 check2
-    have h3 := checkTargets_append _ _ 0 h2 check3
-    have h4 := checkTargets_append _ _ 0 h3 check4
-    have h5 := checkTargets_append _ _ 0 h4 check5
-    have h6 := checkTargets_append _ _ 0 h5 check6
-    have h7 := checkTargets_append _ _ 0 h6 check7
-    have h8 := checkTargets_append _ _ 0 h7 check8
-    have h9 := checkTargets_append _ _ 0 h8 check9
-    have h10 := checkTargets_append _ _ 0 h9 check10
-    have h11 := checkTargets_append _ _ 0 h10 check11
-    have h12 := checkTargets_append _ _ 0 h11 check12
-    have h13 := checkTargets_append _ _ 0 h12 check13
-    have h14 := checkTargets_append _ _ 0 h13 check14
-    have h15 := checkTargets_append _ _ 0 h14 check15
-    have h16 := checkTargets_append _ _ 0 h15 check16
-    have h17 := checkTargets_append _ _ 0 h16 check17
-    have h18 := checkTargets_append _ _ 0 h17 check18
-    have h19 := checkTargets_append _ _ 0 h18 check19
-    have h20 := checkTargets_append _ _ 0 h19 check20
-    exact h20
+  checkTargets_of_allIn (n := 21) (by decide +kernel)
+    (.join 10 (.join 5 (.join 2 (.join 1 (.one check0) (.one check1)) (.join 3 (.one check2) (.join
+      4 (.one check3) (.one check4)))) (.join 7 (.join 6 (.one check5) (.one check6)) (.join 8 (.one
+      check7) (.join 9 (.one check8) (.one check9))))) (.join 15 (.join 12 (.join 11 (.one check10)
+      (.one check11)) (.join 13 (.one check12) (.join 14 (.one check13) (.one check14)))) (.join 18
+      (.join 16 (.one check15) (.join 17 (.one check16) (.one check17))) (.join 19 (.one check18)
+      (.join 20 (.one check19) (.one check20))))))
 
 /-- The root bounds of the list: the leaves of the trees. -/
 theorem bound : ClassBound 3 6 Unram.Q3.nu2 conjs listed ws :=

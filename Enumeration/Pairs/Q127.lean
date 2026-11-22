@@ -142,7 +142,7 @@ theorem complete4 : IsCompletePair 127 4 deg4 :=
 /-- The 2 extensions of degree 5 of `ℚ_127`, class by class:
 
 * `e = 1`, `f = 5`: the unramified field `127.5.1.0a1.1`, with `x - 127`;
-* `e = 5`, `f = 1`: the 1 fields of `Q127E5F1.listed`, over `Unram.Q127.nu1`.
+* `e = 5`, `f = 1`: the field of `Q127E5F1.listed`, over `Unram.Q127.nu1`.
 -/
 def deg5 : List (List Entry) := [
   [(Unram.Q127.nu5.map Nat.cast, [[0, 0, 0, 0, -127]])],
@@ -277,7 +277,7 @@ theorem complete9 : IsCompletePair 127 9 deg9 :=
 
 * `e = 1`, `f = 10`: the unramified field `127.10.1.0a1.1`, with `x - 127`;
 * `e = 2`, `f = 5`: the 2 fields of `Q127E2F5.listed`, over `Unram.Q127.nu5`;
-* `e = 5`, `f = 2`: the 1 fields of `Q127E5F2.listed`, over `Unram.Q127.nu2`;
+* `e = 5`, `f = 2`: the field of `Q127E5F2.listed`, over `Unram.Q127.nu2`;
 * `e = 10`, `f = 1`: the 2 fields of `Q127E10F1.listed`, over `Unram.Q127.nu1`.
 -/
 def deg10 : List (List Entry) := [
@@ -302,7 +302,7 @@ theorem complete10 : IsCompletePair 127 10 deg10 :=
 /-- The 2 extensions of degree 11 of `ℚ_127`, class by class:
 
 * `e = 1`, `f = 11`: the unramified field `127.11.1.0a1.1`, with `x - 127`;
-* `e = 11`, `f = 1`: the 1 fields of `Q127E11F1.listed`, over `Unram.Q127.nu1`.
+* `e = 11`, `f = 1`: the field of `Q127E11F1.listed`, over `Unram.Q127.nu1`.
 -/
 def deg11 : List (List Entry) := [
   [(Unram.Q127.nu11.map Nat.cast, [[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -127]])],
@@ -366,7 +366,7 @@ theorem complete12 : IsCompletePair 127 12 deg12 :=
 /-- The 2 extensions of degree 13 of `ℚ_127`, class by class:
 
 * `e = 1`, `f = 13`: the unramified field `127.13.1.0a1.1`, with `x - 127`;
-* `e = 13`, `f = 1`: the 1 fields of `Q127E13F1.listed`, over `Unram.Q127.nu1`.
+* `e = 13`, `f = 1`: the field of `Q127E13F1.listed`, over `Unram.Q127.nu1`.
 -/
 def deg13 : List (List Entry) := [
   [(Unram.Q127.nu13.map Nat.cast, [[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -127]])],
@@ -423,7 +423,7 @@ theorem complete14 : IsCompletePair 127 14 deg14 :=
 
 * `e = 1`, `f = 15`: the unramified field `127.15.1.0a1.1`, with `x - 127`;
 * `e = 3`, `f = 5`: the 3 fields of `Q127E3F5.listed`, over `Unram.Q127.nu5`;
-* `e = 5`, `f = 3`: the 1 fields of `Q127E5F3.listed`, over `Unram.Q127.nu3`;
+* `e = 5`, `f = 3`: the field of `Q127E5F3.listed`, over `Unram.Q127.nu3`;
 * `e = 15`, `f = 1`: the 3 fields of `Q127E15F1.listed`, over `Unram.Q127.nu1`.
 -/
 def deg15 : List (List Entry) := [
@@ -478,7 +478,7 @@ theorem complete16 : IsCompletePair 127 16 deg16 :=
 /-- The 2 extensions of degree 17 of `ℚ_127`, class by class:
 
 * `e = 1`, `f = 17`: the unramified field `127.17.1.0a1.1`, with `x - 127`;
-* `e = 17`, `f = 1`: the 1 fields of `Q127E17F1.listed`, over `Unram.Q127.nu1`.
+* `e = 17`, `f = 1`: the field of `Q127E17F1.listed`, over `Unram.Q127.nu1`.
 -/
 def deg17 : List (List Entry) := [
   [(Unram.Q127.nu17.map Nat.cast, [[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -127]])],
@@ -542,7 +542,7 @@ theorem complete18 : IsCompletePair 127 18 deg18 :=
 /-- The 2 extensions of degree 19 of `ℚ_127`, class by class:
 
 * `e = 1`, `f = 19`: the unramified field `127.19.1.0a1.1`, with `x - 127`;
-* `e = 19`, `f = 1`: the 1 fields of `Q127E19F1.listed`, over `Unram.Q127.nu1`.
+* `e = 19`, `f = 1`: the field of `Q127E19F1.listed`, over `Unram.Q127.nu1`.
 -/
 def deg19 : List (List Entry) := [
   [(Unram.Q127.nu19.map Nat.cast, [[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -127]])],
@@ -635,7 +635,7 @@ theorem complete21 : IsCompletePair 127 21 deg21 :=
 
 * `e = 1`, `f = 22`: the unramified field `127.22.1.0a1.1`, with `x - 127`;
 * `e = 2`, `f = 11`: the 2 fields of `Q127E2F11.listed`, over `Unram.Q127.nu11`;
-* `e = 11`, `f = 2`: the 1 fields of `Q127E11F2.listed`, over `Unram.Q127.nu2`;
+* `e = 11`, `f = 2`: the field of `Q127E11F2.listed`, over `Unram.Q127.nu2`;
 * `e = 22`, `f = 1`: the 2 fields of `Q127E22F1.listed`, over `Unram.Q127.nu1`.
 -/
 def deg22 : List (List Entry) := [
@@ -661,7 +661,7 @@ theorem complete22 : IsCompletePair 127 22 deg22 :=
 /-- The 2 extensions of degree 23 of `ℚ_127`, class by class:
 
 * `e = 1`, `f = 23`: the unramified field `127.23.1.0a1.1`, with `x - 127`;
-* `e = 23`, `f = 1`: the 1 fields of `Q127E23F1.listed`, over `Unram.Q127.nu1`.
+* `e = 23`, `f = 1`: the field of `Q127E23F1.listed`, over `Unram.Q127.nu1`.
 -/
 def deg23 : List (List Entry) := [
   [(Unram.Q127.nu23.map Nat.cast, [[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,

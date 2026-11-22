@@ -20,7 +20,9 @@ whole tree, so that nothing else changes: the result is a `checkTargets` for the
 * `checkTargets_of_plan`: **a plan whose bookkeeping is right and whose pieces all hold gives
   `checkTargets` for the field.** No field theory is involved: this is a statement about the
   checker's functions.
-* `AllBelow`: the form in which the pieces are listed one by one.
+* `AllIn`: the form in which the pieces are listed, as a balanced tree of ranges.
+* `checkTargets_of_allIn`: the fields of a class, checked one by one, give `checkTargets` for
+  the class.
 -/
 
 namespace Enumeration
@@ -392,16 +394,22 @@ end Explore
 
 /-! ### Listing the pieces -/
 
-/-- `P i` for all `i < n`: the form in which the pieces of a plan are listed one by one. -/
-def AllBelow (P : ℕ → Prop) (n : ℕ) : Prop := ∀ i < n, P i
+/-- `P i` for all `a ≤ i < b`. Pieces are listed in this form, as a balanced tree of ranges
+(`AllIn.join`), so that a long list is not a deep term. -/
+def AllIn (P : ℕ → Prop) (a b : ℕ) : Prop := ∀ i, a ≤ i → i < b → P i
 
-theorem AllBelow.zero {P : ℕ → Prop} : AllBelow P 0 := fun _ h => absurd h (Nat.not_lt_zero _)
+theorem AllIn.nil {P : ℕ → Prop} {a : ℕ} : AllIn P a a :=
+  fun _ h₁ h₂ => absurd h₂ (Nat.not_lt.2 h₁)
 
-theorem AllBelow.succ {P : ℕ → Prop} {n : ℕ} (h : AllBelow P n) (hn : P n) :
-    AllBelow P (n + 1) := fun i hi => by
-  rcases Nat.lt_succ_iff_lt_or_eq.1 hi with hi | rfl
-  · exact h i hi
-  · exact hn
+theorem AllIn.one {P : ℕ → Prop} {a : ℕ} (h : P a) : AllIn P a (a + 1) := fun i h₁ h₂ => by
+  obtain rfl : i = a := by omega
+  exact h
+
+theorem AllIn.join {P : ℕ → Prop} {a c : ℕ} (b : ℕ) (h₁ : AllIn P a b) (h₂ : AllIn P b c) :
+    AllIn P a c := fun i ha hc => by
+  rcases Nat.lt_or_ge i b with hb | hb
+  · exact h₁ i ha hb
+  · exact h₂ i hb hc
 
 /-! ### Levels and plans -/
 
@@ -494,12 +502,12 @@ target `t` with `w` automorphisms. -/
 theorem checkTargets_of_plan {fuel : ℕ} {twists : List (σ → σ)} {listed : List (List σ)}
     {t w n : ℕ} {plan : List (Level σ)}
     (hplan : planOK Bs.reps.length (treeRoots Bs e twists (listed.getD t [])) plan fuel w n = true)
-    (hpieces : AllBelow (fun i => pieceOK Bs c e (pascalRows e [1]) trie t
-      (treeRoots Bs e twists (listed.getD t [])) plan i = true) n) :
+    (hpieces : AllIn (fun i => pieceOK Bs c e (pascalRows e [1]) trie t
+      (treeRoots Bs e twists (listed.getD t [])) plan i = true) 0 n) :
     checkTargets Bs c e fuel twists trie listed t [w] = true := by
   simp only [planOK, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hplan
   obtain ⟨⟨⟨hlev, hw⟩, hfuel⟩, hn⟩ := hplan
-  have hgood := goodAll_of_plan plan _ hlev (fun i hi => hpieces i (hn ▸ hi))
+  have hgood := goodAll_of_plan plan _ hlev (fun i hi => hpieces i (Nat.zero_le i) (hn ▸ hi))
   obtain ⟨k, hk⟩ := Nat.exists_eq_add_of_le hfuel
   have hgood' := goodAll_mono hgood k
   rw [← hk, hw] at hgood'
@@ -514,5 +522,40 @@ theorem checkTargets_of_plan {fuel : ℕ} {twists : List (σ → σ)} {listed : 
   simp only [hall, hlen, Bool.true_and, beq_self_eq_true]
 
 end Plan
+
+/-! ### A class, field by field -/
+
+section Class
+
+variable {Bs : Base σ} {c e : ℕ} {trie : Trie σ}
+
+/-- The fields of a class, checked one by one from the target `t₀` on, give `checkTargets`. -/
+theorem checkTargets_of_allIn_from {fuel : ℕ} {twists : List (σ → σ)} {listed : List (List σ)} :
+    ∀ {ws : List ℕ} {t₀ : ℕ},
+    AllIn (fun t => checkTargets Bs c e fuel twists trie listed t [ws.getD (t - t₀) 0] = true)
+      t₀ (t₀ + ws.length) →
+    checkTargets Bs c e fuel twists trie listed t₀ ws = true
+  | [], _, _ => rfl
+  | w :: ws, t₀, h => by
+    rw [checkTargets, Bool.and_eq_true]
+    constructor
+    · have h0 := h t₀ (Nat.le_refl _) (by simp)
+      simpa [checkTargets] using h0
+    · refine checkTargets_of_allIn_from (ws := ws) (t₀ := t₀ + 1) (fun i hi hi' => ?_)
+      have hi0 : checkTargets Bs c e fuel twists trie listed i [(w :: ws).getD (i - t₀) 0] = true :=
+        h i (by omega) (by simp only [List.length_cons]; omega)
+      have he : i - t₀ = i - (t₀ + 1) + 1 := by omega
+      rwa [he, List.getD_cons_succ] at hi0
+
+/-- **A class checked field by field.** If `checkTargets` holds for each target `t` alone, with
+its claimed number of automorphisms `ws[t]`, then it holds for the class. `n` is the number of
+fields. -/
+theorem checkTargets_of_allIn {fuel : ℕ} {twists : List (σ → σ)} {listed : List (List σ)}
+    {ws : List ℕ} {n : ℕ} (hn : ws.length = n)
+    (h : AllIn (fun t => checkTargets Bs c e fuel twists trie listed t [ws.getD t 0] = true) 0 n) :
+    checkTargets Bs c e fuel twists trie listed 0 ws = true :=
+  checkTargets_of_allIn_from (t₀ := 0) (fun i hi hi' => h i hi (by omega))
+
+end Class
 
 end Enumeration
