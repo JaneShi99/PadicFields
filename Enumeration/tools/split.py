@@ -75,6 +75,27 @@ def trie_def(sigma, polys, dig, Ds, levels):
             "def trie : Trie %s :=" % ("(%s)" % sigma if " " in sigma else sigma)] + lines
 
 
+def long_list_option(n):
+    """The lines to put before the static check `classOK_listed` of a class of `n` fields. The
+    kernel's recursion there follows the length of the list: the default limit was enough for
+    753 fields ((9, 3) class (9, 1)) and not for 1,544 ((8, 2) class (8, 1)). Classes of at
+    most 1,000 fields get no option, so their files stay as they were checked."""
+    if n <= 1000:
+        return []
+    return ["-- The kernel's recursion follows the length of the list.",
+            "set_option maxRecDepth %d in" % (4 * n)]
+
+
+def long_term_option(lines, limit=1600):
+    """The lines to put before a definition written as the lines `lines`. The recursion of
+    Lean's compiler follows the size of the term: the default limit was enough for a plan of
+    1,516 words ((11, 11) class (11, 1)) and not for one of 4,922 ((13, 13) class (13, 1)).
+    Definitions of at most `limit` words get no option, so the files already checked stay as
+    they were."""
+    words = sum(len(l.split()) for l in lines)
+    return ["set_option maxRecDepth %d in" % (4 * words)] if words > limit else []
+
+
 def run_lean(imports, data, command, timeout=None):
     """Run one `#eval` on a class as compiled code, and return what it prints. `data` is the
     Lean text that defines `listed` and `trie` (and what they need); `imports` are the modules
@@ -149,7 +170,8 @@ def plan_lines(plans, fields, sigma):
     out = []
     for t in fields:
         pieces, text = plans[t]
-        out += wrap_words("def plan%d : List (Level %s) := %s" % (t, sigma, text))
+        lines = wrap_words("def plan%d : List (Level %s) := %s" % (t, sigma, text))
+        out += long_term_option(lines) + lines
         out += ["theorem plan%d_fits : planFits %d plan%d %d = true := by decide +kernel"
                 % (t, t, t, pieces)]
         for i in range(pieces):

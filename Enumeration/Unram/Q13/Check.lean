@@ -141,6 +141,12 @@ def inv12 : List (Nat × List Nat) := [(4, [8, 3, 3, 2, 5, 6, 10, 0, 12, 7, 4, 7
 theorem irredOK_nu12 : irredOK (packedRes 13 nu12) 13 nu12 inv12 = true := by
   decide +kernel
 
+/-- `t^13 + 12*t + 11`, LMFDB label `13.13.1.0a1.1`. -/
+def nu13 : List Nat := [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 12, 11]
+def inv13 : List (Nat × List Nat) := [(1, [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 7])]
+theorem irredOK_nu13 : irredOK (packedRes 13 nu13) 13 nu13 inv13 = true := by
+  decide +kernel
+
 /-- `t^14 + 4*t^7 + 6*t^5 + 11*t^4 + 7*t^3 + 10*t^2 + 10*t + 2`, LMFDB label `13.14.1.0a1.1`. -/
 def nu14 : List Nat := [0, 0, 0, 0, 0, 0, 4, 0, 6, 11, 7, 10, 10, 2]
 def inv14 : List (Nat × List Nat) := [(2, [10, 6, 5, 12, 8, 10, 11, 12, 8, 5, 0, 10, 12, 9]), (7,

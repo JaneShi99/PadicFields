@@ -1,6 +1,7 @@
 import Enumeration.Link
 import Enumeration.Unram.Q13
 import Enumeration.TameCases.Q13
+import Enumeration.Cases.Q13E13
 
 /-!
 # The extensions of `ℚ_13`, degree by degree
@@ -29,6 +30,12 @@ of these polynomials (`Enumeration.IsCompletePair.existsUnique_root`).
 
 `rows` is the table of the rows `(n, 13, deg n)`, and `rows_complete` says that every
 row is a complete list (`Enumeration.IsCompleteTable`).
+
+For a prime degree `n` whose totally ramified class is checked by trees over `ℤ_13`,
+`polys n` is in addition the list of the LMFDB's defining polynomials (column `coeffs`):
+the unramified polynomial, then the Eisenstein polynomials in the order of
+`Enumeration.Q13E‹n›.listed`; `completeList n` says that it is a complete list without
+repetition (`Enumeration.IsCompleteList`).
 -/
 
 namespace Enumeration.Pairs.Q13
@@ -363,6 +370,42 @@ theorem complete12 : IsCompletePair 13 12 deg12 :=
       .nil)
     (by decide) (by decide) (by decide)
 
+/-- The 170 extensions of degree 13 of `ℚ_13`, class by class:
+
+* `e = 1`, `f = 13`: the unramified field `13.13.1.0a1.1`, with `x - 13`;
+* `e = 13`, `f = 1`: the 169 fields of `Q13E13.listed`, over `t + 11` as in the LMFDB.
+-/
+def deg13 : List (List Entry) := [
+  [(Unram.Q13.nu13.map Nat.cast, [[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -13]])],
+  Q13E13.listed.map fun phi => Entry.ofNat [11] (phi.map fun b => [b])
+]
+theorem complete13 : IsCompletePair 13 13 deg13 :=
+  isCompletePair_of_classes (by norm_num)
+    (efs := [(1, 13), (13, 1)])
+    (.cons (isCompleteClass_unram Unram.Q13.irred13 _) <|
+      .cons (isCompleteClass_tot 11 Q13E13.classOK_listed Q13E13.trieOK_listed Q13E13.check) <|
+      .nil)
+    (by decide) (by decide) (by decide)
+
+/-- The LMFDB's defining polynomials of the 170 extensions of degree 13 of `ℚ_13`, in the
+order of `deg13`: the coefficients of `1, x, …, x ^ 13`. -/
+def coeffs13 : List (List (List ℤ)) := [
+  [(Unram.Q13.nu13.reverse ++ [1]).map Nat.cast],
+  Q13E13.listed.map fun phi => (phi ++ [1]).map Nat.cast
+]
+theorem linked13 : IsLinkedPair 13 coeffs13 deg13 :=
+  isLinkedPair_of_classes
+    (.cons (.cons (isDefiningPoly_unram _ _) .nil) <|
+      .cons (forall₂_isDefiningPoly_tot 11 _) <|
+      .nil)
+
+/-- The defining polynomials of the 170 extensions of degree 13 of `ℚ_13`: that of
+`13.13.1.0a1.1` and the 169 of `Q13E13.listed`. -/
+def polys13 : List (List ℕ) := Unram.Q13.nu13.reverse :: Q13E13.listed
+theorem completeList13 : IsCompleteList 13 13 polys13 :=
+  isCompleteList_prime (by norm_num) Unram.Q13.irred13 rfl Q13E13.classOK_listed
+    Q13E13.trieOK_listed Q13E13.check
+
 /-- The 9 extensions of degree 14 of `ℚ_13`, class by class:
 
 * `e = 1`, `f = 14`: the unramified field `13.14.1.0a1.1`, with `x - 13`;
@@ -658,7 +701,7 @@ theorem linked23 : IsLinkedPair 13 coeffs23 deg23 :=
       .cons (forall₂_isDefiningPoly_codes _ Q13E23F1.classOK_listed) <|
       .nil)
 
-/-- The rows `(n, 13, deg n)` of the degrees `n` treated: 22 rows, 175 fields. -/
+/-- The rows `(n, 13, deg n)` of the degrees `n` treated: 23 rows, 345 fields. -/
 def rows : List (ℕ × ℕ × List (List Entry)) := [
   (1, 13, deg1),  -- 1 field
   (2, 13, deg2),  -- 3 fields
@@ -672,6 +715,7 @@ def rows : List (ℕ × ℕ × List (List Entry)) := [
   (10, 13, deg10),  -- 6 fields
   (11, 13, deg11),  -- 2 fields
   (12, 13, deg12),  -- 28 fields
+  (13, 13, deg13),  -- 170 fields
   (14, 13, deg14),  -- 9 fields
   (15, 13, deg15),  -- 8 fields
   (16, 13, deg16),  -- 17 fields
@@ -696,6 +740,7 @@ theorem rows_complete : IsCompleteTable rows :=
   .cons complete10 <|
   .cons complete11 <|
   .cons complete12 <|
+  .cons complete13 <|
   .cons complete14 <|
   .cons complete15 <|
   .cons complete16 <|

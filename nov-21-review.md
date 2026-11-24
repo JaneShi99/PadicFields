@@ -166,3 +166,64 @@ Added on 22 November; details in `nov-19.md`, section 22.
 - **Not done:** 20 pairs, among them the B pairs (8, 2), (12, 3), (13, 13), (14, 2), about 53
   hours of kernel time on one thread by the estimates; not started.
 
+## 11. Addendum: (8, 2), (14, 2)
+
+Added on 22 November; details in `nov-19.md`, section 23.
+
+- **Coverage now:** 1,040 pairs, 11,863 fields: (8, 2) (1,823 fields) and (14, 2) (590) are
+  included. Their wild classes are by trees in pieces: (8, 2) classes (2, 4), (4, 2), (8, 1);
+  (14, 2) classes (2, 7), (14, 1). (14, 2) class (7, 2) is by the power test.
+- **New, generated only:** `Cases/Q2E2F4`, `Q2E4F2`, `Q2E8`, `Q2E2F7`, `Q2E14` (113 files,
+  16,738 pieces in 103 part files), the conjugates for f = 4 and f = 7 in `Unram/Q2`, and the
+  rows of the two pairs in `Pairs`.
+- **Changed, to review:** for a class of more than 1,000 fields the generators write
+  `set_option maxRecDepth 4·N in` before `classOK_listed` (`long_list_option` in
+  `Enumeration/tools/split.py`). Without it the kernel rejected (8, 2) class (8, 1), 1,544
+  fields, with `deep recursion detected`. It raises a resource limit for one theorem, adds no
+  axiom and changes no statement; classes of at most 1,000 fields get no option, and
+  `Enumeration/Checker.lean` is untouched. `Cases/Q2E8/Check.lean` was patched by hand with the
+  same two lines; a fresh generation of the class gave the same 29 files.
+- **Checks:** `lake build Enumeration` succeeds (9,380 jobs; 20.9 h of kernel time, 7.3 h with
+  3 jobs); standard axioms for `table_complete`, `Pairs.Q2.complete8`, `Pairs.Q2.complete14`;
+  no `sorry`, no `native_decide`.
+- **`coeffs`:** unchanged, `linked n` for 457 pairs. (8, 2) and (14, 2) have none (classes
+  with e, f > 1).
+- **Not done:** 18 pairs. The B pairs (13, 13) and (12, 3), about 35 hours of kernel time on
+  one thread by the estimates, were started on 22 November; their results are in section 12.
+  The 16 pairs coded C and D are not started.
+
+## 12. Addendum: (13, 13), (12, 3)
+
+Added on 24 November; details in `nov-19.md`, section 24.
+
+- **Coverage now:** 1,042 pairs, 12,818 fields: (13, 13) (170 fields) and (12, 3) (785) are
+  included. Their wild classes are by trees in pieces: (13, 13) class (13, 1); (12, 3) classes
+  (3, 4), (6, 2), (12, 1). (12, 3) classes (2, 6) and (4, 3) are by the power test. All 8 pairs
+  coded B are done.
+- **New, generated only:** `Cases/Q13E13`, `Q3E3F4`, `Q3E6F2`, `Q3E12` (134 files, 23,710
+  pieces in 126 part files), the unramified polynomial of degree 12 and the conjugates for
+  f = 6 in `Unram/Q3`, the unramified polynomial of degree 13 in `Unram/Q13`, and the rows of
+  the two pairs in `Pairs`.
+- **Changed, to review:** a plan of more than 1,600 words gets `set_option maxRecDepth 4·words
+  in` before its `def plan` (`long_term_option` in `Enumeration/tools/split.py`). Without it
+  Lean's compiler rejected parts 14, 15 and 16 of (13, 13) class (13, 1) with `maximum
+  recursion depth has been reached`; 13 fields of that class have plans of 4,922 words. It
+  raises a limit for one definition and changes no statement; plans of at most 1,600 words get
+  no option, and `Enumeration/Checker.lean` is untouched. Parts 4 to 16 of `Q13E13` were
+  patched by hand with that line; a fresh generation of the class gave the same 31 files (with
+  the retrieval date set back to `2026-11-22` in the header comment of `Check.lean`).
+- **Checks:** `lake build Enumeration` succeeds (9,514 jobs; 35.8 h of kernel time against
+  35.3 h estimated; the second stretch 12.8 h with 2 jobs); standard axioms for
+  `table_complete`, `Pairs.Q13.complete13`, `Pairs.Q3.complete12`; no `sorry`, no
+  `native_decide`; no line over 100 characters in the generated and statement files.
+- **`coeffs`:** `linked n` for 458 pairs, (13, 13) added. (12, 3) has none (classes with
+  e, f > 1).
+- **Also checked again:** the check file of a class with f > 1 imports
+  `Enumeration.Unram.Qp.Check`, which `gen_pairs.py` rewrites when a degree is added for the
+  prime. So Lake checked again, and passed again, (6, 3) class (3, 2) and (9, 3) class (3, 3) in
+  this run, and (10, 2) class (2, 5), (6, 2) class (2, 3), (4, 2) class (2, 2) in the run of
+  section 11. Open point, not decided: a further pair at p = 2 or p = 3 will check again the
+  classes with f > 1 of that prime, now about 12 hours of kernel time at p = 2 and about 16
+  hours at p = 3, unless the pairs of a prime are added together or the unramified data is
+  split by degree.
+- **Not done:** 16 pairs, coded C and D; not started.

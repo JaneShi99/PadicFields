@@ -958,3 +958,168 @@ B, estimated in sections 19 and 20:
 Together about 53 hours on one thread. If they also run 19 % over: about 64 hours of kernel
 time, about 21 hours on the clock with 3 jobs.
 
+## 23. (n, p) = (8, 2), (14, 2): 22 November, later
+
+Run from 10:24 to 18:21 on 22 November: the plans of the five wild classes found side by side
+(2,014 s, 34 min; by class in the order of the table: 19 s, 335 s, 2,014 s, 927 s, 850 s), then
+`lake build Enumeration` with 3 jobs (`LEAN_NUM_THREADS=3`) under the memory guard.
+
+**[proved]** The two pairs are complete: `Pairs.Q2.complete8` (1,823 fields: classes (1, 8) 1,
+(2, 4) 22, (4, 2) 256, (8, 1) 1,544), `Pairs.Q2.complete14` (590 fields: (1, 14) 1, (2, 7) 78,
+(7, 2) 1 by the power test, (14, 1) 510). `table_complete`: 1,040 pairs, 11,863 fields.
+
+**[measured]** The five classes in the kernel; kernel time is the sum over the part files,
+estimates from sections 19 and 20; working memory is memory that is not file-backed
+(`RssAnon`), the largest value for a part file of the class:
+
+| Class | Files | Fields | Budget | Pieces | Part files | Kernel time | Estimate | Working memory |
+|---|---|---|---|---|---|---|---|---|
+| (8, 2) class (2, 4) | `Q2E2F4` | 22 | 40 | 82 | 1 | 291 s | 4 min | 1.8 GB |
+| (8, 2) class (4, 2) | `Q2E4F2` | 256 | 40 | 894 | 5 | 4,686 s = 1.3 h | 1.2 h | 2.5 GB |
+| (8, 2) class (8, 1) | `Q2E8` | 1,544 | 40 | 5,250 | 27 | 19,944 s = 5.5 h | 4.6 h | 1.8 GB |
+| (14, 2) class (2, 7) | `Q2E2F7` | 78 | 16 | 7,520 | 54 | 36,601 s = 10.2 h | 7.9 h | 2.9 GB |
+| (14, 2) class (14, 1) | `Q2E14` | 510 | 16 | 2,992 | 16 | 13,714 s = 3.8 h | 4.4 h | 1.9 GB |
+
+Totals: 2,410 fields, 16,738 pieces in 103 part files, 75,236 s = 20.9 h of kernel time against
+18.2 h estimated (15 % more). The largest single file was `Cases/Q2E8/Check.lean`, 3.6 GB (the
+check of the trie of 1,544 polynomials). The new files: 113 Lean files, 3.36 MB, 50,428 lines,
+no line over 100 characters.
+
+Also checked again, because `Unram/Q2` gained the conjugates for f = 4 and f = 7: `Q2E2F2`,
+`Q2E2F3` (1 part, 43 s) and `Q2E2F5` (2 parts, 1,443 s; 3.2 GB of working memory, at budget
+40). These are not new results.
+
+**The build, in two stretches.** The first, 19,421 s, built everything except (8, 2) class
+(8, 1), and ended with a failure. After the fix below, the second, 6,874 s, built that class and
+the rest, and ended `Build completed successfully (9380 jobs)`. Together 26,295 s = 7.3 h on the
+clock. The guard never stopped a build. The least memory available was 3.4 GB in the first
+stretch and 6.0 GB in the second, of 15 GB.
+
+**The failure, and the fix.**
+
+1. In `Cases/Q2E8/Check.lean` the theorem `classOK_listed` (the static check of the class,
+   `classOK … listed ws = true := by decide +kernel`, 1,544 fields) was rejected:
+   `(kernel) deep recursion detected, use set_option maxRecDepth <num> to increase the limit`.
+   All 27 part files import the check file, so none of them ran in the first stretch. The
+   largest class before it, (9, 3) class (9, 1) with 753 fields, passes at the default limit.
+2. **[measured]** On a scratch copy, with `set_option maxRecDepth N in` before the theorem it
+   passes in 9 s with 1.4 GB, for N = 1,024, 2,048, 4,096, 8,192 and 1,000,000. A larger thread
+   stack (`lean -s 65536`, `-s 262144`) and `ulimit -s unlimited` do not help.
+3. The fix is in the generators only: `long_list_option` in `Enumeration/tools/split.py`, used
+   by `gen_case.py` and `gen_rel.py`. For a class of more than 1,000 fields the generator writes
+   `set_option maxRecDepth 4·N in` before `classOK_listed` (6,176 here). Classes of at most
+   1,000 fields get no option, so every file already checked stays as it was. The option raises
+   a resource limit of the kernel for one theorem; it adds no axiom and changes no statement.
+   `Enumeration/Checker.lean` (frozen) is untouched.
+4. `Cases/Q2E8/Check.lean` was patched by hand with exactly the two lines the generator now
+   writes, to avoid 34 minutes of planning again. The second run (section 24) generated the
+   class again and compared the checksums of its 29 files: all the same.
+
+A slip in the tooling: the run script was edited while it was running; the build had already
+finished with status 0, but the script then stopped before the counts, which were run by hand.
+
+**Checks.** Counts by evaluation: 1,040 rows, 11,863 fields (9,450 + 1,823 + 590); the two new
+rows have classes [1, 22, 256, 1544] and [1, 78, 1, 510]. Standard axioms for
+`table_complete`, `Pairs.Q2.complete8`, `Pairs.Q2.complete14`. No `sorry`, no `native_decide`.
+Fields by trees: 4,001 (1,591 before); by the power test: 2,356 classes, 6,822 fields (the new
+class is (14, 2) class (7, 2)); unramified: 1,040.
+
+**`coeffs`.** Still 457 pairs with `linked n`. (8, 2) and (14, 2) have none: each has a class
+with e, f > 1 (section 17).
+
+**What is left.** 18 pairs. Among those coded B, two: (13, 13) (13.1 h, class (13, 1)) and
+(12, 3) (about 22 h: class (3, 4) 6.4 h, (6, 2) 9.3 h, (12, 1) 6.5 h), together about 35 hours
+on one thread by the estimates; the runs of 22 November took 15 % to 19 % more than theirs.
+They were started at 18:22 on 22 November (budget 16 for all four classes, 3 jobs); their
+results are in section 24. The other 16 pairs, coded C and D, are not started.
+
+## 24. (n, p) = (13, 13), (12, 3): 22 to 24 November
+
+Run from 18:22 on 22 November to 00:08 on 24 November, in two stretches of `lake build
+Enumeration`, with a stop and a fix between them (below).
+
+**[proved]** The two pairs are complete: `Pairs.Q13.complete13` (170 fields: classes (1, 13) 1,
+(13, 1) 169), `Pairs.Q3.complete12` (785 fields: (1, 12) 1, (2, 6) 2, (3, 4) 93, (4, 3) 2,
+(6, 2) 243, (12, 1) 444). `table_complete`: 1,042 pairs, 12,818 fields.
+
+Plans, side by side, 2,123 s (by class: 1,151 s, 787 s, 1,239 s, 1,192 s; (8, 2) class (8, 1)
+again, 2,123 s). Budget 16 for the four classes.
+
+**[measured]** The four classes in the kernel; kernel time is the sum of Lake's times over the
+part files and the check file, estimates from sections 19 and 20:
+
+| Class | Files | Fields | Pieces | Part files | Kernel time | Estimate |
+|---|---|---|---|---|---|---|
+| (13, 13) class (13, 1) | `Q13E13` | 169 | 6,709 | 29 | 49,386 s = 13.7 h | 13.1 h |
+| (12, 3) class (3, 4) | `Q3E3F4` | 93 | 5,540 | 34 | 25,986 s = 7.2 h | 6.4 h |
+| (12, 3) class (6, 2) | `Q3E6F2` | 243 | 6,822 | 39 | 31,047 s = 8.6 h | 9.3 h |
+| (12, 3) class (12, 1) | `Q3E12` | 444 | 4,639 | 24 | 22,465 s = 6.2 h | 6.5 h |
+
+Totals: 949 fields, 23,710 pieces in 126 part files, 128,884 s = 35.8 h of kernel time against
+35.3 h estimated (1 % more). The 13 large part files of (13, 13) class (13, 1) (parts 4 to 16,
+288 pieces each, each with the `maxRecDepth` option) took 2,061 to 2,272 s each and all passed.
+The new files: 134 Lean files (126 part files, 4 check files, 4 statement files), 4.37 MB,
+57,563 lines, no line over 100 characters.
+
+**The stop.** The first stretch ran with 3 jobs from 18:58 on 22 November. It was stopped at
+about 23:25 by the program that runs this session, because the machine was critically short of
+memory; the build's own guard had not fired. Another project on the machine was running Lean
+builds at the time, and the 4 GB of swap were full. Lake kept the 37 part files that were
+finished.
+
+**A second failure, and the fix.** Parts 14, 15 and 16 of `Q13E13` failed, each after 39
+minutes, with `maximum recursion depth has been reached` at their `def plan`. The error comes
+from Lean's compiler, whose recursion follows the size of the term, and is reported only when
+the file ends, after all its pieces have run.
+
+1. 13 fields of (13, 13) class (13, 1), numbers 24 to 36, have plans of 4,922 words; each is a
+   part file of its own with 288 pieces (parts 4 to 16). The largest plan checked before had
+   1,516 words ((11, 11) class (11, 1)). No other plan of the four classes has more.
+2. **[measured]** The plan of field 36 alone: rejected in 6 s at the default limit; accepted in
+   2 s with `set_option maxRecDepth 19688 in` before it.
+3. The fix is in the generator (`long_term_option` in `Enumeration/tools/split.py`): a plan of
+   more than 1,600 words gets `set_option maxRecDepth 4·words in`. Plans of at most 1,600 words
+   get no option, so every part file already checked stays as it was. Like the option of
+   section 23, it raises a limit for one definition and changes no statement.
+4. Parts 4 to 16 of `Q13E13` were patched with the line the generator now writes (13 files,
+   one line each).
+5. **[checked, 23 November]** A fresh generation of the class (1,002 s) gave the same 29 part
+   files and the same statement file. `Check.lean` differed in one place, the retrieval date
+   in its header comment, because the generator was run without `--date`; with the date set
+   back to `2026-11-22` its checksum is the one from before. So all 31 files are what
+   `gen_case.py 13 13 --budget 16 --date 2026-11-22` writes.
+6. **[measured]** The largest plans of the two classes not yet run at the stop, 870 words
+   ((12, 3) class (3, 4)) and 1,513 words ((12, 3) class (6, 2)), were accepted alone at the
+   default limit.
+
+**The second stretch.** With 2 jobs, as the user chose, from 11:22 on 23 November to 00:08 on
+24 November: 46,009 s = 12.8 h on the clock for the other 89 part files, status 0, not stopped.
+It ended `Build completed successfully (9514 jobs)`. At most 2 Lean processes ran at a time;
+their working memory (not file-backed) was together at most 4.7 GB; the largest for a single
+file was 2,537 MB (`Q3E3F4/Part21`). At least 6.5 GB of memory stayed available.
+
+**Also checked again.** The check file of a class with f > 1 imports
+`Enumeration.Unram.Qp.Check`, the file with the unramified polynomials of the prime, and
+`gen_pairs.py` rewrites that file when a degree is added for the prime. So Lake checked the
+earlier classes of the same prime with f > 1 again, and they passed again: in this run (6, 3)
+class (3, 2) `Q3E3F2` (144 s) and (9, 3) class (3, 3) `Q3E3F3` (1,970 s for its 3 part files);
+in the run of section 23, as noted there, (4, 2) class (2, 2), (6, 2) class (2, 3) (43 s) and
+(10, 2) class (2, 5) (1,443 s). These times are not in the totals of either section. These are
+not new results. In this run `Unram/Q3` gained the unramified polynomial of degree 12 and the
+conjugates for f = 6, and `Unram/Q13` the unramified polynomial of degree 13.
+
+**Checks.** Counts by evaluation: 1,042 rows, 1,042 distinct pairs, 12,818 fields (11,863 +
+170 + 785); the two new rows have classes [1, 169] and [1, 2, 93, 2, 243, 444]. Standard axioms
+(`propext`, `Classical.choice`, `Quot.sound`) for `table_complete`, `Pairs.Q13.complete13`,
+`Pairs.Q3.complete12`. No `sorry`, no `native_decide`. Fields by trees: 4,950 (4,001 before);
+by the power test: 2,358 classes, 6,826 fields (the new classes are (12, 3) classes (2, 6) and
+(4, 3)); unramified: 1,042.
+
+**`coeffs`.** (13, 13) has `Pairs.Q13.linked13`, since its classes have e = 1 or f = 1: 458
+pairs have `linked n` (457 before). (12, 3) has none: it has classes with e, f > 1 (section 17).
+
+**What is left.** 16 pairs, coded C and D; not started. All 8 pairs coded B are done (sections
+21 to 24). An open point, not decided: adding a further pair at p = 2 or p = 3 will check again
+the classes with f > 1 of that prime, which is now about 12 hours of kernel time at p = 2 and
+about 16 hours at p = 3, unless the pairs of a prime are added together or the unramified data
+is split by degree.

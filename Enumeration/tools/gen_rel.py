@@ -31,7 +31,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from gen_case import run_sql, parse_poly  # noqa: E402
 from split import (run_planner, defs_lines, write_parts, statement_lines, class_lines,  # noqa: E402
-                   trie_def)
+                   trie_def, long_list_option)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -291,7 +291,8 @@ def main():
     twists = "(conjs.map (twist (%s).ops))" % base
     auts = [r["aut"] for r in rows]
     out += ["",
-            "theorem conjOK_conjs : conjOK %d %d %s conjs = true := by decide +kernel" % (p, c, nuname),
+            "theorem conjOK_conjs : conjOK %d %d %s conjs = true := by decide +kernel" % (p, c, nuname)]
+    out += long_list_option(len(rows)) + [
             "theorem classOK_listed :",
             "    classOK (%s) (%d ^ %s.length) %s.length %d %d listed" % (base, p, nuname, nuname, c, e),
             "      ws = true := by decide +kernel",

@@ -30,7 +30,7 @@ import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from split import (run_planner, defs_lines, write_parts, statement_lines, class_lines,  # noqa: E402
-                   trie_def)
+                   trie_def, long_list_option)
 
 URL = "https://mcp.lmfdb.org/mcp"
 HEADERS = {
@@ -327,7 +327,7 @@ def main():
         out += ["/-- A trie of `listed`, computed from the list. -/",
                 "def trie : Trie Nat := mkTrie (%s) %d %d listed" % (base, c, e)]
     data = out[out.index("namespace Enumeration.%s" % name) + 1:]
-    out += ["",
+    out += [""] + long_list_option(len(rows)) + [
             "theorem classOK_listed : classOK (%s) %d 1 %d %d listed ws = true := by decide +kernel"
             % (base, p, c, e),
             "theorem trieOK_listed : trieOK (%s) %d %d listed trie = true := by decide +kernel"

@@ -33,6 +33,8 @@ theorem irred10 : Irreducible (nuBar 3 nu10) :=
   irreducible_of_irredOK_packed irredOK_nu10
 theorem irred11 : Irreducible (nuBar 3 nu11) :=
   irreducible_of_irredOK_packed irredOK_nu11
+theorem irred12 : Irreducible (nuBar 3 nu12) :=
+  irreducible_of_irredOK_packed irredOK_nu12
 theorem irred13 : Irreducible (nuBar 3 nu13) :=
   irreducible_of_irredOK_packed irredOK_nu13
 theorem irred14 : Irreducible (nuBar 3 nu14) :=

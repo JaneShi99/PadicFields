@@ -7,8 +7,13 @@ import Enumeration.Cases.Q2E2F2
 import Enumeration.Cases.Q2E4
 import Enumeration.Cases.Q2E2F3
 import Enumeration.Cases.Q2E6
+import Enumeration.Cases.Q2E2F4
+import Enumeration.Cases.Q2E4F2
+import Enumeration.Cases.Q2E8
 import Enumeration.Cases.Q2E2F5
 import Enumeration.Cases.Q2E10
+import Enumeration.Cases.Q2E2F7
+import Enumeration.Cases.Q2E14
 
 /-!
 # The extensions of `ℚ_2`, degree by degree
@@ -258,6 +263,31 @@ theorem linked7 : IsLinkedPair 2 coeffs7 deg7 :=
       .cons (forall₂_isDefiningPoly_codes _ Q2E7F1.classOK_listed) <|
       .nil)
 
+/-- The 1823 extensions of degree 8 of `ℚ_2`, class by class:
+
+* `e = 1`, `f = 8`: the unramified field `2.8.1.0a1.1`, with `x - 2`;
+* `e = 2`, `f = 4`: the 22 fields of `Q2E2F4.listed`, over `Unram.Q2.nu4`;
+* `e = 4`, `f = 2`: the 256 fields of `Q2E4F2.listed`, over `Unram.Q2.nu2`;
+* `e = 8`, `f = 1`: the 1544 fields of `Q2E8.listed`, over `t + 1` as in the LMFDB.
+-/
+def deg8 : List (List Entry) := [
+  [(Unram.Q2.nu8.map Nat.cast, [[0, 0, 0, 0, 0, 0, 0, -2]])],
+  Q2E2F4.listed.map fun phi => Entry.ofNat Unram.Q2.nu4 phi,
+  Q2E4F2.listed.map fun phi => Entry.ofNat Unram.Q2.nu2 phi,
+  Q2E8.listed.map fun phi => Entry.ofNat [1] (phi.map fun b => [b])
+]
+theorem complete8 : IsCompletePair 2 8 deg8 :=
+  isCompletePair_of_classes (by norm_num)
+    (efs := [(1, 8), (2, 4), (4, 2), (8, 1)])
+    (.cons (isCompleteClass_unram Unram.Q2.irred8 _) <|
+      .cons (isCompleteClass_rel Unram.Q2.irred4 Q2E2F4.conjOK_conjs
+        Q2E2F4.classOK_listed Q2E2F4.bound) <|
+      .cons (isCompleteClass_rel Unram.Q2.irred2 Q2E4F2.conjOK_conjs
+        Q2E4F2.classOK_listed Q2E4F2.bound) <|
+      .cons (isCompleteClass_tot 1 Q2E8.classOK_listed Q2E8.trieOK_listed Q2E8.check) <|
+      .nil)
+    (by decide) (by decide) (by decide)
+
 /-- The 3 extensions of degree 9 of `ℚ_2`, class by class:
 
 * `e = 1`, `f = 9`: the unramified field `2.9.1.0a1.1`, with `x - 2`;
@@ -364,6 +394,31 @@ theorem linked13 : IsLinkedPair 2 coeffs13 deg13 :=
     (.cons (.cons (isDefiningPoly_unram _ _) .nil) <|
       .cons (forall₂_isDefiningPoly_codes _ Q2E13F1.classOK_listed) <|
       .nil)
+
+/-- The 590 extensions of degree 14 of `ℚ_2`, class by class:
+
+* `e = 1`, `f = 14`: the unramified field `2.14.1.0a1.1`, with `x - 2`;
+* `e = 2`, `f = 7`: the 78 fields of `Q2E2F7.listed`, over `Unram.Q2.nu7`;
+* `e = 7`, `f = 2`: the field of `Q2E7F2.listed`, over `Unram.Q2.nu2`;
+* `e = 14`, `f = 1`: the 510 fields of `Q2E14.listed`, over `t + 1` as in the LMFDB.
+-/
+def deg14 : List (List Entry) := [
+  [(Unram.Q2.nu14.map Nat.cast, [[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -2]])],
+  Q2E2F7.listed.map fun phi => Entry.ofNat Unram.Q2.nu7 phi,
+  Q2E7F2.listed.map fun phi => Entry.ofNat Unram.Q2.nu2 phi,
+  Q2E14.listed.map fun phi => Entry.ofNat [1] (phi.map fun b => [b])
+]
+theorem complete14 : IsCompletePair 2 14 deg14 :=
+  isCompletePair_of_classes (by norm_num)
+    (efs := [(1, 14), (2, 7), (7, 2), (14, 1)])
+    (.cons (isCompleteClass_unram Unram.Q2.irred14 _) <|
+      .cons (isCompleteClass_rel Unram.Q2.irred7 Q2E2F7.conjOK_conjs
+        Q2E2F7.classOK_listed Q2E2F7.bound) <|
+      .cons (isCompleteClass_tame Unram.Q2.irred2 Unram.Q2.conjOK_nu2
+        Q2E7F2.classOK_listed Q2E7F2.tameOK_listed) <|
+      .cons (isCompleteClass_tot 1 Q2E14.classOK_listed Q2E14.trieOK_listed Q2E14.check) <|
+      .nil)
+    (by decide) (by decide) (by decide)
 
 /-- The 4 extensions of degree 15 of `ℚ_2`, class by class:
 
@@ -509,7 +564,7 @@ theorem linked23 : IsLinkedPair 2 coeffs23 deg23 :=
       .cons (forall₂_isDefiningPoly_codes _ Q2E23F1.classOK_listed) <|
       .nil)
 
-/-- The rows `(n, 2, deg n)` of the degrees `n` treated: 16 rows, 301 fields. -/
+/-- The rows `(n, 2, deg n)` of the degrees `n` treated: 18 rows, 2714 fields. -/
 def rows : List (ℕ × ℕ × List (List Entry)) := [
   (1, 2, deg1),  -- 1 field
   (2, 2, deg2),  -- 7 fields
@@ -518,10 +573,12 @@ def rows : List (ℕ × ℕ × List (List Entry)) := [
   (5, 2, deg5),  -- 2 fields
   (6, 2, deg6),  -- 47 fields
   (7, 2, deg7),  -- 2 fields
+  (8, 2, deg8),  -- 1823 fields
   (9, 2, deg9),  -- 3 fields
   (10, 2, deg10),  -- 158 fields
   (11, 2, deg11),  -- 2 fields
   (13, 2, deg13),  -- 2 fields
+  (14, 2, deg14),  -- 590 fields
   (15, 2, deg15),  -- 4 fields
   (17, 2, deg17),  -- 2 fields
   (19, 2, deg19),  -- 2 fields
@@ -536,10 +593,12 @@ theorem rows_complete : IsCompleteTable rows :=
   .cons complete5 <|
   .cons complete6 <|
   .cons complete7 <|
+  .cons complete8 <|
   .cons complete9 <|
   .cons complete10 <|
   .cons complete11 <|
   .cons complete13 <|
+  .cons complete14 <|
   .cons complete15 <|
   .cons complete17 <|
   .cons complete19 <|
