@@ -207,8 +207,8 @@ Rows are n, columns are p. All 1,058 pairs are covered.
 |---|---|---|---|---|
 | `.` | 1,027 | 7,843 | Irreducibility test for the unramified class, power test for the rest | Under 1 s and under 1 KB per pair, start-up memory only |
 | A | 7 | 274 | Tree for the wild classes | Works with today's checker |
-| B | 8 | 4,261 | Tree | Works once each field's check is split to cap memory; under a CPU-day each |
-| C | 13 | 45,607 | Tree | Also needs the speed-ups of section 9 |
+| B | 8 | 4,701 | Tree | Works once each field's check is split to cap memory; under a CPU-day each |
+| C | 13 | 45,167 | Tree | Also needs the speed-ups of section 9 |
 | D | 3 | 1,335,301 | None in the kernel | Years of CPU; needs the user's decision (section 7) |
 
 In every A–D pair the unramified and tame classes still use the two cheap tests. Only the
@@ -285,7 +285,7 @@ How to read it:
 | (15, 5) | 1,012 | 45 min | | (21, 7) | 3,784 | 21 h |
 | (17, 17) | 290 | 10 min | | (22, 2) | 8,942 | 12 h |
 | (18, 2) | 2,991 | 1 h | | (22, 11) | 2,346 | 15 h |
-| (19, 19) | 362 | 25 min | | **All of C** | 45,607 | **about 5 days** |
+| (19, 19) | 362 | 25 min | | **All of C** | 45,167 | **about 5 days** |
 
 Precompiled, all of C would take about 12 CPU-hours.
 
@@ -1123,3 +1123,205 @@ pairs have `linked n` (457 before). (12, 3) has none: it has classes with e, f >
 the classes with f > 1 of that prime, which is now about 12 hours of kernel time at p = 2 and
 about 16 hours at p = 3, unless the pairs of a prime are added together or the unramified data
 is split by degree.
+
+## 25. `native_decide`, interpreted and precompiled: measured on 24 November
+
+Asked by the user on 24 November: how long the pairs coded C and D would take with
+`native_decide`, and what precompiling the checker gives. Nothing was written to the library.
+The test is a scratch Lake project with copies of `Checker`, `SplitChecker` and `SplitPlan`
+(they import nothing else), built once as it is and once with `precompileModules = true`.
+
+**[measured]** One run at a time on an idle machine. The check is `checkTargets` on the whole
+class, which is what a `native_decide` would run; the count is `printSizes` of section 19.
+
+| Class | Fields | Kernel, in pieces | Interpreted: check | Interpreted: count | Precompiled: check | Precompiled: count |
+|---|---|---|---|---|---|---|
+| (8, 2) class (8, 1) | 1,544 | 19,944 s | 82.6 s | 165.4 s | 4.9 s | 9.8 s |
+| (14, 2) class (2, 7) | 78 | 36,601 s | 221.9 s | 470.7 s | 13.7 s | 29.0 s |
+
+- Precompiled is 16.8 and 16.2 times faster than interpreted.
+- The count takes twice the time of the check: it walks every tree twice.
+- The kernel is 241 and 165 times slower than the interpreted check, and about 4,050 and 2,670
+  times slower than the precompiled one.
+- `theorem all : checkTargets … = true := by native_decide` for the whole class: 81.9 s
+  interpreted and 5.3 s precompiled for (8, 2) class (8, 1); 13.9 s precompiled for (14, 2)
+  class (2, 7); about 0.5 GB of memory. Both modes print the same node counts for every field.
+- `#print axioms all` gives `propext` and `all._native.native_decide.ax_1_1`: in Lean 4.34 each
+  use of `native_decide` adds an axiom of its own. With precompiling, the C compiler is trusted
+  as well as Lean's.
+- The data file of (8, 2) class (8, 1), 150 KB, is elaborated in 7.4 s.
+
+**[estimated]** C and D. The kernel model of section 6 divided by the count times of the B
+pairs gives 96 for (8, 2), falling to 71 for (13, 13); the check is half the count. So the
+check, interpreted, is taken as the model divided by 143, and precompiled as that divided by
+16.5. Section 7 divided by 235, which is 1.6 times less.
+
+| Pairs | Fields | CPU time, interpreted | CPU time, precompiled |
+|---|---|---|---|
+| C: (12, 2), (14, 7), (15, 3), (15, 5), (17, 17), (18, 2), (19, 19), (23, 23) | 12,504 | 8 hours | 30 minutes |
+| C: (20, 5), (21, 3), (21, 7), (22, 2), (22, 11) | 32,663 | 7.5 days | 11 hours |
+| D: (16, 2) | 890,111 | 12.8 days | 19 hours |
+| D: (20, 2) | 314,543 | 7.6 days | 11 hours |
+| D: (18, 3) | 130,647 | 5.1 days | 7 hours |
+| All 16 pairs | 1,380,468 | about 33 days | about 2 days |
+
+No class with n ≥ 15 has been run in any mode, and the model was right or up to 1.7 times too
+low on the B pairs, never too high.
+
+**Not in these numbers.** The data of the D pairs (about 420 MB of Lean text; at the rate
+above, about 6 CPU-hours to elaborate if it grows in proportion, which is not tested), the
+download of about 1.38 million rows, and the design. Precompiling must be set up so that Lake
+does not build the kernel-checked files again; that is not tested in the library.
+
+**A correction.** The summary table of section 6 and the table of section 7 had 4,261 fields
+for B and 45,607 for C. By the rows of the pairs they are 4,701 and 45,167 (440 fields were
+counted with C instead of B); corrected there. The totals are unchanged: 12,818 fields in the
+1,042 pairs done, 1,380,468 in the 16 pairs left.
+
+**Status.** C and D are not started; they wait for the user.
+
+## 26. Where things stand, and what is open before C and D: 24 November
+
+Recorded for the user's discussion with Codex. Nothing was run for this section.
+
+**State.** Commit `ccf2c7c` holds everything that is built: `table_complete` covers 1,042 of
+the 1,058 pairs, 12,818 fields, all checked by the kernel (axioms `propext`,
+`Classical.choice`, `Quot.sound`). Not committed: sections 25 and 26 of this log and the two
+corrected totals in sections 6 and 7. The 16 pairs left, 1,380,468 fields, are coded C and D.
+By the user's earlier decision they are to be done with `native_decide`. They are not started,
+and no design for them is written.
+
+**[estimated]** The cost of precompiling. Precompiling compiles the checker to machine code
+once: `Checker`, `SplitChecker` and `SplitPlan`, 924 lines of Lean, which gave a library of
+281 KB in the test of section 25. That is about a minute; it was not timed on its own
+(measured later the same day: about 1.5 s, section 27). It does not grow with the number of
+fields, because the data of a class is not compiled, only elaborated. So the costs of C and
+D are those of section 25: about 2 CPU-days for the checks and, for the D pairs, about 6
+CPU-hours for the data if that grows in proportion.
+
+**On the clock.** A `native_decide` runs on one thread. Classes can run side by side, but one
+class does not go faster on more cores unless it is divided, and dividing a class is not
+designed. If the classes can be divided, 2 CPU-days is roughly half a day on this machine;
+if not, the largest class of (16, 2) sets the time. Not measured.
+
+**A correction: 130 hours.** On 24 November I told the user that turning precompiling on in
+the library might make Lake check the kernel-checked files again, "about 130 hours". That
+figure is not supported by this log. The measured kernel times of the classes in pieces add up
+to 263,348 s = 73 hours:
+
+| Pairs | Section | Kernel time |
+|---|---|---|
+| (7, 7), (6, 3), (6, 2) | 18 | 805 s |
+| (10, 2) | 21 | 2,336 s |
+| (11, 11), (10, 5), (9, 3) | 22 | 56,087 s |
+| (8, 2), (14, 2) | 23 | 75,236 s |
+| (13, 13), (12, 3) | 24 | 128,884 s |
+
+The other files of `Enumeration` build in minutes (section 17). So a full rebuild is about 73
+CPU-hours. Done the first time, with 2 to 3 jobs, that was about 31 hours on the clock.
+
+**The risk, not tested.** Lake takes a file as up to date from a hash of the file, its
+imports and the build settings. Every tree file imports the checker, and precompiling is a
+setting of the library that holds the checker. If the setting changes that hash, Lake checks
+again every file that imports the checker: the 73 hours above. Whether it does is not tested.
+It can be tested without building anything: `lake build --no-build` stops at the first target
+that is out of date. A layout that leaves the checked files alone is not designed.
+
+**Open, for the user to decide.**
+
+1. *Interpreted or precompiled.* Interpreted: about 33 CPU-days, trusting Lean's compiler and
+   interpreter. Precompiled: about 2 CPU-days, trusting the C compiler as well. Either way
+   each use of `native_decide` adds an axiom of its own, so the theorems for these 16 pairs
+   will not rest on the three standard axioms only.
+2. *How the 16 pairs enter the statement.* Either `table_complete` is extended to all 1,058
+   pairs and then rests on the new axioms, or it stays as it is and a second theorem covers
+   the 16 pairs. In both cases through one interface, the same for all 16 pairs.
+3. *The data.* About 420 MB of Lean text for the D pairs if it is written as for the B pairs
+   (section 6: 277 MB for (16, 2), 101 MB for (20, 2), 44 MB for (18, 3)). The user asked to
+   be consulted before files of that size.
+4. *The unramified data.* Adding a degree at a prime rewrites `Unram/Qp/Check.lean`, and Lake
+   then checks again the classes with f > 1 of that prime (section 24): about 12 hours at
+   p = 2 and 16 hours at p = 3. Either the pairs of a prime are added together, or that data
+   is split by degree first.
+5. *The rebuild risk above.* To be tested before any change of the build settings.
+6. *What else needs `native_decide`.* For the B pairs the kernel also checks the list of the
+   class (`classOK_listed`), the trie (`trieOK_listed`) and the unramified polynomials. Their
+   cost for classes of 100,000 fields and more is not measured.
+
+**Status.** IN PROGRESS. C and D are not started; they wait for the user.
+
+## 27. The free checks before C and D, and a design note: 24 November, later
+
+Asked by the user: "go ahead and do the free check, and the design note". The note is
+`nov-24-native-design.md`. Nothing in the library is changed; C and D are not started.
+Everything below ran in scratch projects, except one dry run in the repository, which built
+nothing.
+
+**[measured] The rebuild risk is real, and there is a layout without it.** A model project:
+the three checker files, a file that imports the checker, and a file that imports that file.
+
+- With `precompileModules = true` on the library, Lake rebuilt every file that imports the
+  checker, directly or through another file; the checker's own files were not rebuilt.
+  Lake's source agrees: the shared libraries of precompiled imports are mixed into a file's
+  trace (`Lake/Build/Module.lean`).
+- With a second library that has `dynlibs = ["+Enumeration.Checker:dynlib",
+  "+Enumeration.SplitChecker:dynlib"]` and the first library as it was: the first stayed up
+  to date, and a `native_decide` on the whole of (8, 2) class (8, 1) in the second took 4.0 s.
+- In the repository, with that stanza added to `lakefile.toml`:
+  `lake build --no-build Enumeration` reported all 9,514 jobs up to date, and the default
+  targets all 8,974. The stanza was removed again; `git diff lakefile.toml` is empty.
+- Compiling the checker to machine code: 1.0 s for `Checker`, 0.25 s for `SplitChecker`,
+  0.03 s each to link. About 1.5 s, not the minute of section 26.
+
+**[measured] The static checks, as machine code.**
+
+| Class | Fields | `classOK` | `mkTrie` | `trieOK` |
+|---|---|---|---|---|
+| (8, 2) class (8, 1) | 1,544 | 2 ms | 7 ms | 6 ms |
+| (20, 5) class (20, 1) | 4,565 | 10 ms | 64 ms | 20 ms |
+| synthetic, degree 20 | 684,750 | 1.5 s | 34 s | 0.6 s |
+
+True for the two real classes. (20, 5) class (20, 1) was fetched from the LMFDB for this (c =
+6, fuel 176); its trees were not run. The synthetic list is that class 150 times over; it
+fails the checks by construction and gives times only.
+
+**[measured] The data, in three formats.** One literal as in the pairs done; literals of 256
+rows joined by `List.flatten`; text, one row on a line, decoded by `decodeRows` (three lines
+of Lean, compiled like the checker).
+
+| Class | Fields | Format | Source | Elaboration | Compiled file | Peak memory |
+|---|---|---|---|---|---|---|
+| (8, 2) class (8, 1) | 1,544 | one literal | 51 KB | 3.0 s | 8.2 MB | 0.8 GB |
+| | | literals of 256 rows | 51 KB | 3.5 s | 7.5 MB | 0.7 GB |
+| | | text | 31 KB | 0.14 s | 60 KB | 0.5 GB |
+| (20, 5) class (20, 1) | 4,565 | one literal | 322 KB | fails after 12 s | | 1.2 GB |
+| | | literals of 256 rows | 323 KB | 22 s | 29 MB | 1.8 GB |
+| | | text | 208 KB | 0.15 s | 246 KB | 0.5 GB |
+| synthetic, degree 20 | 684,750 | text | 31 MB | 1.5 s | 33 MB | 0.7 GB |
+
+- The one literal fails with the elaborator's limit of 200,000 heartbeats.
+- Decoding the text: 1 ms, 7 ms and 1.5 s for the three lists. With the static checks, the
+  synthetic list peaks at 1.7 GB.
+- So the 6 CPU-hours for the data of the D pairs (sections 25 and 26) do not arise with
+  text: a list of the size of the largest D class is read and decoded in 3 s. **[estimated]**
+  The text of the D pairs is about 70 MB, at the 2.5 to 3 bytes for a number measured here.
+
+**[measured] The proposed files on the model.** (8, 2) class (8, 1): the list as text, the
+trie by `mkTrie`, the static checks as one `native_decide` (0.16 s), the trees as two ranges
+of 772 fields in two files built side by side (2.3 s and 2.9 s; 3.1 s on the clock, 5.2 s of
+CPU). Axioms of a range: `propext`, `Classical.choice`, `Quot.sound`,
+`check0._native.native_decide.ax_1_1`.
+
+**[proved, scratch file against the library]** `checkTargets_drop_of_take`: the check of the
+fields `t, …, t + k - 1` and the check from `t + k` on give the check from `t` on, with no
+fact about the length of the list. From the existing `checkTargets_append`; axioms
+`propext`, `Quot.sound`. The text is in the design note, section 6.
+
+**[checked]** Each of the 16 pairs needs exactly one unramified polynomial that the library
+does not have, of degree n. So their unramified data can go into new files, and
+`Unram/Qp/Check.lean` need not be written again (the open point of section 24).
+
+**Not checked.** No tree of a class with n ≥ 15 was run. The text format for f > 1 and the
+download of 1.38 million rows are not tested.
+
+**Status.** IN PROGRESS. The design waits for the user's decisions (design note, section 4).
