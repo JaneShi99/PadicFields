@@ -21,6 +21,10 @@ the trie. The trie is computed in Lean from the list, or written as data (with -
 and always with --budget); `trieOK` checks it in both cases. The conjugates of `t` are the F
 roots of the unramified polynomial modulo p^c, found here by Newton's method from t, t^p,
 t^(p^2), ...
+
+With `--native [--ranges R]` the class is checked by `native_decide` instead of the kernel, and
+its files go to the library EnumerationNative: see `native.py`. The statements are the same.
+The rows are then fetched in pages and counted against the database.
 """
 import argparse
 import datetime
@@ -30,6 +34,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from gen_case import run_sql, parse_poly  # noqa: E402
+import native  # noqa: E402
 from split import (run_planner, defs_lines, write_parts, statement_lines, class_lines,  # noqa: E402
                    trie_def, long_list_option)
 
@@ -180,6 +185,107 @@ def lean(x):
     return str(x)
 
 
+def field_statements(p, e, f, c, N, name, nuname):
+    """The theorems `bound`, `sound` and `complete` of a class, from `conjOK_conjs`,
+    `classOK_listed`, `trieOK_listed` and `check`, however these are proved."""
+    return ["",
+            "/-- The root bounds of the list: the leaves of the trees. -/",
+            "theorem bound : ClassBound %d %d %s conjs listed ws :=" % (p, c, nuname),
+            "  classBound_of_checkTargets Unram.Q%d.irred%d conjOK_conjs classOK_listed trieOK_listed check"
+            % (p, f),
+            "",
+            "open Polynomial IntermediateField ValuativeRel in",
+            "/-- The fields of the %d listed polynomials have degree `%d` and residue degree `%d` over `ℚ_%d`,"
+            % (N, e * f, f, p),
+            "at most the listed numbers of automorphisms, and are pairwise non-isomorphic. -/",
+            "theorem sound {t : ℕ} (ht : t < listed.length) {ζ x : SeparableClosure ℚ_[%d]}" % p,
+            "    (hζ : aeval ζ (nuPoly %d %s) = 0)" % (p, nuname),
+            "    (hx : aeval x (monicPoly (grι hζ) (listed.getD t [])) = 0) :",
+            "    relField ζ x ∈ GeneralMassFormula.partition ℚ_[%d] %d %d ∧" % (p, e, f),
+            "      MassFormula.w (relField ζ x) ≤ ws.getD t 0 ∧",
+            "      ∀ j < listed.length, j ≠ t → ∀ (ζ' y : SeparableClosure ℚ_[%d])" % p,
+            "        (hζ' : aeval ζ' (nuPoly %d %s) = 0)," % (p, nuname),
+            "        aeval y (monicPoly (grι hζ') (listed.getD j [])) = 0 →",
+            "          IsEmpty (↥(relField ζ' y) ≃ₐ[ℚ_[%d]] ↥(relField ζ x)) :=" % p,
+            "  relClass_sound Unram.Q%d.irred%d conjOK_conjs classOK_listed bound ht hζ hx" % (p, f),
+            "",
+            "open Polynomial IntermediateField ValuativeRel in",
+            "/-- **The extensions of `ℚ_%d` with `e = %d` and `f = %d`.** Every extension of `ℚ_%d` of degree"
+            % (p, e, f, p),
+            "`%d` and residue degree `%d` inside the separable closure is `ℚ_%d(ζ, x)` for a root `ζ` of `ν`"
+            % (e * f, f, p),
+            "and a root `x` of exactly one of the %d listed polynomials. -/" % N,
+            "theorem complete (E : IntermediateField ℚ_[%d] (SeparableClosure ℚ_[%d]))" % (p, p),
+            "    (hE : E ∈ GeneralMassFormula.partition ℚ_[%d] %d %d) :" % (p, e, f),
+            "    ∃! t, t < listed.length ∧ ∃ (ζ x : SeparableClosure ℚ_[%d])" % p,
+            "      (hζ : aeval ζ (nuPoly %d %s) = 0)," % (p, nuname),
+            "      aeval x (monicPoly (grι hζ) (listed.getD t [])) = 0 ∧ E = relField ζ x :=",
+            "  relComplete Unram.Q%d.irred%d conjOK_conjs classOK_listed bound E hE" % (p, f),
+            "", "end Enumeration.%s" % name]
+
+
+def write_native(args, p, e, f, rows, polys, c, fuel, conjs, date, name, nuname, base):
+    """The class checked by `native_decide` (see native.py)."""
+    N = len(rows)
+    root = args.root or native.ROOT
+    cmd = "Enumeration/tools/gen_rel.py %d %d %d --native" % (p, e, f) + (
+        " --ranges %d" % args.ranges if args.ranges != 1 else "")
+    heading = "The extensions of `ℚ_%d` with `e = %d` and `f = %d`" % (p, e, f)
+    source = ("The %d Eisenstein polynomials of degree %d over `ℤ_%d[t] / (ν)`, `ν = %s`, listed by the "
+              "LMFDB (table `lf_fields`, `p = %d`, `e = %d`, `f = %d`, column `eisen`; retrieved %s), in "
+              "the order of their `p`-adic digits, with the LMFDB's automorphism counts over `ℚ_%d` "
+              "(column `aut`). A polynomial is the list of its coefficients of `1, x, …, x ^ %d`, each "
+              "the list of the coefficients of `t ^ %d, …, 1`; `conjs` lists the roots of `ν` modulo "
+              "`%d ^ %d` in the same way."
+              % (N, e, p, rows[0]["unram"], p, e, f, date, p, e - 1, f - 1, p, c))
+    pre = ["/-- The roots of `ν` modulo `%d ^ %d`, as lists of the coefficients of `t ^ %d, …, 1`. -/"
+           % (p, c, f - 1)]
+    cur = "def conjs : List (List Nat) := ["
+    for k, sg in enumerate(conjs):
+        piece = lean(sg) + ("," if k < len(conjs) - 1 else "]")
+        if len(cur) + len(piece) + 1 > 100:
+            pre.append(cur)
+            cur = "  " + piece
+        else:
+            cur += ("" if cur.endswith("[") else " ") + piece
+    pre += [cur, ""]
+    static = [("conjOK_conjs", ["conjOK %d %d %s conjs" % (p, c, nuname)]),
+              ("classOK_listed", ["classOK (%s) (%d ^ %s.length) %s.length %d %d listed"
+                                  % (base, p, nuname, nuname, c, e), "ws"]),
+              ("trieOK_listed", ["trieOK (%s) %d %d listed trie" % (base, c, e)])]
+    call = ["checkTargets (%s) %d %d %d" % (base, c, e, fuel),
+            "(conjs.map (twist (%s).ops)) trie listed" % base]
+    mods, check = native.write_class(root, name, heading, source, cmd,
+                                     ["Enumeration.Unram.Q%d.Check" % p], "List Nat", "decodeCodeRows",
+                                     pre, base, c, e, static, call, polys, [r["aut"] for r in rows],
+                                     args.ranges)
+    mod = "%s.Cases.%s" % (native.LIB, name)
+    out = ["import Enumeration.RelComplete", "import Enumeration.Ranges",
+           "import Enumeration.Unram.Q%d" % p, "import %s.Check" % mod]
+    out += ["import " + m for m in mods] + ["", "/-!", "# " + heading, ""]
+    out += native.para(
+        "The %d Eisenstein polynomials `Enumeration.%s.listed` of degree %d over `ℤ_%d[t] / (ν)` are "
+        "those of the LMFDB. The computations on them are in `%s.Check` and in the files of the ranges, "
+        "and are done by `native_decide`: every theorem here rests on the axioms of those computations. "
+        "Here the kernel puts the ranges together, and the general theorems turn the computations into "
+        "statements about fields, for a root `ζ` of `ν` and a root `x` of a listed polynomial:"
+        % (N, name, e, p, mod))
+    out += ["",
+            "* `sound`: the field `ℚ_%d(ζ, x)` has degree `%d` and residue degree `%d`, at most the LMFDB's"
+            % (p, e * f, f),
+            "  number of automorphisms, and is not isomorphic to the field of another listed polynomial;",
+            "* `complete`: every extension of `ℚ_%d` of degree `%d` and residue degree `%d` is `ℚ_%d(ζ, x)`"
+            % (p, e * f, f, p),
+            "  for a root `x` of exactly one listed polynomial.",
+            "",
+            "Generated by `%s`." % cmd,
+            "-/", "", "namespace Enumeration.%s" % name, ""]
+    out += check + field_statements(p, e, f, c, N, name, nuname)
+    open(os.path.join(root, "Cases", name + ".lean"), "w").write("\n".join(out) + "\n")
+    print("%s: %d polynomials, precision c = %d, fuel = %d, native, %d range(s)" % (
+        name, N, c, fuel, args.ranges))
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     ap.add_argument("p", type=int)
@@ -196,10 +302,23 @@ def main():
     ap.add_argument("--budget", type=int,
                     help="check the trees of each field in pieces of about this many nodes "
                          "(see split.py); needed where one field is too much for the kernel")
+    ap.add_argument("--native", action="store_true",
+                    help="check the class by `native_decide`, in the library EnumerationNative "
+                         "(see native.py)")
+    ap.add_argument("--ranges", type=int, default=1,
+                    help="with --native: the number of ranges of fields, one computation each")
+    ap.add_argument("--root", help="with --native: write under this folder instead of EnumerationNative")
+    ap.add_argument("--cache", help="with --native: keep the answers of the LMFDB in this folder")
     args = ap.parse_args()
     p, e, f = args.p, args.e, args.f
     assert e >= 2 and f >= 2
-    rows = fetch_class(p, e, f, args.json)
+    if args.native:
+        assert not (args.budget or args.json or args.literal_trie)
+        rows = native.fetch("p=%d AND n=%d AND e=%d AND f=%d" % (p, e * f, e, f),
+                            "p, n, e, f, c, aut, new_label, unram, eisen", args.cache)
+        rows.sort(key=lambda r: (r["c"], r["new_label"]))
+    else:
+        rows = fetch_class(p, e, f, args.json)
     if args.save:
         json.dump({"rows": rows}, open(args.save, "w"))
     date = args.date or datetime.date.today().isoformat()
@@ -223,9 +342,11 @@ def main():
     want = "def nu%d : List Nat := %s" % (f, lean([nu[i] for i in range(f - 1, -1, -1)]))
     assert os.path.exists(unram_file) and want in open(unram_file).read(), \
         "`%s` is missing from Enumeration/Unram/Q%d/Check.lean: run gen_pairs.py first" % (want, p)
+    base = "grBase %d %d %s" % (p, c, nuname)
+    if args.native:
+        return write_native(args, p, e, f, rows, polys, c, fuel, conjs, date, name, nuname, base)
     root = os.path.join(HERE, "..", "Cases")
     os.makedirs(os.path.join(root, name), exist_ok=True)
-    base = "grBase %d %d %s" % (p, c, nuname)
 
     def wrap(prefix, items, width=100):
         lines, cur = [], prefix + "["
@@ -351,40 +472,7 @@ def main():
         for k in range(1, len(chunks)):
             out.append("    have h%d := checkTargets_append _ _ 0 h%d check%d" % (k, k - 1, k))
         out.append("    exact h%d" % (len(chunks) - 1))
-    out += ["",
-            "/-- The root bounds of the list: the leaves of the trees. -/",
-            "theorem bound : ClassBound %d %d %s conjs listed ws :=" % (p, c, nuname),
-            "  classBound_of_checkTargets Unram.Q%d.irred%d conjOK_conjs classOK_listed trieOK_listed check"
-            % (p, f),
-            "",
-            "open Polynomial IntermediateField ValuativeRel in",
-            "/-- The fields of the %d listed polynomials have degree `%d` and residue degree `%d` over `ℚ_%d`,"
-            % (N, e * f, f, p),
-            "at most the listed numbers of automorphisms, and are pairwise non-isomorphic. -/",
-            "theorem sound {t : ℕ} (ht : t < listed.length) {ζ x : SeparableClosure ℚ_[%d]}" % p,
-            "    (hζ : aeval ζ (nuPoly %d %s) = 0)" % (p, nuname),
-            "    (hx : aeval x (monicPoly (grι hζ) (listed.getD t [])) = 0) :",
-            "    relField ζ x ∈ GeneralMassFormula.partition ℚ_[%d] %d %d ∧" % (p, e, f),
-            "      MassFormula.w (relField ζ x) ≤ ws.getD t 0 ∧",
-            "      ∀ j < listed.length, j ≠ t → ∀ (ζ' y : SeparableClosure ℚ_[%d])" % p,
-            "        (hζ' : aeval ζ' (nuPoly %d %s) = 0)," % (p, nuname),
-            "        aeval y (monicPoly (grι hζ') (listed.getD j [])) = 0 →",
-            "          IsEmpty (↥(relField ζ' y) ≃ₐ[ℚ_[%d]] ↥(relField ζ x)) :=" % p,
-            "  relClass_sound Unram.Q%d.irred%d conjOK_conjs classOK_listed bound ht hζ hx" % (p, f),
-            "",
-            "open Polynomial IntermediateField ValuativeRel in",
-            "/-- **The extensions of `ℚ_%d` with `e = %d` and `f = %d`.** Every extension of `ℚ_%d` of degree"
-            % (p, e, f, p),
-            "`%d` and residue degree `%d` inside the separable closure is `ℚ_%d(ζ, x)` for a root `ζ` of `ν`"
-            % (e * f, f, p),
-            "and a root `x` of exactly one of the %d listed polynomials. -/" % N,
-            "theorem complete (E : IntermediateField ℚ_[%d] (SeparableClosure ℚ_[%d]))" % (p, p),
-            "    (hE : E ∈ GeneralMassFormula.partition ℚ_[%d] %d %d) :" % (p, e, f),
-            "    ∃! t, t < listed.length ∧ ∃ (ζ x : SeparableClosure ℚ_[%d])" % p,
-            "      (hζ : aeval ζ (nuPoly %d %s) = 0)," % (p, nuname),
-            "      aeval x (monicPoly (grι hζ) (listed.getD t [])) = 0 ∧ E = relField ζ x :=",
-            "  relComplete Unram.Q%d.irred%d conjOK_conjs classOK_listed bound E hE" % (p, f),
-            "", "end Enumeration.%s" % name]
+    out += field_statements(p, e, f, c, N, name, nuname)
     open(os.path.join(root, name + ".lean"), "w").write("\n".join(out) + "\n")
     pieces = sum(plans[t][0] for t in plans) if args.budget else len(chunks)
     print("%s: %d polynomials, precision c = %d, fuel = %d, %d piece(s), conjugates %s"

@@ -20,6 +20,10 @@ The polynomials are listed in the order of their p-adic digits (the digit of lev
 number H // e of the coefficient number H % e), which is the order of the leaves of the trie.
 
 The LMFDB strings are parsed by a small recursive-descent parser (no `eval`).
+
+With `--native [--ranges R]` the class is checked by `native_decide` instead of the kernel, and
+its files go to the library EnumerationNative: see `native.py`. The statements are the same.
+The rows are then fetched in pages and counted against the database.
 """
 import argparse
 import datetime
@@ -31,6 +35,7 @@ import urllib.request
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from split import (run_planner, defs_lines, write_parts, statement_lines, class_lines,  # noqa: E402
                    trie_def, long_list_option)
+import native  # noqa: E402
 
 URL = "https://mcp.lmfdb.org/mcp"
 HEADERS = {
@@ -232,6 +237,74 @@ def prepare_class(p, e, rows):
     return rows, polys, c, fuel, dig, Ds
 
 
+def field_statements(p, e, c, N, name):
+    """The theorems `sound` and `complete` of a class, from `classOK_listed`, `trieOK_listed` and
+    `check`, however these are proved."""
+    return ["",
+            "open Polynomial IntermediateField ValuativeRel in",
+            "/-- The fields defined by the %d listed polynomials are totally ramified extensions of degree" % N,
+            "`%d` of `ℚ_%d`, pairwise non-isomorphic, with at most the listed numbers of automorphisms. -/" % (e, p),
+            "theorem sound {t : ℕ} (ht : t < listed.length) {x : SeparableClosure ℚ_[%d]}" % p,
+            "    (hx : aeval x (monicPoly (natι %d) (listed.getD t [])) = 0) :" % p,
+            "    Module.finrank ℚ_[%d] ℚ_[%d]⟮x⟯ = %d ∧ MassFormula.IsTotallyRamified ℚ_[%d]⟮x⟯ ∧" % (p, p, e, p),
+            "      MassFormula.w ℚ_[%d]⟮x⟯ ≤ ws.getD t 0 ∧" % p,
+            "      ∀ j < listed.length, j ≠ t → ∀ y : SeparableClosure ℚ_[%d]," % p,
+            "        aeval y (monicPoly (natι %d) (listed.getD j [])) = 0 →" % p,
+            "          IsEmpty (↥ℚ_[%d]⟮y⟯ ≃ₐ[ℚ_[%d]] ↥ℚ_[%d]⟮x⟯) :=" % (p, p, p),
+            "  class_sound classOK_listed trieOK_listed check ht hx",
+            "",
+            "open IntermediateField in",
+            "/-- **The totally ramified extensions of degree `%d` of `ℚ_%d`.** Every totally ramified" % (e, p),
+            "extension of `ℚ_%d` of degree `%d` inside the separable closure is isomorphic to the field of" % (p, e),
+            "exactly one of the %d listed polynomials. -/" % N,
+            "theorem complete (E : IntermediateField ℚ_[%d] (SeparableClosure ℚ_[%d]))" % (p, p),
+            "    (hE : E ∈ MassFormula.sigma ℚ_[%d] %d) :" % (p, e),
+            "    ∃! t, t < listed.length ∧ Nonempty (E ≃ₐ[ℚ_[%d]] ℚ_[%d]⟮root %d %d %d listed t⟯) :=" % (p, p, p, c, e),
+            "  complete_sigma classOK_listed trieOK_listed check E hE",
+            "", "end Enumeration.%s" % name]
+
+
+def write_native(args, p, e, rows, polys, c, fuel, date):
+    """The class checked by `native_decide` (see native.py)."""
+    N, name = len(rows), "Q%dE%d" % (p, e)
+    root = args.root or native.ROOT
+    base = "natBase %d %d" % (p, c)
+    cmd = "Enumeration/tools/gen_case.py %d %d --native" % (p, e) + (
+        " --ranges %d" % args.ranges if args.ranges != 1 else "")
+    heading = "The totally ramified extensions of degree %d of `ℚ_%d`" % (e, p)
+    source = ("The %d Eisenstein polynomials of degree %d over `ℚ_%d` listed by the LMFDB (table "
+              "`lf_fields`, `p = %d`, `n = e = %d`, `f = 1`, column `eisen`; retrieved %s), in the order "
+              "of their `p`-adic digits, each as its coefficients of `1, x, …, x^%d`, with the LMFDB's "
+              "automorphism counts (column `aut`)." % (N, e, p, p, e, date, e - 1))
+    static = [("classOK_listed", ["classOK (%s) %d 1 %d %d listed ws" % (base, p, c, e)]),
+              ("trieOK_listed", ["trieOK (%s) %d %d listed trie" % (base, c, e)])]
+    call = ["checkTargets (%s) %d %d %d [id] trie listed" % (base, c, e, fuel)]
+    mods, check = native.write_class(root, name, heading, source, cmd, ["Enumeration.Checker"], "Nat",
+                                     "decodeRows", [], base, c, e, static, call, polys,
+                                     [r["aut"] for r in rows], args.ranges)
+    mod = "%s.Cases.%s" % (native.LIB, name)
+    out = ["import Enumeration.Complete", "import Enumeration.Ranges", "import %s.Check" % mod]
+    out += ["import " + m for m in mods] + ["", "/-!", "# " + heading, ""]
+    out += native.para(
+        "The %d Eisenstein polynomials `Enumeration.%s.listed` of degree %d over `ℚ_%d` are those of the "
+        "LMFDB. The computations on them are in `%s.Check` and in the files of the ranges, and are done "
+        "by `native_decide`: every theorem here rests on the axioms of those computations. Here the "
+        "kernel puts the ranges together, and the general theorems turn the computations into "
+        "statements about fields:" % (N, name, e, p, mod))
+    out += ["",
+            "* `sound`: the fields defined by the listed polynomials are totally ramified of degree `%d`," % e,
+            "  pairwise non-isomorphic, and have at most the LMFDB's numbers of automorphisms;",
+            "* `complete`: every totally ramified extension of `ℚ_%d` of degree `%d` is isomorphic to the" % (p, e),
+            "  field of exactly one listed polynomial.",
+            "",
+            "Generated by `%s`." % cmd,
+            "-/", "", "namespace Enumeration.%s" % name, ""]
+    out += check + field_statements(p, e, c, N, name)
+    open(os.path.join(root, "Cases", name + ".lean"), "w").write("\n".join(out) + "\n")
+    print("%s: %d polynomials, precision c = %d, fuel = %d, native, %d range(s)" % (
+        name, N, c, fuel, args.ranges))
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     ap.add_argument("p", type=int)
@@ -247,9 +320,22 @@ def main():
                     help="with --budget: pieces per file `Part k.lean` (default 200)")
     ap.add_argument("--literal-trie", action="store_true",
                     help="write the trie as data instead of computing it from the list")
+    ap.add_argument("--native", action="store_true",
+                    help="check the class by `native_decide`, in the library EnumerationNative "
+                         "(see native.py)")
+    ap.add_argument("--ranges", type=int, default=1,
+                    help="with --native: the number of ranges of fields, one computation each")
+    ap.add_argument("--root", help="with --native: write under this folder instead of EnumerationNative")
+    ap.add_argument("--cache", help="with --native: keep the answers of the LMFDB in this folder")
     args = ap.parse_args()
     p, e = args.p, args.e
-    rows = fetch_class(p, e, args.json)
+    if args.native:
+        assert not (args.budget or args.json or args.literal_trie)
+        rows = native.fetch("p=%d AND n=%d AND e=%d AND f=1" % (p, e, e),
+                            "p, n, e, f, c, aut, new_label, eisen", args.cache)
+        rows.sort(key=lambda r: (r["c"], r["new_label"]))
+    else:
+        rows = fetch_class(p, e, args.json)
     if args.save:
         json.dump({"rows": rows}, open(args.save, "w"))
     date = args.date or datetime.date.today().isoformat()
@@ -259,6 +345,8 @@ def main():
     # the list in the order of the digits, and the trie (untrusted: Lean checks it with `trieOK`)
     rows, polys, c, fuel, dig, Ds = prepare_class(p, e, rows)
     levels = e * c
+    if args.native:
+        return write_native(args, p, e, rows, polys, c, fuel, date)
 
     if args.budget:
         args.chunk = 1
@@ -387,28 +475,7 @@ def main():
         for k in range(1, len(chunks)):
             out.append("    have h%d := checkTargets_append _ _ 0 h%d check%d" % (k, k - 1, k))
         out.append("    exact h%d" % (len(chunks) - 1))
-    out += ["",
-            "open Polynomial IntermediateField ValuativeRel in",
-            "/-- The fields defined by the %d listed polynomials are totally ramified extensions of degree" % N,
-            "`%d` of `ℚ_%d`, pairwise non-isomorphic, with at most the listed numbers of automorphisms. -/" % (e, p),
-            "theorem sound {t : ℕ} (ht : t < listed.length) {x : SeparableClosure ℚ_[%d]}" % p,
-            "    (hx : aeval x (monicPoly (natι %d) (listed.getD t [])) = 0) :" % p,
-            "    Module.finrank ℚ_[%d] ℚ_[%d]⟮x⟯ = %d ∧ MassFormula.IsTotallyRamified ℚ_[%d]⟮x⟯ ∧" % (p, p, e, p),
-            "      MassFormula.w ℚ_[%d]⟮x⟯ ≤ ws.getD t 0 ∧" % p,
-            "      ∀ j < listed.length, j ≠ t → ∀ y : SeparableClosure ℚ_[%d]," % p,
-            "        aeval y (monicPoly (natι %d) (listed.getD j [])) = 0 →" % p,
-            "          IsEmpty (↥ℚ_[%d]⟮y⟯ ≃ₐ[ℚ_[%d]] ↥ℚ_[%d]⟮x⟯) :=" % (p, p, p),
-            "  class_sound classOK_listed trieOK_listed check ht hx",
-            "",
-            "open IntermediateField in",
-            "/-- **The totally ramified extensions of degree `%d` of `ℚ_%d`.** Every totally ramified" % (e, p),
-            "extension of `ℚ_%d` of degree `%d` inside the separable closure is isomorphic to the field of" % (p, e),
-            "exactly one of the %d listed polynomials. -/" % N,
-            "theorem complete (E : IntermediateField ℚ_[%d] (SeparableClosure ℚ_[%d]))" % (p, p),
-            "    (hE : E ∈ MassFormula.sigma ℚ_[%d] %d) :" % (p, e),
-            "    ∃! t, t < listed.length ∧ Nonempty (E ≃ₐ[ℚ_[%d]] ℚ_[%d]⟮root %d %d %d listed t⟯) :=" % (p, p, p, c, e),
-            "  complete_sigma classOK_listed trieOK_listed check E hE",
-            "", "end Enumeration.%s" % name]
+    out += field_statements(p, e, c, N, name)
     open(os.path.join(root, name + ".lean"), "w").write("\n".join(out) + "\n")
     pieces = sum(plans[t][0] for t in plans) if args.budget else len(chunks)
     print("%s: %d polynomials, precision c = %d, fuel = %d, %d piece(s)%s" % (

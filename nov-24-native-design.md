@@ -389,3 +389,19 @@ small. Not measured: the same with six jobs running side by side.
 **Status.** IN PROGRESS; nothing in the library is changed. The rule stands: G4–G6 are fixed
 without the user's approval, GPT reviews before COMPLETE, the user handles commits.
 
+## 9. Implemented for the pilot, 24 November
+
+On the user's word the design was built and run on the eight small pairs coded C: results in
+`nov-19.md`, section 28; what to review in `nov-24-review.md`. The estimate held: 1,727 s of
+CPU for the trees against 1,770 s. Where the build differs from the sections above:
+
+- `dynlibs` holds `Enumeration.Checker` and `Enumeration.Rows`; `SplitChecker` is not needed.
+- The unramified polynomials, conjugates, tame classes and pairs of a prime are one file each,
+  as in `Enumeration`, not files by prime and residue degree (section 7, point 3): no class
+  file of the native library imports them, so writing them again costs seconds.
+- Until all 16 pairs are in, the whole table is stated with the list of the pairs it has
+  (`tableKeys_nativeTable`); `tableKeys_fullTable` is written when the last pair is.
+
+**Status.** IN PROGRESS: 1,050 of the 1,058 pairs. The five large pairs coded C and the three
+coded D are not started; they wait for the user.
+

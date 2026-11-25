@@ -1325,3 +1325,108 @@ does not have, of degree n. So their unramified data can go into new files, and
 download of 1.38 million rows are not tested.
 
 **Status.** IN PROGRESS. The design waits for the user's decisions (design note, section 4).
+
+## 28. The native path built, and the pilot: 24 November, evening
+
+The user's word: "please commit and write down important notes so far. as long as we don't
+lose any past progress. then go ahead with your plans". Commit `5107b39` has the log and the
+design note. Then, as planned: a test of the native path on the 8 B pairs in scratch, and the
+pilot in the library, the eight small pairs coded C. Codex's review is section 7 of the design
+note.
+
+**What was built.**
+
+- `Enumeration/Rows.lean` (the decoder of text), `Enumeration/Ranges.lean`
+  (`checkTargets_drop_of_take`), `Enumeration/Coverage.lean` (which pairs the table covers).
+  New files of `Enumeration`; nothing existing imports them.
+- The library `EnumerationNative`, declared in `lakefile.toml` with
+  `dynlibs = ["+Enumeration.Checker:dynlib", "+Enumeration.Rows:dynlib"]`.
+- `Enumeration/tools/native.py`, and the option `--native` of `gen_case.py`, `gen_rel.py` and
+  `gen_pairs.py`. The rows of a class are fetched in pages of 50,000, each label once, the
+  number against `COUNT(*)` (Codex, point 1).
+- For the tame classes of the pilot, the conjugates that were missing: (p, f) = (2, 4),
+  (2, 6), (7, 7), in `EnumerationNative/Unram/Qp/Check.lean`, checked by the kernel (Codex,
+  point 3).
+
+**[checked] Nothing of the 1,042 pairs was touched.** `lake build --no-build Enumeration`
+reported all 9,514 jobs up to date after every step. The three generators in their kernel mode
+give the existing files byte for byte: `gen_case.py 7 7 --budget 40`, `gen_rel.py 3 3 2
+--budget 40` and `gen_pairs.py --all`, each followed by `git status`. `Enumeration` is now
+9,517 jobs (the three new files); the root file was built again, nothing else.
+
+**[proved] Which pairs the table covers** (Codex, point 2). `tableKeys_table`: the rows of
+`table` are those of the pairs (n, p) with 1 ≤ n ≤ 23 and p < 200 prime, each once, without
+the 16 pairs of `nativePairs`; no axioms. `mem_allPairs`, `length_allPairs` (1,058),
+`perm_allPairs`: the standard axioms. The file builds in 11 s.
+
+**[measured] The 8 B pairs once more, natively, in scratch.** The 16 wild classes in the
+native format (text, `mkTrie`, one static computation, ranges), on the model project. All
+true. Nothing of this is in the library; the B pairs stay checked by the kernel.
+
+| Class | Fields | Kernel, in pieces | Native |
+|---|---|---|---|
+| (8, 2) class (8, 1) | 1,544 | 19,944 s | 5.6 s |
+| (14, 2) class (2, 7) | 78 | 36,601 s | 13.6 s |
+| (13, 13) class (13, 1) | 169 | 49,386 s | 11.0 s |
+| (12, 3) class (6, 2) | 243 | 31,047 s | 13.7 s |
+| (12, 3) class (3, 4) | 93 | 25,986 s | 10.0 s |
+| all 16 classes | 4,685 | 262,543 s = 72.9 h | 82.6 s |
+
+With 4 jobs: 31 s on the clock, 105 s of CPU for everything. The static checks take 0.2 s for
+a class.
+
+**[measured] The pilot: (n, p) = (12, 2), (14, 7), (15, 3), (15, 5), (17, 17), (18, 2),
+(19, 19), (23, 23).** `Build completed successfully (9629 jobs)`; 12.0 minutes on the clock
+with 4 jobs, after the 65 s of (17, 17), which was built first as a trial. 16 wild classes,
+12,486 fields, in 34 ranges. Trees, in seconds of CPU, against the estimate of section 7
+divided by 143 and by 16.5:
+
+| (n, p) | Fields | Classes: trees | Pair | Estimate |
+|---|---|---|---|---|
+| (12, 2) | 5,493 | (12, 1) 28; (6, 2) 4.1; (4, 3) 37; (2, 6) 3.8 | 73 | 120 |
+| (14, 7) | 654 | (14, 1) 23; (7, 2) 91 | 114 | 120 |
+| (15, 3) | 1,172 | (15, 1) 17.4; (3, 5) 86 | 103 | 150 |
+| (15, 5) | 1,012 | (15, 1) 26.6; (5, 3) 149 | 176 | 270 |
+| (17, 17) | 290 | (17, 1) 72 | 72 | 60 |
+| (18, 2) | 2,991 | (18, 1) 36; (6, 3) 47; (2, 9) 314 | 397 | 360 |
+| (19, 19) | 362 | (19, 1) 167 | 167 | 150 |
+| (23, 23) | 530 | (23, 1) 625 | 625 | 540 |
+| all 8 | 12,504 | | 1,727 | 1,770 |
+
+- These are the first trees with n ≥ 15 run in any mode. The time taken was between 0.6 and
+  1.2 times the estimate, pair by pair, and 2 % under it in all.
+- Everything else of a class is under 1 s: the data 0.15 s, the static checks 0.2 to 0.5 s.
+  The statement file of a class: 2 to 3 s. The files of a prime (`Unram`, `TameCases`,
+  `Pairs`): under 5 s together.
+- The native library: 108 files, 16,622 lines, 578 KB.
+
+**[checked] Counts and axioms.** `nativeTable`: 8 rows, 12,504 fields; `table`: 1,042 rows,
+12,818 fields. `table_complete`: `propext`, `Classical.choice`, `Quot.sound`, as before.
+`fullTable_complete : IsCompleteTable (table ++ nativeTable)`: these three and 50 axioms of
+`native_decide`, one for the static checks of each of the 16 classes and one for each of the
+34 ranges. For (17, 17), (19, 19), (23, 23) also `linked n` and `completeList n`, as for the
+pairs of prime degree done by the kernel.
+
+**Two things to know.**
+
+1. *Lake builds a shared library twice.* When several files ask for
+   `+Enumeration.Rows:dynlib` at once, Lake starts its build twice, and one of the two fails
+   ("no such file or directory"); the build then fails although the library is there. Built
+   alone first (`lake build +Enumeration.Checker:dynlib +Enumeration.Rows:dynlib`), it does
+   not happen again. Seen once, on the first build.
+2. *The files of a prime are written again when a pair is added.* Codex proposed files by
+   prime and residue degree for the conjugates (point 3). I kept the layout of `Enumeration`,
+   one `Unram`, `TameCases` and `Pairs` file for a prime, because in the native library no
+   class file imports them: the wild classes take their unramified polynomials from
+   `Enumeration`, which has all the degrees below n. So adding the D pairs builds these small
+   files again, seconds each, and no computation of `native_decide`. For review.
+
+**The estimate for the 8 pairs left**, unchanged by the pilot: about 11 CPU-hours for
+(20, 5), (21, 3), (21, 7), (22, 2), (22, 11) and about 37 CPU-hours for (16, 2), (20, 2),
+(18, 3). Not measured: memory for a range of a real D class (Codex, point 4), and the
+download of a class of more than 100,000 rows. **[checked]** The paging itself: (12, 2) class
+(12, 1), 3,936 rows, fetched in four pages of 1,000 gives the same rows as in one page.
+
+**Status.** IN PROGRESS. 1,050 of the 1,058 pairs: 1,042 by the kernel, 8 by `native_decide`.
+Not started, and waiting for the user: the five large pairs coded C and the three coded D,
+1,367,964 fields. Everything since `5107b39` is uncommitted.

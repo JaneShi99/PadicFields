@@ -34,3 +34,12 @@ rev = "v4.34.0"
 # p-adic fields. Not a default target; build it with `lake build Enumeration`.
 [[lean_lib]]
 name = "Enumeration"
+
+# The pairs checked by `native_decide` (2026-11): the statements of `Enumeration` for the lists
+# that are too large for the kernel. The files of this library are elaborated with the checker
+# loaded as machine code (`dynlibs`); no file of `Enumeration` depends on it, and the option is
+# not set on `Enumeration`, where it would make Lake check every file again. Not a default
+# target; build it with `lake build EnumerationNative`.
+[[lean_lib]]
+name = "EnumerationNative"
+dynlibs = ["+Enumeration.Checker:dynlib", "+Enumeration.Rows:dynlib"]
