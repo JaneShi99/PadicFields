@@ -402,6 +402,8 @@ CPU for the trees against 1,770 s. Where the build differs from the sections abo
 - Until all 16 pairs are in, the whole table is stated with the list of the pairs it has
   (`tableKeys_nativeTable`); `tableKeys_fullTable` is written when the last pair is.
 
-**Status.** IN PROGRESS: 1,050 of the 1,058 pairs. The five large pairs coded C and the three
-coded D are not started; they wait for the user.
+**Status (25 November).** READY FOR REVIEW: all 16 pairs are done, and with them the whole
+table, 1,058 pairs and 1,393,286 fields (`nov-19.md`, sections 29 and 30). The text of the
+three pairs coded D is 52 MB, not the 70 MB estimated in section 3.3; the trees of the 16
+pairs took 37.4 CPU-hours, not the 48 of the estimate. Not COMPLETE before the review.
 

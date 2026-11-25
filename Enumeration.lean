@@ -257,7 +257,11 @@ p-adic fields*, ANTS XVII), `Enumeration.le_coeff_sub_of_root`.
   pairs `(n, p)`, `1 ≤ n ≤ 23` and `p < 200` prime (`allPairs`, `mem_allPairs`), that are not
   among the 16 of `nativePairs`, each once. The kernel computes with the pairs only.
 
-## Status (2026-11-24): IN PROGRESS
+## Status (2026-11-25): READY FOR REVIEW
+
+The whole table is implemented and checked: 1,042 pairs here, by the kernel alone, and the other
+16 in `EnumerationNative`, by `native_decide`. The reviewer has not reviewed it; it is not
+COMPLETE before that.
 
 Proved, without `sorry` and with the axioms `propext`, `Classical.choice`, `Quot.sound` only:
 
@@ -299,8 +303,9 @@ Also proved, with the same axioms: which pairs the table covers (`Enumeration.Co
 
 The 16 pairs left are in the library `EnumerationNative` (root `EnumerationNative.lean`), where
 the wild classes are checked by `native_decide` (the user's decision; `nov-24-native-design.md`).
-Nothing here depends on that library, and nothing here uses `native_decide`. On 2026-11-24 it
-has 8 of the 16 pairs.
+Nothing here depends on that library, and nothing here uses `native_decide`. Since 2026-11-25 it
+has all 16 pairs: with `table` here, every pair `(n, p)`, 1,393,286 fields
+(`fullTable_complete`, `tableKeys_fullTable`).
 
 Checked on 2026-11-20 against the whole table `lf_fields` (1,393,286 rows): no polynomial
 `unram`, and no polynomial `eisen` with `e > 1`, has a negative coefficient, and every `eisen`
@@ -333,10 +338,10 @@ Remaining obligations, in order:
 1. Review by the reviewer (`nov-20-review.md`, `nov-21-review.md`, `nov-24-review.md`). Nothing
    of this library is in `roadmap.md` or `current-milestone.md`, by the user's decision of
    2026-11-20.
-2. The 16 pairs that are left, coded C and D in `nov-19.md`: in `EnumerationNative`, by
-   `native_decide`. 8 are done there (2026-11-24); the other 8, `(n, p)` = (16, 2), (20, 2),
-   (22, 2), (18, 3), (21, 3), (20, 5), (21, 7), (22, 11), with 1,367,964 fields, wait for the
-   user's word. The 8 pairs coded B were counted on 2026-11-21 (`nov-19.md`, sections 19 and 20):
+2. The 16 pairs that were left, coded C and D in `nov-19.md`: done in `EnumerationNative`, by
+   `native_decide` (2026-11-25; `nov-19.md`, sections 28 to 30). A later goal, not started
+   and not to be started without the user's word: the 13 pairs coded C in the kernel. The 8
+   pairs coded B were counted on 2026-11-21 (`nov-19.md`, sections 19 and 20):
    16 wild classes, 4,685 fields, 869,339 nodes, all accepted by the checker run as compiled
    code. All 8 pairs coded B are done (`nov-19.md`, sections 21 to 24). The pairs done on
    2026-11-22 took 15 to 19 % more than their estimates; the two pairs of the run of 2026-11-22
@@ -345,7 +350,7 @@ Remaining obligations, in order:
    The approximate roots are found by a search that tries all `p ^ f` residues at each step,
    and the test uses the precision of the class; both need work for larger classes.
 4. The pairs coded B in `nov-19.md` in the kernel, their trees in pieces: done on 2026-11-24.
-   Then C and D by `native_decide`: 8 of the 13 pairs coded C are done (item 2).
+   Then C and D by `native_decide`: done on 2026-11-25 (item 2).
 5. Scale. Done: the trie lookup. With the earlier lookup by filtering the list, one field of the
    class of `1544` polynomials of degree `8` over `ℚ_2` took `59` s and `12` GB in the kernel; in
    a scratch experiment with a trie it took about `1` s, and about `10` s per field on average.

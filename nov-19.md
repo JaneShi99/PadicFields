@@ -1430,3 +1430,145 @@ download of a class of more than 100,000 rows. **[checked]** The paging itself: 
 **Status.** IN PROGRESS. 1,050 of the 1,058 pairs: 1,042 by the kernel, 8 by `native_decide`.
 Not started, and waiting for the user: the five large pairs coded C and the three coded D,
 1,367,964 fields. Everything since `5107b39` is uncommitted.
+
+## 29. The five large C pairs, and the D pairs prepared: 24 to 25 November
+
+The user's word, after the estimate of the time for the 8 pairs left: "ok, please start as you
+see fit, and commit now". Commit `040e840` has the native library and the pilot.
+
+**[measured] (n, p) = (20, 5), (21, 3), (21, 7), (22, 2), (22, 11).** 11 wild classes, 32,645
+fields, in 61 ranges. `Build completed successfully (9727 jobs)`, 22:51 to 01:42: 2.84 hours
+on the clock with 4 jobs, 10.34 hours of CPU. Trees, in seconds of CPU:
+
+| (n, p) | Fields | Classes: trees | Pair | Estimate |
+|---|---|---|---|---|
+| (20, 5) | 7,587 | (20, 1) 906; (10, 2) 1,711; (5, 4) 4,739 | 7,356 | 8,600 |
+| (21, 3) | 10,004 | (21, 1) 611; (3, 7) 10,036 | 10,647 | 12,900 |
+| (21, 7) | 3,784 | (21, 1) 761; (7, 3) 5,088 | 5,849 | 7,500 |
+| (22, 2) | 8,942 | (22, 1) 334; (2, 11) 7,854 | 8,188 | 4,300 |
+| (22, 11) | 2,346 | (22, 1) 845; (11, 2) 4,231 | 5,076 | 5,400 |
+| all 5 | 32,663 | | 37,116 | 38,700 |
+
+- 4 % under the estimate in all; (22, 2) took 1.9 times its estimate, the others 0.8 to 0.95.
+- The class with the small ramification index and the large residue degree takes most of the
+  time of its pair, as in the pilot: (2, 11) takes 10.5 s for a field, (22, 1) 0.04 s.
+- The longest range took 2,370 s; the ranges were sized from the estimates of the pairs, not
+  from the classes. For the D pairs they are sized from samples (below).
+- All 13 pairs coded C are now in `nativeTable`: 45,167 fields.
+
+**[measured] The download of the D classes.** All 12 wild classes of (16, 2), (20, 2),
+(18, 3), in pages of 50,000 rows, each label once, the number against `COUNT(*)`: (16, 2)
+class (16, 1), 765,088 rows in 16 pages, in 206 s with the writing of its files; 1.85 GB at
+the peak of the generator. The lists were retrieved on 24 November; the rows that
+`gen_pairs.py` fetches for its own checks of these classes, on 25 November.
+
+**[measured] The D pairs sampled, before they are run.** On the scratch model, for each
+class: the static part, then the trees of 48 fields, 6 at each of 8 places from the first
+field to the last. Every sample is true.
+
+| (n, p) | Class | Fields | Per field | Whole class | Memory of a job |
+|---|---|---|---|---|---|
+| (16, 2) | (16, 1) | 765,088 | 44 ms | 9.4 h | 2.0 GB |
+| | (8, 2) | 116,692 | 0.1 s | 3.1 h | 0.7 GB |
+| | (4, 4) | 8,188 | 0.1 s | 12 min | 0.5 GB |
+| | (2, 8) | 142 | 0.6 s | 1.5 min | 0.5 GB |
+| (20, 2) | (20, 1) | 259,968 | 55 ms | 3.9 h | 1.1 GB |
+| | (4, 5) | 52,032 | 0.28 to 0.36 s | 4 to 5 h | 0.6 GB |
+| | (10, 2) | 2,110 | 0.1 s | 3.5 min | 0.5 GB |
+| | (2, 10) | 430 | 4.4 s | 32 min | 0.5 GB |
+| (18, 3) | (18, 1) | 91,995 | 95 ms | 2.4 h | 0.65 GB |
+| | (9, 2) | 36,849 | 0.21 s | 2.2 h | 0.55 GB |
+| | (6, 3) | 1,283 | 0.5 s | 11 min | 0.5 GB |
+| | (3, 6) | 517 | 2.4 s | 20 min | 0.5 GB |
+
+- Together about 27 CPU-hours: 13 for (16, 2), 9 for (20, 2), 5 for (18, 3). The model of
+  section 25 said 37. A sample of 48 fields is small; these are rough.
+- A job of (16, 2) class (16, 1) reads the text and computes the trie in 16 s and needs 2.0
+  GB; its static part takes 28 s. The 6 fields at the end of the list of 765,088 took 74 ms,
+  the 6 at the start 363 ms: the lookup by index does not show (Codex, point 4).
+- From these the classes are divided into 95 ranges of about 20 CPU-minutes: (16, 1) 28,
+  (8, 2) 10, (4, 4) 2, (2, 8) 1; (20, 1) 12, (4, 5) 16, (10, 2) 1, (2, 10) 4; (18, 1) 8,
+  (9, 2) 8, (6, 3) 2, (3, 6) 3.
+- The text of the D pairs is 52 MB; the native library 55 MB on disk, 353 files.
+
+**The D pairs generated.** `gen_pairs.py --native` with all 16 pairs: 1,380,468 fields. The
+conjugates (3, 9), (5, 10), (11, 11) are written with the others. With all 16 pairs in, the
+generator writes `tableKeys_nativeTable : tableKeys nativeTable = nativePairs` and
+`tableKeys_fullTable : (tableKeys (table ++ nativeTable)).Perm allPairs`.
+
+**Running.** The build of the D pairs, 4 jobs, started 01:50 on 25 November. Its result is
+in section 30.
+
+## 30. The D pairs, and the whole table: 25 November
+
+**[measured] (n, p) = (16, 2), (20, 2), (18, 3).** 12 wild classes, 1,335,294 fields, in 95
+ranges. `Build completed successfully (9874 jobs)`, 01:49 to 08:37: 6.79 hours on the clock
+with 4 jobs, 26.6 hours of CPU. Trees, against the samples of section 29:
+
+| (n, p) | Class | Fields | Ranges | Trees | From the sample | Longest range |
+|---|---|---|---|---|---|---|
+| (16, 2) | (16, 1) | 765,088 | 28 | 34,760 s = 9.7 h | 9.4 h | 1,414 s |
+| | (8, 2) | 116,692 | 10 | 11,976 s = 3.3 h | 3.1 h | 1,394 s |
+| | (4, 4) | 8,188 | 2 | 784 s | 12 min | 467 s |
+| | (2, 8) | 142 | 1 | 69 s | 1.5 min | 69 s |
+| (20, 2) | (20, 1) | 259,968 | 12 | 13,870 s = 3.9 h | 3.9 h | 1,233 s |
+| | (4, 5) | 52,032 | 16 | 14,890 s = 4.1 h | 4 to 5 h | 1,248 s |
+| | (10, 2) | 2,110 | 1 | 190 s | 3.5 min | 190 s |
+| | (2, 10) | 430 | 4 | 1,562 s | 32 min | 692 s |
+| (18, 3) | (18, 1) | 91,995 | 8 | 7,524 s = 2.1 h | 2.4 h | 1,252 s |
+| | (9, 2) | 36,849 | 8 | 8,598 s = 2.4 h | 2.2 h | 1,290 s |
+| | (6, 3) | 1,283 | 2 | 443 s | 11 min | 257 s |
+| | (3, 6) | 517 | 3 | 1,068 s | 20 min | 510 s |
+
+- By pair: (16, 2) 13.2 CPU-hours, (20, 2) 8.5, (18, 3) 4.9; together 95,734 s = 26.6 hours.
+  The samples said 27; the model of section 25 said 37.
+- The static part of a class: 24 s for (16, 2) class (16, 1), under 10 s for the others. All
+  the other files of the three pairs: 103 s together.
+- The build was not stopped and nothing was run again.
+
+**[measured] All 16 pairs.** Trees: 1,727 s (section 28), 37,116 s (section 29), 95,734 s:
+134,577 s = 37.4 CPU-hours. On the clock, 4 jobs: 12 minutes, 2.84 hours, 6.79 hours: 9.8
+hours. Section 25 estimated about 48 CPU-hours.
+
+**[checked] The whole table.** `lake build Enumeration EnumerationNative`: all 9,876 jobs up
+to date after the two root files were built again with the new status. Evaluated in Lean:
+
+- `nativeTable`: 16 rows, 1,380,468 fields. By pair: (12, 2) 5,493; (16, 2) 890,111;
+  (18, 2) 2,991; (20, 2) 314,543; (22, 2) 8,942; (15, 3) 1,172; (18, 3) 130,647; (21, 3)
+  10,004; (15, 5) 1,012; (20, 5) 7,587; (14, 7) 654; (21, 7) 3,784; (22, 11) 2,346; (17, 17)
+  290; (19, 19) 362; (23, 23) 530.
+- `table ++ nativeTable`: 1,058 rows, 1,393,286 fields. The LMFDB's table `lf_fields` has
+  1,393,286 rows (checked on 20 November).
+
+Axioms, by `#print axioms`:
+
+| Theorem | Axioms |
+|---|---|
+| `table_complete` (1,042 pairs) | `propext`, `Classical.choice`, `Quot.sound` |
+| `tableKeys_table` | none |
+| `tableKeys_fullTable` (the whole table has every pair once) | `propext`, `Classical.choice`, `Quot.sound` |
+| `nativeTable_complete` (16 pairs) | these three and 229 of `native_decide` |
+| `fullTable_complete` (1,058 pairs) | these three and 229 of `native_decide` |
+
+The 229: 39 named `X.static…`, one for each wild class, and 190 named `X.range k…`. No
+`sorryAx`.
+
+**What the two theorems say together.** `fullTable_complete`: for every row (n, p, classes)
+of `table ++ nativeTable`, p is prime and the fields given by the entries of `classes` are the
+extensions of degree n of ℚ_p inside a separable closure, each exactly once.
+`tableKeys_fullTable` with `mem_allPairs`: the rows are those of the pairs (n, p) with
+1 ≤ n ≤ 23 and p < 200 prime, each pair once.
+
+**Not in this.**
+
+- For the 16 pairs the trees are run as compiled code and taken on trust (229 axioms; Lean's
+  compiler, the C compiler, the runtime). The 1,042 other pairs are checked by the kernel.
+- The entries are the LMFDB's `unram` and `eisen` as they were retrieved on 20 to 24 November
+  by the generators; that the files hold the LMFDB's rows is checked by the generators, not
+  by Lean. Lean checks that the lists in the files are complete and without repetition.
+- The LMFDB's defining polynomial over ℤ (column `coeffs`) is linked to its entry for 461
+  pairs: the 458 of the kernel table and (17, 17), (19, 19), (23, 23).
+- The 13 pairs coded C in the kernel: a later goal, by the user's decision; not started.
+
+**Status.** READY FOR REVIEW: the whole table is implemented and checked. Not COMPLETE: the
+reviewer (GPT) has not reviewed it. Everything since `040e840` is uncommitted.

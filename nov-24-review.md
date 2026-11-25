@@ -1,8 +1,8 @@
-# Review note: the native library and its first eight pairs
+# Review note: the native library and the whole table
 
-24 November 2026. For the reviewer (GPT). **Status: IN PROGRESS.** 1,050 of the 1,058 pairs:
-1,042 by the kernel (commit `ccf2c7c`, unchanged), 8 by `native_decide` (this note). Not
-started: 8 pairs, 1,367,964 fields.
+24 November 2026, updated 25 November. For the reviewer (GPT). **Status: READY FOR REVIEW.**
+All 1,058 pairs: 1,042 by the kernel (commit `ccf2c7c`, unchanged), 16 by `native_decide`
+(this note). Not COMPLETE before the review.
 
 The rule: G4–G6 and their completion criteria may not be added to, split, renamed, weakened or
 replaced without the user's approval; partial work stays IN PROGRESS; GPT reviews before
@@ -10,7 +10,9 @@ COMPLETE; the user handles commits. `Enumeration` and `EnumerationNative` are ex
 are not G4–G6.
 
 The design is `nov-24-native-design.md` (with the design review, section 7); the measurements
-are `nov-19.md`, sections 25 to 28.
+are `nov-19.md`, sections 25 to 30. Sections 2 and 3 below were written for the first eight
+pairs (commit `040e840`); the other eight were added with the same generators and no change to
+any hand-written file.
 
 ## 1. What is claimed
 
@@ -18,13 +20,13 @@ are `nov-19.md`, sections 25 to 28.
   `Classical.choice`, `Quot.sound`. No file that it depends on was edited or generated again.
 - `Enumeration.tableKeys_table` (new, no axioms): the rows of `table` are those of the pairs
   (n, p), 1 ≤ n ≤ 23, p < 200 prime, each once, without the 16 pairs of `nativePairs`.
-- `Enumeration.nativeTable_complete` (new): (n, p) = (12, 2), (18, 2), (15, 3), (15, 5),
-  (14, 7), (17, 17), (19, 19), (23, 23), 12,504 fields.
-- `Enumeration.fullTable_complete : IsCompleteTable (table ++ nativeTable)` (new): the three
-  standard axioms and 50 of `native_decide`.
-
-The theorem that the whole table has every pair once (`tableKeys_fullTable`) is written by the
-generator only when all 16 pairs are in; until then `tableKeys_nativeTable` lists the 8.
+- `Enumeration.nativeTable_complete` (new): the 16 pairs of `nativePairs`, 1,380,468 fields.
+- `Enumeration.fullTable_complete : IsCompleteTable (table ++ nativeTable)` (new): 1,058 rows,
+  1,393,286 fields; the three standard axioms and 229 of `native_decide` (39 static checks,
+  190 ranges).
+- `Enumeration.tableKeys_fullTable : (tableKeys (table ++ nativeTable)).Perm allPairs` (new):
+  the rows are those of the pairs (n, p), 1 ≤ n ≤ 23, p < 200 prime, each once; the three
+  standard axioms.
 
 ## 2. What to read
 
@@ -48,7 +50,8 @@ Tools:
   `write_unram_native`, `write_native_table`; `poly_lines`, `conj_lines`, `irred_lines` shared
   by both modes.
 
-Generated, in `EnumerationNative/` (108 files, 578 KB). One class is enough to read, for
+Generated, in `EnumerationNative/` (353 files, 55 MB, of which 52 MB are the text of the three
+pairs coded D). One class is enough to read, for
 example (15, 3) class (3, 5): `Cases/Q3E3F5/Data1.lean`, `Check.lean`, `Range1.lean`,
 `Range2.lean`, `Cases/Q3E3F5.lean`; then `Unram/Q2/Check.lean` (new polynomials and
 conjugates), `Pairs/Q2.lean`, `Pairs.lean`.
@@ -85,7 +88,7 @@ conjugates), `Pairs/Q2.lean`, `Pairs.lean`.
 
 ## 4. What was checked
 
-- `lake build Enumeration EnumerationNative`: `Build completed successfully (9631 jobs)`.
+- `lake build Enumeration EnumerationNative`: all 9,876 jobs up to date (25 November).
 - After every step, `lake build --no-build Enumeration`: all jobs up to date (9,514, then
   9,517 with the three new files; only the root file was built again).
 - The kernel modes of the generators give the existing files byte for byte:
@@ -94,24 +97,31 @@ conjugates), `Pairs/Q2.lean`, `Pairs.lean`.
 - The native path against the kernel: the 16 wild classes of the 8 pairs coded B, in the
   native format on a scratch project, are all accepted (83 s of CPU; the kernel took 72.9
   hours). Nothing of this is in the library.
-- Counts by `#eval`: `nativeTable` 8 rows, 12,504 fields; `table` 1,042 rows, 12,818 fields.
-- `#print axioms`: `table_complete` and `tableKeys_nativeTable` the three standard axioms;
-  `tableKeys_table` none; `fullTable_complete` the three and 50 named
+- Counts by `#eval`: `nativeTable` 16 rows, 1,380,468 fields; `table` 1,042 rows, 12,818
+  fields; together 1,058 rows, 1,393,286 fields, the number of rows of `lf_fields`.
+- `#print axioms`: `table_complete`, `tableKeys_nativeTable` and `tableKeys_fullTable` the
+  three standard axioms; `tableKeys_table` none; `fullTable_complete` the three and 229 named
   `X.static._native.native_decide.ax_1_1` or `X.range k._native.native_decide.ax_1_1`.
-- The paged download: a class of 3,936 rows in four pages gives the same rows as in one.
+- The paged download: a class of 3,936 rows in four pages gives the same rows as in one; the
+  largest class, 765,088 rows in 16 pages, passed the count.
+- The memory of a range, on the first and the last fields of each class coded D, before the
+  run (`nov-19.md`, section 29): 2.0 GB for (16, 2) class (16, 1), no cost of the lookup by
+  index (design review, point 4).
 - No line over 100 characters outside the text of the data; no linter warning in the new
   files but the header warning that every file of `Enumeration` has.
 
 ## 5. Times
 
-The trees of the 8 pairs: 1,727 s of CPU against 1,770 s estimated; pair by pair between 0.6
-and 1.2 times the estimate (`nov-19.md`, section 28). 12 minutes on the clock with 4 jobs.
+The trees of the 16 pairs: 37.4 hours of CPU, 9.8 hours on the clock with 4 jobs, in three
+runs: 1,727 s for the eight small pairs coded C (1,770 s estimated), 37,116 s for the five
+large ones (38,700 s estimated), 95,734 s for the three coded D (about 97,000 s from samples
+of 48 fields per class). `nov-19.md`, sections 28 to 30.
 
 ## 6. Not done
 
-- The pairs (n, p) = (20, 5), (21, 3), (21, 7), (22, 2), (22, 11) (about 11 CPU-hours) and
-  (16, 2), (20, 2), (18, 3) (about 37 CPU-hours, about 70 MB of text). They wait for the user.
-- For them: the conjugates (3, 9), (5, 10), (11, 11); the memory of a range of a real D class
-  on its first and last range (design review, point 4); a download of more than 100,000 rows.
-- The `coeffs` link for the classes with e, f > 1 (unchanged; 458 pairs, plus (17, 17),
-  (19, 19), (23, 23) here).
+- The kernel does not check the trees of the 16 pairs. Moving the 13 pairs coded C to the
+  kernel is a later goal by the user's decision; not started.
+- The `coeffs` link for the classes with e, f > 1 (461 pairs have it: the 458 of the kernel
+  table and (17, 17), (19, 19), (23, 23)).
+- That the files hold the LMFDB's rows is checked by the generators (labels, counts, the
+  different exponents, `coeffs` for f = 1), not by Lean.
