@@ -12,8 +12,11 @@ and the same theorems; only the Boolean facts of a wild class are proved in anot
 an axiom for each computation.
 
 * Nothing of `Enumeration` depends on this library, and no theorem of `Enumeration` uses
-  `native_decide`. A statement is checked by the kernel alone if and only if it is in
-  `Enumeration`.
+  `native_decide`: everything in `Enumeration` is checked by the kernel alone. The converse does
+  not hold. A theorem of this library rests on `native_decide` only if its proof uses one of
+  the computations: `nativeTable_complete` and `fullTable_complete` do, with 229 axioms;
+  `tableKeys_fullTable` and the theorems of the unramified and tame classes do not, and have
+  the three standard axioms. `#print axioms` tells for each.
 * `EnumerationNative.Cases.X`: a wild class. Its list is text (files `X/Data k`), read by
   `Enumeration/Rows.lean`; its static checks are one computation (`X/Check`), and its trees are
   checked in ranges of fields, one computation for each (`X/Range k`). The kernel puts the ranges

@@ -1,8 +1,8 @@
 # Review note: the native library and the whole table
 
-24 November 2026, updated 25 November. For the reviewer (GPT). **Status: READY FOR REVIEW.**
+24 November 2026, updated 25 November. **Status: COMPLETE.** See the review in section 7.
 All 1,058 pairs: 1,042 by the kernel (commit `ccf2c7c`, unchanged), 16 by `native_decide`
-(this note). Not COMPLETE before the review.
+(this note).
 
 The rule: G4–G6 and their completion criteria may not be added to, split, renamed, weakened or
 replaced without the user's approval; partial work stays IN PROGRESS; GPT reviews before
@@ -125,3 +125,28 @@ of 48 fields per class). `nov-19.md`, sections 28 to 30.
   table and (17, 17), (19, 19), (23, 23)).
 - That the files hold the LMFDB's rows is checked by the generators (labels, counts, the
   different exponents, `coeffs` for f = 1), not by Lean.
+
+## 7. Codex review, 25 November
+
+**Accepted at `f23e6ad` for the full 1,058-pair enumeration.** I inspected the source and
+relied on Claude's reported clean build and axiom output. `fullTable_complete` establishes
+completeness and uniqueness within each row. `tableKeys_fullTable` establishes coverage of
+every requested degree and prime, with each pair appearing once. Together they cover the
+reported 1,393,286 fields. [Table proofs](EnumerationNative/Pairs.lean)
+
+I counted 39 static checks and 190 range checks in the generated source. In every wild
+class the ranges start at zero, meet at consecutive offsets, and end with the entire
+remaining suffix. Across those classes I counted 1,380,425 polynomial rows, each with a
+corresponding weight. The generator pages by label and checks uniqueness and the database
+count. Agreement with the retrieved LMFDB records is a generator check. The Lean theorems
+classify the fields represented by the decoded entries. [Generator](Enumeration/tools/native.py)
+
+The per-prime layout resolves the rechecking concern. The expensive wild-class checks do
+not import the new per-prime tables, and the new conjugate certificates are available to
+the tame proofs. One documentation correction remains in the library overview. Its
+“if and only if” claim about the kernel is too broad. `tableKeys_fullTable` itself lives
+in `EnumerationNative` and uses only the standard axioms. The 229 extra native axioms
+belong to the proof of `fullTable_complete`. [Library overview](EnumerationNative.lean)
+
+The 1,058-pair target was reviewed as one indivisible milestone. G4–G6 and their fixed
+completion criteria retain their approved scope. The user handles commits.
