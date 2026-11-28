@@ -388,9 +388,11 @@ compiled time, ÷ the gain of the filter.
   2,500 to 2,600 for f > 1; 3,000 for f = 2 and e ≥ 8 (a guess).
 - The gain, measured compiled: 8 for (7, 7); 27 for (17, 17); 7.4 for (14, 2) class (2, 7);
   about 7 (14 with V1-lin) for (22, 2) class (2, 11); about 12 (19 with V1-lin) for (21, 3)
-  class (3, 7). **The gain is at most q = p^f, the number of residues tried at a node**: at
-  most 2 for p = 2, f = 1, at most 3 for p = 3, f = 1. For values of q not measured (4, 8, 9,
-  16, 25, 27, 32, 49, …) the gain is interpolated.
+  class (3, 7). The original projection used q = p^f as a ceiling for unmeasured gains.
+  That assumption gives no bound on time: the zero child is cheap and the nonzero children
+  can be expensive. The measured 27-fold gain at q = 17 already exceeds q. Read the
+  “over” figures in sections 11–12 as model estimates. Section 16 proposes a way to
+  revise them using timings of the work actually removed.
 
 | pair | classes: compiled s today | kernel today | kernel with filter | limit |
 |---|---|---|---|---|
@@ -756,3 +758,89 @@ number of `δ` that pass the digit test. Classes: (7, 7), (17, 17), (14, 2) clas
    by a Boolean acceptable, like the trie?
 5. Do S and U together change the order of work? My reading: C, S and U are one new traversal
    with one soundness proof, and S may be worth more than C for the classes with f = 1.
+
+## 16. Combined review and recommended order, 28 November
+
+**Recommendation for discussion.** C predicts one digit before building a child, S stops a
+branch once its region holds at most one root per candidate, and U filters the initial unit
+multiples. They act at different points. Evaluate their effects separately before choosing
+which to put in the new traversal. The three-hour estimate for (17, 17) is still an
+extrapolation. The measured comparison on all 243 existing pieces of (7, 7) is 589 s to 54 s.
+
+1. **Measure S and U where each could matter most.** On (17, 17), compare the old traversal,
+   C alone, S alone, and C with S on the same fields, including field 32. Record when the
+   actual leaf test fires and compare the final verdicts and root-count bounds. On (22, 2)
+   class (2, 11) and (21, 3) class (3, 7), compare C alone with C plus U. The earlier
+   inspection of the stored rows found that the residue of the constant coefficient divided
+   by p is 1 in all 750 and 1,257 rows, respectively. Every twist fixes 1. In both classes
+   e = p, so the only compatible initial residue solves δ^p = 1 and is δ = 1. This predicts
+   one representative per twist out of 2,047 or 2,186. Time the selection itself, and compare
+   the returned leaf lists with the original traversal. For revised cost projections charge
+   separately for initial scaling, cheap zero children, expensive retained or skipped
+   nonzero children, and the filter. Sample a small-q class before extrapolating to D.
+
+2. **Prove the rule the timed code actually uses.** For C the needed conclusion is that a
+   skipped residue contains zero roots of every listed candidate. The scratch lemma computes
+   a coefficient congruence. The proof plan extracts its digit using the base arithmetic
+   modulo p^c, while the prototype evaluates a polynomial in the residue field using η⁻¹.
+   Either prove that these predictors give the same digit under the checker's hypotheses,
+   or time the exact predictor covered by the proof. Start with direct evaluation on the
+   residues. The basis-linear variant can wait for evidence of a remaining bottleneck.
+   [Proof plan](Nov26-proof-plan.md) · [Timed prototype](Nov26-filter-prototype.lean.txt)
+
+   For S, the strict inequalities W₁ < W₂ and W₁ < ec give a plausible proof route.
+   At m ≥ 1, coefficient errors from agreement at V have weight at least V + mj > V.
+   Prove the at-most-one bound for each candidate with a root in the region. At the
+   precision cap use the existing rule, and retain its candidate-identity or full-precision
+   condition when deciding to make a leaf.
+   S3's stronger existence and depth claims can remain conjectural. For U, start with the
+   direct digit test and prove that each omitted initial call returns an empty list at
+   positive fuel. If scanning all residues still dominates, check a cached table against
+   the direct selection, preserving multiplicities and order when claiming list equality.
+
+3. **Use the 289 wild fields of (17, 17) for the first end-to-end kernel comparison.**
+   Include the split-plan proof and time the proved basic filter. If S earns its place in
+   step 1, report its incremental effect. Record kernel CPU, elapsed time, peak memory,
+   generated plan bytes, compiled `.olean` bytes, and the axioms of the resulting class
+   and pair theorems. These measurements answer the user's time and disk question for
+   a whole class. Use them before choosing more pairs or investing in a generator mode
+   per class. Section 13's mixed kernel/native classes remain an option for later work.
+
+The accepted 1,058-pair enumeration remains one indivisible completed milestone. These
+experiments and proofs are proposals. G4–G6 and their completion criteria remain fixed.
+
+## 17. The steps from here, 28 November
+
+Agreed with the user on 28 November, after the review of section 16. Each step ends at a
+decision; nothing after a decision starts without it.
+
+| step | what | gives | effort | computation |
+|---|---|---|---|---|
+| 1 | measure the rules one by one | the time of each of C, S, U on (17, 17), on the two classes with large f and on a sample of (16, 2) class (16, 1); the cost of a rule where it cannot help; the predictor of the proof plan against the one of the prototype | one session | 1 to 2 hours, scratch only |
+| 2 | a design note for the new traversal | definitions, statements, how a class uses it, whether pieces are still needed; then Codex reviews it | one session | none |
+| 3 | the proofs | S (a few hundred lines), C (about 850), U1 (about 100), the links to the class theorems (300 to 400), pieces (400 to 500) only if still needed | 3 to 6 sessions | minutes |
+| 4 | (17, 17) end to end in the kernel | the 289 wild fields; CPU, elapsed time, memory, bytes of plans and of `.olean`, axioms | one session | about 3 hours with C alone |
+| 5 | more pairs, if step 4 is convincing | the seven other small pairs, then single classes | several sessions | days, in the background |
+
+**Decisions.** After step 1: which of C, S, U are worth a proof, and whether the large
+classes of the D pairs deserve a design. After step 3: Codex reviews the new theory before a
+class is built with it. After step 4: the user decides on step 5, which is a long
+computation.
+
+**Not now.** The build of (17, 17) without a filter (four days). (16, 2) class (2, 8) with
+the checker of today (50 hours). A generator mode per class and a format for the data of the
+large D classes.
+
+**Points from the discussion.**
+- The rules are sound for every class, so the plan is one traversal with every proved rule on,
+  not a choice per class. This rests on the cost of a rule being small where it does not help,
+  which is not measured: step 1 times S on a class with e = 2 and U on a class with f = 1. If
+  the cost is not small, a switch per class, set by a rule in the generator.
+- The work is one tree per field, compared with the whole list through the trie: linear in
+  the number of fields (44 ms a field at 765,088 fields, 55 ms at 259,968, 95 ms at 91,995,
+  compiled). A small quadratic term is there, not measured: `listed.getD t` walks t cells.
+- Fields by step, of 1,393,286: in the kernel today 0.9 %; with the eight small pairs 1.8 %;
+  with the large C pairs and the small classes of the D pairs 5.1 %; the other 94.9 % are six
+  classes of the D pairs ((16, 2) class (16, 1) alone 54.9 %), and whether the rules reach them
+  is what the sample of step 1 is for. For those the data is a second obstacle: the kernel
+  cannot read the text that `native_decide` reads.
