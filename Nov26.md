@@ -1,0 +1,758 @@
+# Proposal: a faster way to compute the children of a tree node
+
+26 November 2026. **Status: a proposal for discussion.** Nothing is implemented and nothing
+was measured for it beyond the profile of `nov-19.md`, section 31. The enumeration milestone
+(1,058 pairs) is COMPLETE and is not changed by this note.
+
+The rule of the project stands: G4–G6 and their completion criteria may not be added to,
+split, renamed, weakened or replaced without the user's approval; GPT reviews before
+COMPLETE; the user handles commits.
+
+## 1. Why
+
+The kernel is about 3,000 times slower than compiled code, so 16 pairs are checked by
+`native_decide`. Measured (`nov-19.md`, section 31): computing the children of tree nodes is
+89 % of the kernel's time for a class with f = 1 and 95 % for a class with f = 2. So the
+present algorithm can gain at most 9 to 19 times from cheaper children, and anything beyond
+that needs fewer children.
+
+## 2. What the checker does now (`Enumeration/Checker.lean`, `child`)
+
+A node is an Eisenstein polynomial χ of degree e, of a uniformizer π, with a level m. For
+**every** residue γ, p^f of them, the checker computes the polynomial χ' of the uniformizer
+π + γ π^(m+1):
+
+1. θ = X + γ X^(m+1) modulo χ (`theta`);
+2. the powers 1, θ, …, θ^e, by e general products modulo χ (`powers`, `mul`): about 2 e³
+   multiplications in the base ring;
+3. the monic χ' of degree e with χ'(θ) = 0, by a triangular solve of c + 1 passes, each pass
+   gaining one p-adic digit (`findMinpoly`, `solve`, `passAux`): about (c + 1) e²
+   multiplications; then the check χ'(θ) = 0 (`evalIsZero`);
+4. the lookup of χ' in the trie of the listed polynomials (`lookup`), which rejects most
+   children.
+
+Measured split of a child: for (7, 7) class (7, 1), step 2 is 53 to 56 % and step 3 is 37 %;
+for (6, 3) class (3, 2), step 2 is 24 to 26 % and step 3 is 55 to 57 %.
+
+## 3. The suggested changes
+
+### A. Start the solve from the parent, and stop when the trie has rejected the child
+
+- *Warm start.* χ' is close to χ: θ − X = γ X^(m+1) has valuation (m + 1) / e. Start the
+  solve from the coefficients of χ, so that the residual is already divisible by a power p^v
+  that grows with m. The number of passes that do any work falls from c + 1 to about c − v.
+- *Early exit.* After k passes the solution is final below the p-adic digit k. Interleave the
+  lookup with the passes: descend the trie with the digits that are final, and stop as soon
+  as the trie is empty. A rejected child then costs the powers and the few passes up to the
+  digit that decides.
+- *Soundness.* A lemma that the passes only add multiples of p^k after pass k, so that a
+  rejection on final digits is a rejection of χ'. No new number theory.
+- *Expected gain.* Most of step 3 for rejected children: up to about 1.5 times for f = 1 and
+  2 times for f > 1. **Not measured.**
+
+### B. One big number for a ring element
+
+- A coefficient vector of length e (and for f > 1 its f components) packed into one natural
+  number, products by Kronecker substitution. The kernel multiplies big numbers fast and
+  handles lists slowly; for f = 1 the profile puts the time in the handling of lists.
+- *Soundness.* A model proof for the packed ring, as `packedRes_sound` for the residue field.
+- *Expected gain.* A few times on step 2. **Not measured.** The profile bounds a faster base
+  multiplication alone at 5 to 6 times for f > 1 and 1.2 times for f = 1; packing whole
+  elements is a larger change than that and is not covered by the bound.
+
+### C. Do not try all p^f residues: solve for the ones that survive
+
+- *The claim, from memory, to be checked against the sources* (Monge, "A family of
+  Eisenstein polynomials generating totally ramified extensions, identification of
+  extensions and construction of class fields", 2014; Pauli and Sinclair, "Enumerating
+  extensions of (π)-adic fields with given invariants", 2017). For m ≥ 1, the polynomials χ
+  and χ' agree below a level L(m) given by the ramification polygon of χ, and at that level
+  their difference depends on γ through the residual polynomial of the polygon, which is
+  additive: a sum of terms a_s γ^(p^s). So γ ↦ (deciding digit) is an 𝔽_p-linear map of the
+  residue field.
+- *Use.* The surviving γ are the solutions of A(γ) = d for the few digits d that the trie
+  allows: a coset of the kernel of an f × f system over 𝔽_p. The checker would compute A
+  once for a node and visit only that coset.
+- *Expected gain.* The number of children of a node falls from p^f towards the number of
+  survivors: for (22, 2) class (2, 11), from 2,048; for (21, 3) class (3, 7), from 2,187. The
+  classes with small e and large f took 80 to 96 % of the time of the pairs coded C. It
+  would speed up the native runs as well. **Not measured.**
+- *Soundness.* This needs the claim as a theorem in Lean, about the checker's arithmetic. I
+  do not know a way to get it from a computation at each node alone. This is the expensive
+  part, and the one I am least sure of.
+
+### What I no longer suggest
+
+Sharing work among the children of a node (θ^k = Σ C(k, j) γ^j X^(k + j m), with the powers of
+X reduced once for the node). In chat I said that it saves most of step 2. Counting again: it
+replaces about 2 e³ multiplications for a child by about e³ / 2, a factor of 4 on step 2 at
+best, and it needs e² products for a node first, so it pays only where p^f is much larger
+than e. Change C aims at the same classes and gains far more.
+
+## 4. Constraints
+
+- `Enumeration/Checker.lean` is frozen: a change to it repeats 73 hours of kernel work. A new
+  checker is a new function in a new file, with either its own soundness proof or a proof
+  that its verdict implies `checkTargets … = true`. No statement of the library changes.
+- A new checker must still be usable by `native_decide`, for the pairs that stay there.
+- Build output: about 0.8 KB for a tree node today (`nov-19.md`, section 31). Changes A and B
+  do not reduce the number of nodes; change C would.
+
+## 5. Measurements to make before any proof
+
+1. For a class with f = 1 and one with f > 1: how many of the p^f children of a node the trie
+   rejects, and at which digit.
+2. The valuation v of the residual after a warm start, by level m.
+3. For two or three nodes: whether the deciding digit is an additive function of γ, by
+   computing it for all γ. This tests the claim of change C on real data at no risk.
+4. The kernel's time for one packed product against one product on lists, for e = 7 and
+   e = 17.
+
+## 6. Questions for the reviewer
+
+1. Is the claim of change C right as stated, and for which m and which shapes of ramification
+   polygon? Does it need m ≥ 1 only, or conditions at the breaks?
+2. Is there a way to justify change C at each node by a computation the kernel can check,
+   without formalizing the theory of the ramification polygon?
+3. Is the early exit of change A sound as sketched, given that the passes are triangular
+   modulo p?
+4. What have I missed: other places where the algorithm does more work than the mathematics
+   needs?
+
+## 7. Codex review, 26 November
+
+**Verified in the code and the recorded profile.** Section 2 has the right leading operation
+counts for a nonzero representative. `explore` visits all $q=p^f$ representatives of an
+expanding node, but `child` returns the parent immediately for zero. The node invariant is
+`χ(π) = 0 mod p^c`. For nonzero γ, `findMinpoly` makes exactly `c + 1` passes, then `child`
+checks length, reduced codes and `evalIsZero`. Lookup happens in the recursive call, with
+the **child's** level bound. Section 31 times `findMinpoly` separately from the final check.
+Its 9–19× ceilings apply to eliminating child cost on those four pieces. It gives neither
+rejection depths nor the fraction rejected in the large-$f$ cases.
+
+**A (question 3).** A warm start needs both the parent coefficients and the residual
+`−χ(θ)` in the power basis of $X$. With $V$ the parent's `levelBound`, the residual is
+divisible coefficientwise by at least $p^{⌊V/e⌋}$, since the terms in that basis have
+distinct valuation classes modulo $e$. Starting at precision $v$ therefore needs at most
+$c-v$ passes once that divisibility is certified. The current loop keeps going even when
+the residual is zero. Charge the initial polynomial evaluation against the passes saved.
+
+Early rejection is sound with **two** invariants. Modulo $p$, $X^e=0$ and
+$θ^i=X^i(1+γX^m)^i$ for $m≥1$, so the rows in `passAux` have diagonal one and zeros
+before the pivot. From a residual in $p^k$, each correction lies in $p^k$ and one sweep
+leaves a residual in $p^{k+1}$. Thus the solution is final modulo $p^{k+1}$. After
+certifying $k$ digits, inspect only trie levels $H<\min(ek,V_{\rm child})$, where the bound uses depth $m+1$.
+For example, cap each coefficient valuation at $k$ in the child bound computed from the
+partial solution. This gives a lower bound for every completion. At a compressed leaf, compare only
+that certified prefix. A mismatch farther down can discard a valid region. For a proof by
+implication to the frozen checker, also prove the skipped `child` succeeds for these bases.
+`child_spec` assumes success. Removing all of `findMinpoly` alone would give about 1.49×
+and 2.1× on the measured pieces. Actual savings depend on rejection depths and setup cost.
+
+**B.** Kronecker substitution applies to the convolution. For $M=p^c$ and canonical
+scalar coefficients, a radix greater than $ef(M-1)^2$ suffices for the raw bivariate
+product, with stride at least $2f-1$ between successive $X$-powers. Reduction by $ν$ and $χ$
+needs its own carry bounds or intermediate normalization. Prove decoding commutes with
+these operations and preserves canonical codes at the list interface. `packedRes_sound`
+is a model for that proof at residue precision. A few times on `powers` is plausible but
+unmeasured. Time complete reduced products, including any conversion, at the actual $c$.
+
+**C (question 1, checked against the papers).** Take a totally ramified separable extension
+of degree $e$ over the checker's unramified base, with residue field $k$, exact monic
+Eisenstein polynomial $χ$, and $v_π(π)=1$. Put
+
+$$
+ρ(T)=π^{-e}χ(π(1+T)),\quad h=\min_{j≥1}\{v_π(ρ_j)+mj\},\quad
+H=e+h=ea+i\ (0≤i<e),\quad S_m(T)=\overline{π^{-h}ρ(π^mT)}.
+$$
+
+For every integer $m≥1$, let $χ'$ be the minimal polynomial of **any**
+$β=π+γπ^{m+1}+O(π^{m+2})$. The trie digits agree below $H$. At $H$ the exact rule is
+
+$$
+\overline{(χ_i-χ'_i)/p^a}=η^a S_m(\bar γ),\qquad η=\overline{π^e/p}=\overline{-χ_0/p}.
+$$
+
+Indeed $χ(β)=\sum_{r<e}(χ_r-χ'_r)β^r$, whose nonzero terms have distinct valuations
+modulo $e$. Only index $i$ can contribute at weight $H$. The *change* is linear over
+$𝔽_p$, so the child's digit is affine in $\bar γ$. Away from a slope $-m$ the supporting
+line meets one vertex and $S_m$ is a nonzero scalar times Frobenius to a power, hence
+bijective on $k$. At a segment of slope $-m$ with left abscissa $b$, the additive
+polynomial is $S_m(T)=T^b A(T)=\sum_s a_sT^{p^s}$ for the usual segment residual
+polynomial $A$. It can have a
+nontrivial kernel on $k$. No break restriction is needed for additivity. If $S_m(\bar γ)=0$, the
+first actual difference can occur later. Later digits have no such linearity guarantee.
+The depth-zero scaling by $δ$ is a separate operation. [Monge, Proposition 2 and Lemma 3](https://arxiv.org/pdf/1109.4617#page=5) · [Pauli–Sinclair, §5](https://mat112.uncg.edu/pauli/publications/Pauli-Sinclair_2016_Enumerating.pdf#page=18)
+
+**C (question 2, proposed finite check).** The binomial expansion already in `rowBound`
+offers a proof without a polygon library. For $H=\texttt{levelBound}<ec$, retain the terms
+$d=\binom rjχ_r$, $j≥1$, of weight $e v_p(d)+r+mj=H$, including $χ_e=1$.
+Each contributes $\overline{d/p^v}\,η^{-v}T^j$, $v=v_p(d)$, to the normalized initial
+polynomial. Prove this expansion once for every point of the child region. The parent's
+error modulo $p^c$ disappears at this weight. The kernel can then check the polynomial's
+support for $p$-powers and solve for every allowed digit, including a compressed leaf's
+digit. Decode digit labels in the residue basis for field arithmetic. Check coverage of
+each linear system's solutions, or just evaluate this small
+residue polynomial on all $q$ inputs. Full child construction is needed only for the
+retained residues. Use the existing traversal if the check fails or $H=ec$.
+
+For the allowed next digits $D$ after the common prefix, the number retained is
+$|\ker S_m|$ times the number of digits in $D$ hit by the affine map. Each hit admits a
+whole coset, so all $q$ residues can still pass. Measure those two factors at $q=2048,2187$
+before projecting a speedup. The digit identity excludes roots throughout an omitted
+region, which suits a direct root-count proof. Preserve multiplicities for retained
+residues. `levelsOK` currently counts $q$ tasks per expanded node in a by-child slice.
+Fewer attempted children need not mean fewer stored frontier nodes or proportional file savings.
+
+**What I would try first (question 4).** For large $f$, try the residue-only scan above
+before implementing matrix solves. Time the $q-1$ initial `scalePoly` roots per twist
+separately, since C only prunes below them. For cheaper full children, first specialize
+$e=2$. If $χ=X^2+uX+w$ and $θ=s+tX$, its polynomial is
+$Y^2-(2s-tu)Y+(s^2-stu+t^2w)$ by trace and norm. Cache $X^{m+1}\bmod χ$ across siblings.
+For general $e$, the diagonal-one proof in A also removes `pivotInv`, which calls
+`grBase.inv` by exponentiation for every row. For sparse allowed-digit sets, store just
+the occupied trie edges. Today `Trie.build` filters the list once per possible digit
+and `descend` indexes a linked list. These are proposals for a new checker.
+The existing milestone remains indivisible. Any change to G4–G6 or their completion
+criteria requires explicit user approval.
+
+## 8. Measurements, 26 to 27 November
+
+Two delegated agents, in scratch; nothing in the library was changed and nothing was built.
+The timings are the agents'; I did not run them again.
+
+**[measured] The children of a node.** An instrumented copy of the traversal, which gave the
+checker's leaves on every sampled field. Samples: 8 fields of (17, 17) class (17, 1), 5 of
+(22, 2) class (2, 11), 5 of (21, 3) class (3, 7).
+
+| | (17, 1), q = 17 | (2, 11), q = 2,048 | (3, 7), q = 2,187 |
+|---|---|---|---|
+| Expanding nodes | 675 | 48 | 50 |
+| Nonzero γ tried today | 10,800 | 98,256 | 109,300 |
+| Nonzero γ that survive the lookup | 470 | 15 | 6 |
+| Survivors for a node: mean, largest | 0.70, 16 | 0.31, 1 | 0.12, 2 |
+| Rejected at the first new digit, level H | all 10,330 | all 98,241 | all 109,294 |
+| Nodes where the digit at H is affine in γ | all 675 | all 48 | all 50 |
+| Kernel of the linear part | 1; 17 at one node | 1; 2 at 15 nodes | 1; 3 at one node |
+| What a filter on that digit alone retains | 470 | 15 | 6 |
+| Share of the time in the first level | under 1.5 % | 5.5 % | 3.4 % |
+
+- The claim of change C held at all 773 nodes, for every γ, and the filter on the one digit
+  was exact: it kept the survivors and nothing else. No child was rejected at a later digit.
+- The first level (the q − 1 roots of `scalePoly` for each twist) is not pruned by change C,
+  and is what remains: 2.5 to 36 % of the time of a field of (2, 11), by field.
+
+**[measured] The kernel on the other changes**, three runs each, spread at most 2 to 5 %:
+
+| Change | Measured | Whole child, inferred |
+|---|---|---|
+| Closed form for e = 2 (trace and norm) | 12.0 to 13.1 times faster than `child`, same polynomials; (2, 11) and (14, 2) class (2, 7) | 7 to 8 times for a class with e = 2 |
+| Warm start of the solve | 24 to 36 % of `findMinpoly` saved; 1 to 3 of the 7 passes do no work | 1.1 times for f = 1, 1.2 to 1.25 for f = 2 |
+| Without `pivotInv` | the same results on every item | small |
+| Packed product, e = 7 and e = 17 | 2.2 times faster than the product on lists; the time is in splitting and reducing, not in the multiplication | 1.4 times for f = 1 |
+
+**What follows.**
+
+- Change C is the one that matters. On these samples it leaves 1 child in 20 for (17, 1) and
+  1 in several thousand for the two classes with large f. **[inferred]** For those two the
+  time left is the first level: about 18 and 29 times faster, natively and in the kernel. For
+  (17, 1) the children fall 23 times and the rest of a piece is 11 %, so about 7 times.
+- The closed form for e = 2 is 12 times on a child, but after change C few children are
+  left; it matters only if C is not built.
+- The warm start and the packed product give 1.1 to 1.4 times. They are not worth a new
+  proof now.
+- **[estimated]** With change C alone the eight small pairs coded C would be about a week of
+  kernel CPU instead of two months, and (17, 17) about 14 hours instead of 93. The five large
+  pairs would still be months, unless the first level is made cheaper as well.
+
+**Not done.** Change C is not built or proved; the proof route is the one of section 7
+(the binomial expansion of `rowBound`). The samples are small: 18 fields in three classes.
+
+## 9. Change C as a prototype, 28 November
+
+An unverified prototype of change C (source: `Nov26-filter-prototype.lean.txt`; `keepV1` gives
+the residues whose digit at the level H is in the trie) was run against the checker. The gate
+set by the user: go ahead only if kernel time falls and disk falls too, or at least the new
+lines are few.
+
+**The filter is right on whole classes [measured, compiled].** Three classes, 315,236 children
+at 16,486 expanding nodes: the filter never drops a child that the checker keeps, and the digit
+formula is right at every node.
+
+| class | children today | kept | compiled, today | compiled, filter |
+|---|---|---|---|---|
+| (7, 7) class (7, 1), 49 fields | 6,132 | 918 | 175 ms | 22 ms |
+| (14, 2) class (2, 7), 78 fields | 50,432 | 508 | 12.9 s | 1.7 s |
+| (17, 17) class (17, 1), 289 fields | 258,672 | 15,488 | 72.3 s | 2.7 s |
+
+**Kernel time [measured].**
+- (7, 7), all 243 pieces of the class as they are cut today: 589 s with the checker, 54 s with
+  the filter (10.9 times).
+- (14, 2) class (2, 7), three pieces: 7.9, 8.4, 8.0 s with the checker; 0.69, 0.69, 3.3 s with
+  the filter.
+- (17, 17), re-cut at the budget 16: field 0, four pieces, 2.7 s in all (the first five of its
+  65 pieces today take 36 s; all 65 about 560 s **[inferred]**); field 8, 2.6 s; field 32, the
+  largest tree of the class, 37 pieces, 595 s (573 pieces today, not timed; about 2.4 hours
+  **[inferred]** from 8,703 children).
+- A child with γ = 0 is cheap (about 0.05 s for e = 17); another child costs 1.0 to 1.1 s with
+  or without the filter. The gain is in the children not computed.
+
+**Disk: pieces and plans when the trees are cut again with the filter [measured].** Same
+planner, same budget; the filtered planner visits the kept children only. The unmodified
+planner gives the 243 pieces of (7, 7) and the text of its `Part` files exactly.
+
+| class | fields | budget | pieces | plan text as written to `Part` files |
+|---|---|---|---|---|
+| (7, 7) | all 49 | 40 | 243 → 70 | 32.4 KB → 14.2 KB |
+| (17, 17) | 0 to 9 | 16 | 650 → 40 | 76.1 KB → 5.8 KB |
+| (17, 17) | 32 | 16 | 573 → 37 | not counted |
+
+Every new piece passes the filtered checker compiled, and `planOK` holds for the new plans.
+The size of the `.olean` files was not measured.
+
+**Memory [measured].** A file with pieces of field 32 of (17, 17) peaks at 5.9 GB, with or
+without the filter (5.2 GB for field 0 today; 0.8 GB for field 0 with the filter). Two files
+at a time on this machine, not four.
+
+**[inferred] (17, 17) as a whole with the filter:** 7,902 of the kept children have γ ≠ 0, so
+about 3 hours of kernel CPU instead of 93; about 1,500 pieces instead of 18,340; about 0.3 MB
+of plans instead of 4 MB.
+
+**Lines.** The proof is planned in `Nov26-proof-plan.md`: 1,300 to 1,850 lines written by
+hand, once, next to 10,457 lines of general theory today. No generated proofs.
+
+**Against the gate.** Kernel time: yes, 11 times for (7, 7) and about 30 times for (17, 17).
+Disk: yes for (17, 17) (13 times less plan text on ten fields); 2.3 times for (7, 7), which is
+in the kernel already and stays as it is. Lines: 12 to 18 % more theory.
+
+**The two classes with large f [measured, compiled]; details in `Nov26-prototype.md`.** A
+variant evaluates the residue polynomial on a basis over F_p and extends by additivity
+("V1-lin"; it checks first that the exponents are powers of p, which held at every node).
+With it the filtered traversal accepts every field of both classes, and on ten fields of each
+the digit agrees with the full child for every γ.
+
+| class | fields | compiled, today | compiled, V1-lin |
+|---|---|---|---|
+| (22, 2) class (2, 11) | 750 | 7,854 s | 553 s |
+| (21, 3) class (3, 7) | 1,257 | 10,036 s | 530 s |
+
+Most of what is left there (about 89 % where measured) is the first level, which change C
+does not touch. With the variant that evaluates all q residues the gain is smaller (about 7
+and 12 times, inferred from one slice of each class). No expanding node had V = e c, so the
+fallback never ran. In the three classes with f > 1 the filter keeps a few children that
+their own lookup then rejects (216, 40 and 12).
+
+**Not done.** The re-cut of all 289 fields of (17, 17). Kernel times for the two classes with
+large f. Nothing is proved beyond the ring lemma of `Nov26-DigitLemma.lean.txt`; the proof
+plan covers the variant that evaluates all q residues, not V1-lin, whose additivity is not
+described by `Base.Model`.
+
+## 10. What change C makes more expensive, 28 November
+
+Nothing measured became more expensive as a whole: kernel and compiled times both fall.
+
+**Slightly worse [measured].**
+- A piece where the filter removes nothing: the first-level piece of field 14 of (7, 7) takes
+  0.72 s in the kernel instead of 0.65 s.
+- A piece of the new cut can be longer than the longest piece today: 3.78 s against 3.60 s on
+  (7, 7), at the same budget.
+
+**No better [measured].**
+- Memory: a file with pieces of field 32 of (17, 17) peaks at 5.9 GB with the filter; without
+  it the samples gave 5.2 to 6.65 GB.
+- A child that is computed costs the same (1.0 to 1.1 s for e = 17, γ ≠ 0).
+
+**New costs that the timings do not show.**
+- The proof: 1,300 to 1,850 lines by hand, and a review of new theory.
+- A second traversal with its own soundness proof next to `Checker.lean`, which is frozen, and
+  one more mode in the generators.
+- The build of the new theory files: not measured (the ring lemma, 375 lines, checks in 2.9 s).
+
+**Against leaving (17, 17) as it is.** Today its trees are 72 s of compiled code, under 2 GB,
+in one range file. In the kernel with the filter: about 3 hours **[inferred]**, 5.9 GB, about
+1,500 pieces **[inferred]**. The filter lowers the price of the kernel; it does not remove it.
+
+**Not measured.** The size of the `.olean` files; the time outside the kernel for the new
+plans (negligible on (7, 7): 54.1 s in all, 54 s of it in the kernel).
+
+## 11. Which of the 16 native pairs could move to the kernel: an estimate, 28 November
+
+**[estimated throughout; nothing was run for this section.]** Method: kernel seconds =
+compiled seconds of the trees (`nov-19.md` sections 28 to 30) × the ratio of kernel to
+compiled time, ÷ the gain of the filter.
+
+- The ratio, measured on classes that are in the kernel: 3,560 for (8, 2) class (8, 1); 4,490
+  for (13, 13) class (13, 1); 4,635 for (17, 17) class (17, 1) (from the sample); 2,690 for
+  (14, 2) class (2, 7); 2,266 and 2,600 for (12, 3) classes (6, 2) and (3, 4). Used here:
+  4,300 to 4,700 for f = 1 and e from 12 to 18; 5,000 to 5,500 for e ≥ 19 (extrapolated);
+  2,500 to 2,600 for f > 1; 3,000 for f = 2 and e ≥ 8 (a guess).
+- The gain, measured compiled: 8 for (7, 7); 27 for (17, 17); 7.4 for (14, 2) class (2, 7);
+  about 7 (14 with V1-lin) for (22, 2) class (2, 11); about 12 (19 with V1-lin) for (21, 3)
+  class (3, 7). **The gain is at most q = p^f, the number of residues tried at a node**: at
+  most 2 for p = 2, f = 1, at most 3 for p = 3, f = 1. For values of q not measured (4, 8, 9,
+  16, 25, 27, 32, 49, …) the gain is interpolated.
+
+| pair | classes: compiled s today | kernel today | kernel with filter | limit |
+|---|---|---|---|---|
+| (17, 17) | (17, 1) 72 | 93 h (sampled) | 3 h | |
+| (19, 19) | (19, 1) 167 | 220 h | 8 h | memory above 6 GB likely |
+| (14, 7) | (14, 1) 23; (7, 2) 91 | 90 h | 10 h | |
+| (15, 3) | (15, 1) 17.4; (3, 5) 86 | 85 h | 17 h | (15, 1) has q = 3 |
+| (15, 5) | (15, 1) 26.6; (5, 3) 149 | 140 h | 19 h | |
+| (23, 23) | (23, 1) 625 | 950 h | 30 h | memory may not fit in 15 GB |
+| (12, 2) | (12, 1) 28; (6, 2) 4.1; (4, 3) 37; (2, 6) 3.8 | 65 h | 33 h | (12, 1) has q = 2 |
+| (18, 2) | (18, 1) 36; (6, 3) 47; (2, 9) 314 | 310 h | 70 h | (18, 1), and the first level of (2, 9) |
+| the 8 small pairs | 1,727 | 1,950 h | 190 h | |
+| (22, 11) | (22, 1) 845; (11, 2) 4,231 | 4,700 h | 370 h | |
+| (21, 7) | (21, 1) 761; (7, 3) 5,088 | 4,700 h | 440 h | |
+| (20, 5) | (20, 1) 906; (10, 2) 1,711; (5, 4) 4,739 | 6,100 h | 780 h | |
+| (22, 2) | (22, 1) 334; (2, 11) 7,854 | 6,100 h | 700 to 1,100 h | (22, 1) has q = 2; first level of (2, 11) |
+| (21, 3) | (21, 1) 611; (3, 7) 10,036 | 8,100 h | 800 to 1,000 h | (21, 1) has q = 3; first level of (3, 7) |
+| the 5 large C pairs | 37,116 | 30,000 h | 3,100 to 3,700 h | |
+| (18, 3) | 17,633 | 18,000 h | over 4,800 h | section 12 |
+| (20, 2) | 30,512 | 31,000 h | over 11,000 h | section 12 |
+| (16, 2) | 47,589 | 54,000 h | over 24,000 h | section 12 |
+
+**Reading.**
+- The eight small pairs: about 190 kernel hours with the filter, 2.6 times the kernel library
+  of today (73 h); with two jobs at a time for the memory, about four days on this machine.
+- The five large C pairs: 370 to 1,100 hours each. Not on this machine.
+- The three D pairs: years. Their cost is in classes with f = 1 and p = 2 or 3.
+- With all eight small pairs moved, 8 native pairs are left, and they hold 99 % of the fields
+  checked natively: the small pairs have 12,504 of 1,380,468. `fullTable_complete` would still
+  rest on `native_decide`.
+
+**Weak points.** The gains for q not measured; the ratio for e ≥ 19; the memory for e = 19 and
+23 (one data point: 5.9 GB at e = 17); the gains were measured compiled, and in the kernel
+only on (7, 7), on three pieces of (14, 2) and on three fields of (17, 17). A pair may be off
+by a factor of two either way.
+
+## 12. The D pairs class by class: partial results, 28 November
+
+**[estimated; nothing was run.]** Same method as section 11.
+
+| pair | class | fields | q | compiled s | kernel today | kernel with filter |
+|---|---|---|---|---|---|---|
+| (16, 2) | (16, 1) | 765,088 | 2 | 34,760 | 43,000 h | over 21,000 h |
+| | (8, 2) | 116,692 | 4 | 11,976 | 10,000 h | 3,300 to 5,000 h |
+| | (4, 4) | 8,188 | 16 | 784 | 550 h | 90 to 140 h |
+| | (2, 8) | 142 | 256 | 69 | 50 h | 5 to 7 h |
+| (20, 2) | (20, 1) | 259,968 | 2 | 13,870 | 19,000 h | over 9,600 h |
+| | (4, 5) | 52,032 | 32 | 14,890 | 10,300 h | 1,300 to 2,100 h |
+| | (10, 2) | 2,110 | 4 | 190 | 160 h | 50 to 80 h |
+| | (2, 10) | 430 | 1,024 | 1,562 | 1,100 h | 80 to 160 h |
+| (18, 3) | (18, 1) | 91,995 | 3 | 7,524 | 9,800 h | over 3,300 h |
+| | (9, 2) | 36,849 | 9 | 8,598 | 7,200 h | 1,400 to 2,400 h |
+| | (6, 3) | 1,283 | 27 | 443 | 310 h | 40 to 60 h |
+| | (3, 6) | 517 | 729 | 1,068 | 770 h | 40 to 65 h |
+
+**Within reach, one class at a time:** (16, 2) classes (2, 8) and (4, 4); (20, 2) classes
+(10, 2) and (2, 10); (18, 3) classes (6, 3) and (3, 6). Together 12,670 fields, about 300 to
+500 kernel hours with the filter. The other six classes hold 1,322,624 of the 1,335,294 fields
+of the D pairs and stay native.
+
+**The cheapest partial result:** (16, 2) class (2, 8), 142 fields: about 50 kernel hours with
+the checker of today, so with no new proof; 5 to 7 hours with the filter.
+
+**What a partial result takes.**
+1. No new theory to state it or to use it. A class has its own theorems `sound` and
+   `complete` (for example `Enumeration.Q2E2F8.complete`), and the row of a pair takes the
+   Boolean facts of each class (`isCompleteClass_rel irred conjOK_conjs classOK_listed bound`,
+   `isCompleteClass_tot … classOK_listed trieOK_listed check`), however they were proved
+   **[read in `EnumerationNative/Pairs/Q2.lean`]**. So a pair can have some classes checked by
+   the kernel and others by `native_decide`. The unramified and tame classes of the native
+   pairs use no `native_decide` already.
+2. The generators: today every wild class of a native pair is native. `gen_pairs.py` needs a
+   mode per class, and a decision on where a class checked by the kernel lives when its pair
+   is in `EnumerationNative`.
+3. For the classes that need the filter: the proof of change C with its version for pieces,
+   and for f > 1 the step from the filtered checker to `ClassBound` (`Nov26-proof-plan.md`,
+   item 6).
+4. The computation of the table above. The memory of kernel pieces for large q is not
+   measured; (14, 2) class (2, 7), q = 128, needed pieces cut by children.
+5. What is gained: for that class, theorems with the three standard axioms only, and fewer
+   axioms of `native_decide` under the pair (for (16, 2) class (2, 8): 2 fewer of 229). The
+   pair and `fullTable_complete` still rest on `native_decide` through the other classes.
+
+**Not counted.** For e = 2 the closed form of the child (section 8, 12 times on a child) would
+help the classes (2, 8) and (2, 10) further; it needs a proof of its own.
+
+**All the classes of the D pairs [read in `EnumerationNative/Pairs/Q2.lean`, `Q3.lean`].** The
+unramified and tame classes are checked by the kernel today.
+
+| pair | class | fields | checked today by |
+|---|---|---|---|
+| (16, 2): 890,111 | (1, 16) | 1 | kernel (unramified) |
+| | (2, 8) | 142 | `native_decide` |
+| | (4, 4) | 8,188 | `native_decide` |
+| | (8, 2) | 116,692 | `native_decide` |
+| | (16, 1) | 765,088 | `native_decide` |
+| (20, 2): 314,543 | (1, 20) | 1 | kernel (unramified) |
+| | (5, 4) | 2 | kernel (tame) |
+| | (2, 10) | 430 | `native_decide` |
+| | (10, 2) | 2,110 | `native_decide` |
+| | (4, 5) | 52,032 | `native_decide` |
+| | (20, 1) | 259,968 | `native_decide` |
+| (18, 3): 130,647 | (1, 18) | 1 | kernel (unramified) |
+| | (2, 9) | 2 | kernel (tame) |
+| | (3, 6) | 517 | `native_decide` |
+| | (6, 3) | 1,283 | `native_decide` |
+| | (9, 2) | 36,849 | `native_decide` |
+| | (18, 1) | 91,995 | `native_decide` |
+
+## 13. The idea of partial classes, 28 November
+
+**The idea.** A pair need not move to the kernel as a whole. The unit that is checked is the
+class (e, f) of a pair (n, p), n = e f. Each wild class has its own list, its own trees and its
+own theorems, so any single class can be checked by the kernel while the other classes of the
+pair stay with `native_decide`. This gives results for the pairs that will never fit as a
+whole (the D pairs, the large C pairs): "the LMFDB's list of the extensions of ℚ_p with this e
+and this f is complete", on the three standard axioms.
+
+**What the statement is.** Nothing new: the theorems `sound` and `complete` that every class
+has today (for example `Enumeration.Q2E2F8.complete` for (16, 2) class (2, 8)). Today they
+rest on `native_decide` for the 16 native pairs; for a class moved to the kernel they would
+not. The statement about the pair, and `fullTable_complete`, keep their axioms of
+`native_decide` until every class of the pair is moved.
+
+**Why no new theory is needed.** The row of a pair is built from the Boolean facts of its
+classes, one class at a time (section 12, point 1), and does not ask how they were proved.
+
+**What has to be decided or built.**
+1. A mode per class in `gen_pairs.py` (today a native pair has all its wild classes native),
+   and the place of a kernel class of a native pair: in `Enumeration` (the library that has
+   the three standard axioms only) with the pair in `EnumerationNative`, or all in
+   `EnumerationNative`. One interface for both, not a patch per pair.
+2. How the result is reported: a table by class, with its axioms, next to the table by pair.
+3. Whether a partial pair counts for anything in the milestone. As the contract stands it does
+   not: G4–G6 are about the pairs and are not changed by this.
+
+**Candidates [estimated, method of section 11].** The D pairs are in section 12: six classes
+within reach, 12,670 fields, 300 to 500 kernel hours with the filter; the cheapest is (16, 2)
+class (2, 8), about 50 hours with the checker of today. For the large C pairs:
+
+| pair | class | compiled s | kernel today | kernel with filter |
+|---|---|---|---|---|
+| (22, 11) | (22, 1) | 845 | 1,170 h | 80 h |
+| | (11, 2) | 4,231 | 3,500 h | 290 h |
+| (21, 7) | (21, 1) | 761 | 1,060 h | 130 h |
+| | (7, 3) | 5,088 | 3,700 h | 310 h |
+| (20, 5) | (20, 1) | 906 | 1,260 h | 315 h |
+| | (10, 2) | 1,711 | 1,430 h | 180 h |
+| | (5, 4) | 4,739 | 3,400 h | 285 h |
+| (22, 2) | (22, 1) | 334 | 460 h | 310 h |
+| | (2, 11) | 7,854 | 5,700 h | 400 to 770 h |
+| (21, 3) | (21, 1) | 611 | 850 h | 425 h |
+| | (3, 7) | 10,036 | 7,250 h | 380 to 600 h |
+
+Within reach there, with the filter: (22, 11) class (22, 1), (21, 7) class (21, 1), perhaps
+(20, 5) class (10, 2).
+
+**A finer cut, not examined.** Inside a class, the fields of one discriminant exponent. It
+would need a count of the extensions by discriminant (Krasner's formula) in place of the mass
+of the whole class, which the library does not have as far as I know.
+
+## 14. Would other invariants of local fields make this much faster? A brainstorm, 28 November
+
+**[brainstorm; nothing run, nothing proved. One fact read in the code.]**
+
+**The fact [read].** A branch of a tree stops when `T.maxD < m + 1` (`Checker.lean`, `explore`),
+and `maxD` bounds the *different exponents* D of the listed polynomials below the trie node. So
+every branch that survives is followed to the depth D. For (17, 17), field 0 (`x^17 + 17`,
+D = 33), the plan has nodes at m = 1, …, 32.
+
+**1. The ramification polygon: the largest slope in place of D. The one that would matter.**
+Two roots β ≠ β' of ψ have v(β' − β) at most (largest slope of the ramification polygon of ψ)
++ 1: for a larger distance the linear term of ψ(x + β) is alone of least valuation. Beyond that
+level a ball holds at most one root of ψ, which is all the leaf rule needs. The largest slope
+is read from the valuations of the coefficients, like `rowBound`. D is the *sum* of the
+distances to the other roots; the largest slope is their *maximum*.
+- (17, 17): the distances are D / 16, about 2, so depth 3 instead of 33. The trees with
+  automorphisms (field 32: 16 branches of 32 costly children) would shrink about ten times on
+  top of the filter.
+- p = 2, e = 16: D up to 79, the largest distance at most about 17: three to five times
+  fewer levels.
+- Proof: the same tools as change C (the Taylor expansion with Hasse derivatives, valuations
+  that are distinct modulo e). A few hundred lines, and the trie stores the slope in place
+  of D.
+
+**2. The first level as a power equation.** The first level tries the q − 1 unit multiples
+δ π. The lowest digit of the scaled polynomial is the old one times a power of δ, so the δ that
+survive solve δ^k = a in the residue field. This is the filter of change C for the level 0,
+and it is the 89 % that is left in the classes with large f.
+
+**3. Polygon and residual polynomials as invariants that separate fields.** Little to gain
+now: with the filter the trie already rejects the other polynomials at almost no cost. It
+would pay only for fields that need no tree at all (alone with their invariants in the list,
+and no automorphism possible by the polygon); how many there are is not known, and in the
+large classes with p = 2 probably few.
+
+**4. A normal form (Monge's reduced Eisenstein polynomials).** If "two reduced polynomials
+give the same field exactly when …" were a theorem, a field would cost a few minimal
+polynomials instead of a tree, and a class like (16, 2) class (16, 1) might come down from
+tens of thousands of hours to hundreds. This is the only item here that could reach the D
+pairs, and it is a large formalization (the whole reduction theory), not a lemma.
+
+**5. Galois invariants** (Galois group, Artin slopes): no help; they are harder to verify than
+what the trees verify.
+
+**6. Counts by invariant** (Krasner's formula by discriminant; counts by ramification
+polygon): no speed, but they would allow the finer partial results of section 13.
+
+**Not an invariant, but of the same size as item 1:** a child from its parent by a first-order
+update instead of a new minimal polynomial (about e² products instead of 2e³).
+
+**Reading.** Items 1 and 2 are extensions of change C and would each give several times more;
+together with C they might bring the eight small pairs to tens of hours and some classes of the
+large C pairs within reach. None of 1, 2, 3 reaches the large classes of the D pairs; only a
+normal form (item 4) could.
+
+## 15. Two further changes, written out: S (stop at the largest slope) and U (the first level by its first digit), 28 November
+
+**Status: ideas, for review. Nothing run, nothing proved.** Tags: **[read]** read in
+`Enumeration/Checker.lean` or `Enumeration/Tree.lean`; **[by hand]** worked out on paper here;
+**[inferred]**, **[expected]** not checked. Both changes would live in the new traversal of
+change C (`Checker.lean` stays frozen). Notation of section 7: a node is `(π', χ, m)`, `π'` a
+uniformizer of the field of the tree, `χ` its polynomial modulo `p^c`; its *region* is
+`{β : v(β − π') ≥ m + 1}` (`rootsNear`, **[read]**); `t(i, j) = e·v_p(C(i, j) χ_i) + (i − j) +
+(m + 1) j` are the terms of `rowBound`, and `V = min(e c, min t(i, j))` is `levelBound`.
+
+### Change S: a leaf as soon as m is above the largest slope of the ramification polygon
+
+**Today [read].** `explore` makes a leaf when `T.maxD < m + 1 && (T.isOnly self || e * c ≤ V)`.
+`maxD` bounds the different exponents `D_ψ = v(ψ'(β))` of the polynomials `ψ` of `T`. The
+reason: `D_ψ` is the sum of `v(β − β')` over the other roots `β'`, so two roots of `ψ` are at
+distance at most `D_ψ`, and a region of depth `m ≥ D_ψ` holds at most one. Every branch that
+survives is therefore followed to the depth `D`, even when `T` is `{self}` long before.
+Example: (17, 17), field 0, `x^17 + 17`, `D = 33`: the plan has nodes at m = 1, …, 32.
+
+**The change.** At the node compute, in the loop of `levelBound`, two minima instead of one:
+`W₁ = min_i t(i, 1)` and `W₂ = min_{j ≥ 2, i} t(i, j)`. New rule for a leaf:
+
+    (W₁ < W₂ && W₁ < e * c  ||  T.maxD < m + 1)  &&  (T.isOnly self || e * c ≤ V)
+
+The old test stays as an alternative, so the new rule is never later than the old one.
+
+**Claim S1 [by hand].** If `ψ` is monic Eisenstein of degree `e` and, for the terms of `ψ` at
+the depth `m`, `W₁(ψ) < W₂(ψ)` and `W₁(ψ) < e c`, then `ψ` has at most one root in a region of
+depth `m`. Proof: let `β ≠ β'` be two roots in the region, `s = v(β' − β) ≥ m + 1`. Then
+`0 = ψ(β') = ∑_{j ≥ 1} ψ^{[j]}(β) (β' − β)^j` (Hasse derivatives; `v(β) = 1`). The term `j = 1`
+has valuation exactly `W₁ + (s − m − 1)`: the valuations `e·v_p(i ψ_i) + i − 1` are distinct
+modulo `e`, and `W₁ < e c` makes the least of them exact. A term `j ≥ 2` has valuation at least
+`W₂ + j (s − m − 1)`, which is larger. So the sum is not zero.
+
+**Claim S2 [by hand]: the test on χ is enough.** If `W₁(χ) < W₂(χ)` and `W₁(χ) < e c`, then
+`V = W₁(χ)`, and every `ψ` that passes `agrees` against `χ` at `V` (so every `ψ` of `T`) has
+`W₁(ψ) = V < W₂(ψ)`. Proof: `ψ_i = χ_i + p^{a_i} u_i` with `a_i = ⌈(V − i) / e⌉`. A term of `ψ`
+either is at least the term of `χ`, or comes from `p^{a_i} u_i` and is at least `V + m j`; for
+`j ≥ 2` both are above `V`. For `j = 1` and the index `i₁` where `χ` attains `V`, the part
+`p^{a} u` has larger valuation than `i₁ χ_{i₁}`, so the term of `ψ` is `V` as well; the other
+`i` give more than `V`. So S1 applies to every `ψ` of `T`, and a leaf counts each at most
+once, as today. No new data: the trie and its `D` are unchanged.
+
+**What it means.** `W₁ < W₂` at the depth `m` says: `m` is larger than every slope of the
+ramification polygon of `χ` (the Newton polygon of `χ(π' x + π') / π'^e`), whose largest slope
+is `λ = max_{j ≥ 2} (w₁ − w_j) / (j − 1)`, `w_j = min_i (e·v_p(C(i, j) χ_i) + i)`, `w₁ = D + 1`.
+So the depth of a branch becomes `⌊λ⌋ + 1` in place of `D`. Since the sum of the distances
+`v(β − β') − 1` is `D − e + 1`, always `⌊λ⌋ + 1 ≤ D − e + 2`.
+
+**Claim S3 [expected; not needed for soundness].** At the first node with `m > λ`, every
+Eisenstein polynomial that agrees with `χ` below the level `V = D + 1 + m` has exactly one
+root in the region (Newton polygon of `ψ(x + π')`: one segment of slope at least `m + 1`, then
+slopes at most `λ + 1`). So `T` is then the set of the listed polynomials of this field, and
+for a list without repetition `T = {self}`: the leaf is made at once, and no node deeper than
+`⌊λ⌋ + 1` is ever visited. If `T` is larger there, the list is wrong and the check fails, as
+it should.
+
+**Sizes [by hand], for the fields of the largest D.**
+
+| class | D | largest slope λ | depth today | depth with S |
+|---|---|---|---|---|
+| (17, 1), p = 17 | 33 | 17/16 | 33 | 2 |
+| (22, 1), p = 11 | 43 | 2.2 | 43 | 3 |
+| (21, 1), p = 7 | 41 | 3.5 | 41 | 4 |
+| (20, 1), p = 5 | 39 | 5 | 39 | 6 |
+| (21, 1), p = 3 | 41 | 10.5 | 41 | 11 |
+| (16, 1), p = 2, `x^16 − 2` | 79 | 16 | 79 | 17 |
+| (22, 1), p = 2 | 43 | 22 | 43 | 23 |
+| e = 3, p = 3 | 5 | 1.5 | 5 | 2 |
+| e = 2, p = 2 | 3 | 2 | 3 | 3 |
+
+**[inferred]** With change C a tree is its branches times its depth, so S divides what is left
+by about `D / (λ + 1)`: ten times and more for large p (the heavy trees of (17, 17), with 16
+branches of 32 costly children, would have 16 branches of one), two to five times for p = 2,
+nothing for e = 2. (17, 17) might go from about 3 hours to under half an hour. The classes
+(16, 1), (20, 1), (18, 1) of the D pairs gain about 4 times, not enough.
+
+**Proof [expected].** A few hundred lines, with what exists: the Taylor expansion with Hasse
+derivatives (`le_addVal_aeval_of_close`), the valuations distinct modulo e (`addVal_aeval_eq`),
+`levelBound_le_term`, and for S2 `eqMod_of_le` and `vp_eq_of_dvd`. In `explore'_sound` the new
+leaf is one more case of the leaf that exists.
+
+**Risks.** The exactness of the term `j = 1` when `vp` is capped at `c` (the condition
+`W₁ < e c` is meant to cover it; to be checked against `Base.Model`). The plans and the fuel of
+the pieces assume the depths of today; they only get smaller.
+
+### Change U: the first level by its first digit
+
+**Today [read].** `rootLeaves` tries every nonzero residue `δ` (`Bs.reps.tail`, q − 1 values):
+it builds the polynomial of `δ π` (`scalePoly`: coefficients `φ_i δ^(e − i)`, each power by
+repeated multiplication), then `explore … 1`, which computes `levelBound` and the `lookup`.
+For f > 1, `checkTarget` does this for each of the f twists. Most `δ` end at an empty lookup.
+After change C this is most of what is left in the classes with large f (about 89 % where
+measured, section 9).
+
+**The fact [read + by hand].** At m = 1, `V ≥ e + 1`, so the lookup always follows the digit of
+the level `e`: the digit at `p¹` of the constant coefficient, which for `δ π` is the digit of
+`φ₀ δ^e`. In the residue field this is `d₀(φ) · δ̄^e`. (The levels below `e` hold zeros.)
+
+**U1: test that digit first.** Compute `Bs.digit (φ₀ · δ^e) 1` only; skip `δ` when the trie has
+nothing under that digit at the level `e` (the `allowedDigits` of change C, at the node reached
+by `e` zeros; when a leaf comes earlier, the digit of its polynomial). For the `δ` that are
+kept, go on as today.
+- Soundness can be a statement about code only: for a skipped `δ` the old `explore` returns
+  `some []`, because `descend` reaches `empty` (or `confirm` fails on the leaf, by `digit_eq`).
+  So the new `rootLeaves` *equals* the old one, and `rootLeaves_sound` is used as it is.
+  **[expected]** About a hundred lines, all about tries. Unlike for change C, implying the old
+  verdict is true here.
+- Gain: `scalePoly`, `levelBound` and the lookup are saved for the skipped `δ`; the product
+  `φ₀ · δ^e` is still computed q − 1 times. Small when e is small (for e = 2 `scalePoly` is three
+  products), so U1 alone does not remove the 89 %.
+
+**U2: a table of the e-th powers of the residues, once per class.** Data `powTable`: for each
+residue `a`, the list of the `δ` with `δ̄^e = a`. A Boolean check, run once per class like
+`trieOK`, says that every `δ` of `Bs.reps.tail` stands in the row of its e-th power. Then for
+a field and a twist: for each allowed digit `d` of the level `e`, take the row of `d / d₀(φ)`.
+The work is proportional to the number of allowed digits (often one) instead of q − 1.
+- For e a power of p the map `δ ↦ δ^e` is a bijection of the residues: one `δ` for each
+  allowed digit. In general at most `gcd(e', q − 1)`, `e'` the part of e prime to p.
+- Soundness needs: the digit at `p¹` of a product is the product of the residues (does
+  `Base.Model` give this? `digit_eq` and `Setting.semB` are what I know of), a division in the
+  residue field, and the table check. No Frobenius is needed: the table replaces it.
+- **[inferred]** The first level becomes negligible: up to nine times more for the classes
+  with large f on top of change C with V1-lin ((22, 2) class (2, 11): 553 s compiled → about
+  60 s; (21, 3) class (3, 7): 530 s → about 60 s). For f = 1 the first level is p − 1 values
+  and matters only after change S.
+
+**Risk.** If the listed polynomials have many different digits at the level `e`, many `δ` pass
+and U gains little. The lists seen so far have one ((17, 17): constant coefficient 17).
+
+### Before any proof: one measurement for both
+
+A compiled, instrumented traversal, as was done for change C: per class, the number of nodes
+with `W₁ < W₂` that are not yet leaves today (what S removes), the depth reached with S, a
+check that `T` is `{self}` at the first such node (claim S3), and at the first level the
+number of `δ` that pass the digit test. Classes: (7, 7), (17, 17), (14, 2) class (2, 7),
+(22, 2) class (2, 11), (21, 3) class (3, 7), and samples of (16, 2) class (16, 1).
+
+### Questions for the reviewer
+
+1. Are S1 and S2 right as stated? Is the strict inequality `W₁ < W₂` the right condition, and
+   is `W₁ < e c` enough for the exactness of the linear term?
+2. Is the test on `χ` at the node better than storing `⌊λ⌋ + 1` in the leaves of the trie in
+   place of `D`?
+3. Is S3 true, so that with S no tree is deeper than `⌊λ⌋ + 1`?
+4. For U1, is equality with the old `rootLeaves` the right route? For U2, is a table checked
+   by a Boolean acceptable, like the trie?
+5. Do S and U together change the order of work? My reading: C, S and U are one new traversal
+   with one soundness proof, and S may be worth more than C for the classes with f = 1.

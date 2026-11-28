@@ -1572,3 +1572,69 @@ extensions of degree n of ℚ_p inside a separable closure, each exactly once.
 
 **Status.** READY FOR REVIEW: the whole table is implemented and checked. Not COMPLETE: the
 reviewer (GPT) has not reviewed it. Everything since `040e840` is uncommitted.
+
+## 31. Two measurements for moving pairs to the kernel: 26 November
+
+Asked by the user: experiments on improving the methods, with cheaper agents. Two
+measurements, each by a delegated agent working in scratch; nothing in the library was
+changed and nothing was built. I checked the sizes of the first table myself; the timings of
+the second are the agent's.
+
+**[measured] What the build output of `Enumeration` is** (1.77 GB):
+
+| Kind | Size | Grows with |
+|---|---|---|
+| `.olean` | 730 MB | the trees |
+| `.setup.json` (Lake's list of imported files) | 757 MB | the number of files that import Mathlib: 6.4 MB for each of 172 files |
+| `.c` | 227 MB | the plans |
+| `.ilean` | 54 MB | the trees |
+
+- For the 16 classes in pieces whose nodes were counted: 603 bytes of `.olean` and 192 bytes
+  of `.c` for a node (166 to 1,220 and 36 to 383 by class), against 11 bytes of source; 10.6
+  KB of `.olean` for a piece.
+- One small class, (6, 2) class (2, 3), compiled in three variants: a plan costs about 4.2 KB
+  of `.olean`, its bookkeeping 1.5 KB, a piece 1.2 KB. The `.c` comes from the plans alone.
+- Read in Lake's source, not tested: the `.c` file and `.setup.json` are written for every
+  file; no option of `lakefile.toml` turns them off.
+- So the 8 pairs coded B are about 0.7 GB of output that grows with the trees. **[estimated]**
+  In this format the eight small pairs coded C would be about 15 GB, the five large ones about
+  300 GB, the three coded D about 800 GB (nodes scaled by the native CPU time).
+
+**[measured] Where the kernel's time goes**, on four real pieces (`cutOK`), 2 or 3 runs each,
+within 2 %:
+
+| Class | Piece | Whole | Children | Bounds | Lookup | Rest |
+|---|---|---|---|---|---|---|
+| (7, 7) class (7, 1) | depth 2 to 7 | 3.30 s | 89 % | 4 % | 3 % | 3 % |
+| | depth 7 to 12 | 3.33 s | 89 % | 4 % | 3 % | 4 % |
+| (6, 3) class (3, 2) | depth 1 to 3 | 3.79 s | 95 % | 2 % | 2 % | 2 % |
+| | depth 3 to 4 | 2.70 s | 95 % | 2 % | 3 % | 1 % |
+
+- Inside a child: for (7, 7), `powers` 53 to 56 %, `findMinpoly` 37 %; for (6, 3) class
+  (3, 2), `powers` 24 to 26 %, `findMinpoly` 55 to 57 %.
+- The cost of a child does not grow with depth.
+- One multiplication in the base costs the kernel 15 µs for (7, 7) and 430 µs for (6, 3)
+  class (3, 2).
+- **[inferred]** If children cost nothing: 9 times faster for f = 1, 19 times for f > 1; no
+  change of the arithmetic can give more. Children as data that the kernel verifies save only
+  `findMinpoly`, since the verification needs the powers: 1.5 to 2 times. A faster base
+  multiplication: up to 5 or 6 times for f > 1, about 1.2 times for f = 1, where the time is
+  in the handling of lists.
+
+**[checked]** In the 23 classes with f > 1 of the native library, 1,694 of 228,168
+polynomials (1 %) have all their coefficients in ℤ_p. So nothing is gained from the fact that
+the trees of the conjugates coincide for such a polynomial.
+
+**What follows.** With the present algorithm the kernel can gain a factor of a few, at most
+9 to 19. That is enough for the eight small pairs coded C and not for the others; I had
+guessed 10 to 100 before the measurement, which was too much. Nothing is started.
+
+**[measured] A kernel sample of (17, 17) class (17, 1)**, 26 November
+(`tree_size.py 17 17 1 --sample 3 --budget 16`): 289 fields, 263,296 nodes (per field: least
+288, median 441, largest 8,703); every tree gives the LMFDB's automorphism count. Three
+fields, 9,432 nodes in 657 pieces, in the kernel: 11,952 s, so 1.27 s for a node, and 6.65 GB
+at the peak for the one file of the sample. Estimate for the class: 18,340 pieces, 4 MB of
+plans, 92.7 hours of kernel time. The time is as expected (3 to 4 CPU-days); the memory is
+twice what a file of pieces of the pairs coded B needed (2.5 to 2.9 GB), so two jobs may not
+fit in 15 GB. Not started: the move of (17, 17) waits for the user's choice.
+

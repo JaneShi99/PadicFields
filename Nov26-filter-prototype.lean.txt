@@ -1,0 +1,418 @@
+import Enumeration.Checker
+
+/-!
+# PROTOTYPE (unverified): the traversal of `explore` with a filter on the first new digit
+
+At an expanding node (polynomial `χ`, depth `m`, `H = levelBound … m … χ < e * c`), the digit of
+level `H` of the child for `γ` is predicted without computing the child, and the child is computed
+(with the frozen `child`) only if the trie allows that digit. Nothing here is proved.
+
+* V1: `digitV1`: the residue polynomial `S(T) = ∑ ū η^(-v) T^j` over the terms
+  `d = C(r, j) χ_r` (`1 ≤ j ≤ r ≤ e`, `χ_e = 1`) of weight `e v_p(d) + r + m j = H`, `ū` the
+  residue of `d / p^v`, `η` the residue of `-χ_0 / p`; the child's digit is
+  `digit_H(χ) - η^a S(γ̄)`, `H = e a + i`, in the residue field.
+* V2: `digitV2`: the full children for `γ = 0` and for the `f` basis residues, extended by
+  `𝔽_p`-linearity.
+-/
+
+namespace Enumeration.Proto
+open Enumeration
+
+variable {σ : Type}
+
+/-- The residue field `𝔽_p[t] / (ν̄)`, on lists of `f` coefficients, highest first. For `f = 1`
+take `nuR = [0]`. -/
+structure Res where
+  p : Nat
+  f : Nat
+  R : Ops (List Nat)
+
+def mkRes (p : Nat) (nuR : List Nat) : Res :=
+  { p := p, f := nuR.length, R := (natOps p).ext (nuR.map (· % p)) }
+
+def Res.inv (Rs : Res) (a : List Nat) : List Nat := npow Rs.R a (Rs.p ^ Rs.f - 2)
+
+/-- The `f` base-`p` digits of `n`, highest first. -/
+def numToList (p : Nat) : Nat → Nat → List Nat → List Nat
+  | 0, _, acc => acc
+  | k + 1, n, acc => numToList p k (n / p) (n % p :: acc)
+
+def listToNum (p : Nat) (l : List Nat) : Nat := l.foldl (fun a x => a * p + x) 0
+
+/-- The residue of `x / p ^ k` (the digit number `k`), as an element of the residue field. -/
+def resDigit (Bs : Base σ) (Rs : Res) (x : σ) (k : Nat) : List Nat :=
+  numToList Rs.p Rs.f (Bs.digit x k) []
+
+/-- The terms `(j, ū η^(-v))` of weight `H` from the coefficient `a = χ_r` (row `C(r, ·)` from
+`j` on). -/
+def sTermsRow (Bs : Base σ) (Rs : Res) (e m H r : Nat) (a : σ) (etaInv : List Nat) :
+    Nat → List Nat → List (Nat × List Nat) → List (Nat × List Nat)
+  | _, [], acc => acc
+  | j, b :: bs, acc =>
+    let d := Bs.ops.nsmul b a
+    let v := Bs.vp d
+    sTermsRow Bs Rs e m H r a etaInv (j + 1) bs
+      (if e * v + r + m * j == H then
+        (j, Rs.R.mul (resDigit Bs Rs d v) (npow Rs.R etaInv v)) :: acc
+      else acc)
+
+def sTermsAux (Bs : Base σ) (Rs : Res) (e m H : Nat) (etaInv : List Nat) :
+    Nat → List σ → List (List Nat) → List (Nat × List Nat) → List (Nat × List Nat)
+  | _, [], _, acc => acc
+  | _, _ :: _, [], acc => acc
+  | r, a :: as, row :: rows, acc =>
+    sTermsAux Bs Rs e m H etaInv (r + 1) as rows (sTermsRow Bs Rs e m H r a etaInv 1 row.tail acc)
+
+/-- `η = residue of -χ_0 / p`. -/
+def eta (Bs : Base σ) (Rs : Res) (chi : List σ) : List Nat :=
+  Rs.R.sub Rs.R.zero (resDigit Bs Rs (chi.headD Bs.ops.zero) 1)
+
+/-- The residue polynomial `S`, as its terms `(j, s_j)`. -/
+def sTerms (Bs : Base σ) (Rs : Res) (e m H : Nat) (rows : List (List Nat)) (chi : List σ) :
+    List (Nat × List Nat) :=
+  sTermsAux Bs Rs e m H (Rs.inv (eta Bs Rs chi)) 0 (chi ++ [Bs.ops.one]) rows []
+
+def evalS (Rs : Res) (terms : List (Nat × List Nat)) (g : List Nat) : List Nat :=
+  terms.foldl (fun acc t => Rs.R.add acc (Rs.R.mul t.2 (npow Rs.R g t.1))) Rs.R.zero
+
+/-- V1: the predicted digit of level `H` of the child for `γ`, from `parent = digit_H(χ)` and
+`etaA = η ^ a` and the terms of `S`. -/
+def digitV1 (Bs : Base σ) (Rs : Res) (parent etaA : List Nat) (terms : List (Nat × List Nat))
+    (gamma : σ) : Nat :=
+  listToNum Rs.p (Rs.R.sub parent (Rs.R.mul etaA (evalS Rs terms (resDigit Bs Rs gamma 0))))
+
+def isPPowB (p : Nat) : Nat → Nat → Bool
+  | 0, _ => false
+  | fuel + 1, j => j == 1 || (j % p == 0 && isPPowB p fuel (j / p))
+
+/-- Is the digit `d` at level `H` allowed below the part `T` of the trie found by the parent? -/
+def allowed (Bs : Base σ) (e H : Nat) (T : Trie σ) (d : Nat) : Bool :=
+  match T with
+  | .node _ cs => !(cs.getD d .empty).isEmpty
+  | .leaf _ _ poly => digit Bs e poly H == d
+  | .empty => false
+
+/-- The digits allowed at level `H` below `T`, listed once for the node. -/
+def allowedList (Bs : Base σ) (e H : Nat) (T : Trie σ) : List Nat :=
+  match T with
+  | .node _ cs => ((List.range cs.length).zip cs).filterMap fun x => if x.2.isEmpty then none else some x.1
+  | .leaf _ _ poly => [digit Bs e poly H]
+  | .empty => []
+
+/-- `[1, p, p^2, …]` up to `p^(n-1)`. -/
+def pPowsOK (p : Nat) (terms : List (Nat × List Nat)) : Bool :=
+  terms.all fun t => isPPowB p 64 t.1
+
+/-- `w_k = η^a S(t^k)`, `k = 0 … f-1`. -/
+def linWs (Rs : Res) (etaA : List Nat) (terms : List (Nat × List Nat)) : List (Nat × List Nat) :=
+  (List.range Rs.f).map fun k =>
+    (k, Rs.R.mul etaA (evalS Rs terms (numToList Rs.p Rs.f (Rs.p ^ k) [])))
+
+/-- The digit `parent - ∑ g_k w_k`, `γ̄ = ∑ g_k t^k`. -/
+def digitLin (Bs : Base σ) (Rs : Res) (parent : List Nat) (ws : List (Nat × List Nat))
+    (gamma : σ) : Nat :=
+  let g := Bs.digit gamma 0
+  let lin := ws.foldl (fun acc kw =>
+    let gk := g / Rs.p ^ kw.1 % Rs.p
+    if gk == 0 then acc else Rs.R.add acc (kw.2.map (gk * ·))) Rs.R.zero
+  listToNum Rs.p (Rs.R.sub parent lin)
+
+/-- V1 (as asked: `S` evaluated on all `q` residues): which representatives to expand. -/
+def keepV1 (Bs : Base σ) (Rs : Res) (e m V : Nat) (rows : List (List Nat)) (chi : List σ)
+    (T : Trie σ) : List σ :=
+  let terms := sTerms Bs Rs e m V rows chi
+  let parent := resDigit Bs Rs (chi.getD (V % e) Bs.ops.zero) (V / e)
+  let etaA := npow Rs.R (eta Bs Rs chi) (V / e)
+  let D := allowedList Bs e V T
+  Bs.reps.filter fun gamma => D.contains (digitV1 Bs Rs parent etaA terms gamma)
+
+/-- V1-lin: if every exponent of `S` is a power of `p`, `S` is `𝔽_p`-linear; evaluate it on the
+basis `t^k` only and extend (vector additions mod `p` for each residue). Otherwise as `keepV1`. -/
+def keepV1lin (Bs : Base σ) (Rs : Res) (e m V : Nat) (rows : List (List Nat)) (chi : List σ)
+    (T : Trie σ) : List σ :=
+  let terms := sTerms Bs Rs e m V rows chi
+  let parent := resDigit Bs Rs (chi.getD (V % e) Bs.ops.zero) (V / e)
+  let etaA := npow Rs.R (eta Bs Rs chi) (V / e)
+  let D := allowedList Bs e V T
+  if pPowsOK Rs.p terms then
+    let ws := linWs Rs etaA terms
+    Bs.reps.filter fun gamma => D.contains (digitLin Bs Rs parent ws gamma)
+  else
+    Bs.reps.filter fun gamma => D.contains (digitV1 Bs Rs parent etaA terms gamma)
+
+/-- The traversal `explore`, with the filter V1 where `V < e * c`. -/
+def exploreF (Bs : Base σ) (Rs : Res) (lin : Bool) (c e : Nat) (rows : List (List Nat))
+    (trie : Trie σ) (self : Nat) : Nat → Nat → List σ → Option (List Nat)
+  | 0, _, _ => none
+  | fuel + 1, m, chi =>
+    let V := levelBound Bs c e m rows chi
+    let T := trie.lookup Bs c e V chi
+    if T.isEmpty then some []
+    else if T.maxD < m + 1 && (T.isOnly self || e * c ≤ V) then some (T.indices (e * c + 1))
+    else
+      collect (fun gamma =>
+        match child Bs c e chi m gamma with
+        | none => none
+        | some chi' => exploreF Bs Rs lin c e rows trie self fuel (m + 1) chi')
+        (if V < e * c then
+          (if lin then keepV1lin Bs Rs e m V rows chi T else keepV1 Bs Rs e m V rows chi T)
+        else Bs.reps)
+
+def rootLeavesF (Bs : Base σ) (Rs : Res) (lin : Bool) (c e fuel : Nat) (trie : Trie σ) (self : Nat)
+    (phi : List σ) : Option (List Nat) :=
+  collect (fun delta =>
+    exploreF Bs Rs lin c e (pascalRows e [1]) trie self fuel 1 (scalePoly Bs.ops e delta 0 phi))
+    Bs.reps.tail
+
+def checkTargetF (Bs : Base σ) (Rs : Res) (lin : Bool) (c e fuel : Nat) (twists : List (σ → σ))
+    (trie : Trie σ) (listed : List (List σ)) (w t : Nat) : Bool :=
+  match collect (fun tw => rootLeavesF Bs Rs lin c e fuel trie t ((listed.getD t []).map tw)) twists with
+  | none => false
+  | some l => l.all (· == t) && l.length == w
+
+def leavesF (Bs : Base σ) (Rs : Res) (lin : Bool) (c e fuel : Nat) (twists : List (σ → σ))
+    (trie : Trie σ) (listed : List (List σ)) (t : Nat) : Option (List Nat) :=
+  collect (fun tw => rootLeavesF Bs Rs lin c e fuel trie t ((listed.getD t []).map tw)) twists
+
+def leavesOld (Bs : Base σ) (c e fuel : Nat) (twists : List (σ → σ))
+    (trie : Trie σ) (listed : List (List σ)) (t : Nat) : Option (List Nat) :=
+  collect (fun tw => rootLeaves Bs c e fuel trie t ((listed.getD t []).map tw)) twists
+
+/-! ### V2 and the instrumented traversal (validation only) -/
+
+/-- The basis residues `t ^ k` (numbers `p ^ k`) among the representatives, with `k`. -/
+def basisReps (Bs : Base σ) (Rs : Res) : List (Nat × σ) :=
+  (List.range Rs.f).filterMap fun k =>
+    (Bs.reps.find? fun g => Bs.digit g 0 == Rs.p ^ k).map (k, ·)
+
+/-- V2: the digit at `H` of the child for `γ`, from the true digits `dk` (as residue lists) of the
+children for the basis `t ^ k`: `parent - ∑ g_k (parent - dk)`. -/
+def digitV2 (Bs : Base σ) (Rs : Res) (parent : List Nat) (basis : List (Nat × List Nat))
+    (gamma : σ) : Nat :=
+  let g := Bs.digit gamma 0
+  let lin := basis.foldl (fun acc b =>
+    let gk := g / Rs.p ^ b.1 % Rs.p
+    Rs.R.add acc ((Rs.R.sub parent b.2).map (fun x => gk * x % Rs.p))) Rs.R.zero
+  listToNum Rs.p (Rs.R.sub parent lin)
+
+structure Stats where
+  nodes : Nat := 0          -- expanding nodes
+  nodesEC : Nat := 0        -- expanding nodes with V ≥ e c (formula not applied)
+  gammas : Nat := 0         -- representatives tried at nodes with V < e c
+  v1bad : Nat := 0          -- V1 digit ≠ true digit
+  v2bad : Nat := 0          -- V2 digit ≠ true digit
+  linBad : Nat := 0         -- V1-lin digit ≠ true digit (nodes with p-power support only)
+  v1badNodes : Nat := 0
+  unsound : Nat := 0        -- filtered out, but the child's lookup is not empty
+  loose : Nat := 0          -- kept, but the child's lookup is empty
+  kept : Nat := 0           -- kept by the filter (including γ = 0)
+  keptNZ : Nat := 0
+  childFail : Nat := 0      -- `child` returned none
+  vcLow : Nat := 0          -- child's level bound ≤ H
+  nonP : Nat := 0           -- nodes where S has a term whose exponent j is not a power of p
+  deriving Repr
+
+def isPPow (p : Nat) : Nat → Nat → Bool
+  | 0, _ => false
+  | fuel + 1, j => j == 1 || (j % p == 0 && isPPow p fuel (j / p))
+
+/-- The instrumented traversal: the old `explore` (all children), checking V1, V2 and the filter
+at every expanding node with `V < e * c`. -/
+partial def exploreI (Bs : Base σ) (Rs : Res) (c e : Nat) (rows : List (List Nat)) (trie : Trie σ)
+    (self : Nat) (st : IO.Ref Stats) : Nat → Nat → List σ → IO (Option (List Nat))
+  | 0, _, _ => pure none
+  | fuel + 1, m, chi => do
+    let V := levelBound Bs c e m rows chi
+    let T := trie.lookup Bs c e V chi
+    if T.isEmpty then return some []
+    else if T.maxD < m + 1 && (T.isOnly self || e * c ≤ V) then return some (T.indices (e * c + 1))
+    else
+      let kids := Bs.reps.map fun g => (g, child Bs c e chi m g)
+      if V < e * c then
+        let terms := sTerms Bs Rs e m V rows chi
+        let parent := resDigit Bs Rs (chi.getD (V % e) Bs.ops.zero) (V / e)
+        let etaA := npow Rs.R (eta Bs Rs chi) (V / e)
+        let basis := (basisReps Bs Rs).map fun (k, g) =>
+          match child Bs c e chi m g with
+          | some ch => (k, resDigit Bs Rs (ch.getD (V % e) Bs.ops.zero) (V / e))
+          | none => (k, [])
+        let mut s ← st.get
+        s := { s with nodes := s.nodes + 1 }
+        if !pPowsOK Rs.p terms then s := { s with nonP := s.nonP + 1 }
+        let mut bad := false
+        for (g, ch?) in kids do
+          s := { s with gammas := s.gammas + 1 }
+          let d1 := digitV1 Bs Rs parent etaA terms g
+          let d2 := digitV2 Bs Rs parent basis g
+          let dl := if pPowsOK Rs.p terms then digitLin Bs Rs parent (linWs Rs etaA terms) g else d1
+          let keep := allowed Bs e V T d1
+          if keep then
+            s := { s with kept := s.kept + 1 }
+            if !Bs.ops.isZero g then s := { s with keptNZ := s.keptNZ + 1 }
+          match ch? with
+          | none => s := { s with childFail := s.childFail + 1 }
+          | some ch =>
+            let dt := digit Bs e ch V
+            if d1 != dt then
+              s := { s with v1bad := s.v1bad + 1 }
+              bad := true
+            if d2 != dt then s := { s with v2bad := s.v2bad + 1 }
+            if dl != dt then s := { s with linBad := s.linBad + 1 }
+            let Vc := levelBound Bs c e (m + 1) rows ch
+            if Vc ≤ V then s := { s with vcLow := s.vcLow + 1 }
+            let empty := (trie.lookup Bs c e Vc ch).isEmpty
+            if !keep && !empty then s := { s with unsound := s.unsound + 1 }
+            if keep && empty then s := { s with loose := s.loose + 1 }
+        if bad then s := { s with v1badNodes := s.v1badNodes + 1 }
+        st.set s
+      else
+        st.modify fun s => { s with nodes := s.nodes + 1, nodesEC := s.nodesEC + 1 }
+      let mut acc : List Nat := []
+      let mut ok := true
+      for (_, ch?) in kids do
+        match ch? with
+        | none => ok := false
+        | some ch =>
+          match ← exploreI Bs Rs c e rows trie self st fuel (m + 1) ch with
+          | none => ok := false
+          | some l => acc := acc ++ l
+      return if ok then some acc else none
+
+def leavesI (Bs : Base σ) (Rs : Res) (c e fuel : Nat) (twists : List (σ → σ))
+    (trie : Trie σ) (listed : List (List σ)) (t : Nat) (st : IO.Ref Stats) :
+    IO (Option (List Nat)) := do
+  let mut acc : List Nat := []
+  let mut ok := true
+  for tw in twists do
+    for delta in Bs.reps.tail do
+      match ← exploreI Bs Rs c e (pascalRows e [1]) trie t st fuel 1
+          (scalePoly Bs.ops e delta 0 ((listed.getD t []).map tw)) with
+      | none => ok := false
+      | some l => acc := acc ++ l
+  return if ok then some acc else none
+
+/-! ### Drivers -/
+
+/-- Time the prototype on the fields `ts`; report failures. -/
+def runF (name : String) (Bs : Base σ) (Rs : Res) (lin : Bool) (c e fuel : Nat) (twists : List (σ → σ))
+    (trie : Trie σ) (listed : List (List σ)) (ws : List Nat) (ts : List Nat) : IO Unit := do
+  let t0 ← IO.monoMsNow
+  let mut bad : List Nat := []
+  for t in ts do
+    let ok ← IO.lazyPure fun _ => checkTargetF Bs Rs lin c e fuel twists trie listed (ws.getD t 0) t
+    if !ok then bad := t :: bad
+  let t1 ← IO.monoMsNow
+  IO.println s!"PROTO lin={lin} {name} fields={ts.length} failures={bad.reverse} ms={t1 - t0}"
+
+def runOld (name : String) (Bs : Base σ) (c e fuel : Nat) (twists : List (σ → σ))
+    (trie : Trie σ) (listed : List (List σ)) (ws : List Nat) (ts : List Nat) : IO Unit := do
+  let t0 ← IO.monoMsNow
+  let ok ← IO.lazyPure fun _ => checkTargets Bs c e fuel twists trie listed 0 ws
+  let t1 ← IO.monoMsNow
+  IO.println s!"OLD {name} fields={ts.length} checkTargets={ok} ms={t1 - t0}"
+
+/-- Compare the leaf lists of old and new on the fields `ts`. -/
+def compareLeaves (name : String) (Bs : Base σ) (Rs : Res) (lin : Bool) (c e fuel : Nat) (twists : List (σ → σ))
+    (trie : Trie σ) (listed : List (List σ)) (ts : List Nat) : IO Unit := do
+  let mut same := 0
+  let mut diff : List Nat := []
+  let mut tOld := 0
+  let mut tNew := 0
+  for t in ts do
+    let a ← IO.monoMsNow
+    let lo ← IO.lazyPure fun _ => leavesOld Bs c e fuel twists trie listed t
+    let b ← IO.monoMsNow
+    let ln ← IO.lazyPure fun _ => leavesF Bs Rs lin c e fuel twists trie listed t
+    let c' ← IO.monoMsNow
+    tOld := tOld + (b - a)
+    tNew := tNew + (c' - b)
+    if lo == ln && lo.isSome then same := same + 1 else diff := t :: diff
+  IO.println s!"LEAVES {name} fields={ts.length} same={same} diff={diff.reverse} oldms={tOld} newms={tNew}"
+
+/-- The instrumented check on the fields `ts`. -/
+def validate (name : String) (Bs : Base σ) (Rs : Res) (lin : Bool) (c e fuel : Nat) (twists : List (σ → σ))
+    (trie : Trie σ) (listed : List (List σ)) (ws : List Nat) (ts : List Nat) : IO Unit := do
+  let st ← IO.mkRef ({} : Stats)
+  let t0 ← IO.monoMsNow
+  let mut badLeaves : List Nat := []
+  for t in ts do
+    let l ← leavesI Bs Rs c e fuel twists trie listed t st
+    let ln ← IO.lazyPure fun _ => leavesF Bs Rs lin c e fuel twists trie listed t
+    let okOld := match l with
+      | some l => l.all (· == t) && l.length == ws.getD t 0
+      | none => false
+    if !(okOld && l == ln) then badLeaves := t :: badLeaves
+  let t1 ← IO.monoMsNow
+  IO.println s!"VALID {name} fields={ts.length} badLeaves={badLeaves.reverse} ms={t1 - t0}"
+  IO.println s!"  {repr (← st.get)}"
+
+end Enumeration.Proto
+
+/-! ## Kernel-side pieces (used in the kernel timing files, appended after the module above) -/
+
+namespace Enumeration.Proto
+open Enumeration
+
+variable {σ : Type}
+
+/-- `exploreTop` with the filter V1 at expanding nodes with `V < e * c`. -/
+def exploreTopF (Bs : Base σ) (Rs : Res) (lin : Bool) (c e : Nat) (rows : List (List Nat)) (trie : Trie σ)
+    (self : Nat) : Nat → Nat → List σ → Option (Nat × List (Nat × List σ))
+  | 0, m, chi =>
+    match stopAt Bs c e rows trie self m chi with
+    | some l => stopCount self l
+    | none => some (0, [(m, chi)])
+  | d + 1, m, chi =>
+    let V := levelBound Bs c e m rows chi
+    let T := trie.lookup Bs c e V chi
+    if T.isEmpty then some (0, [])
+    else if T.maxD < m + 1 && (T.isOnly self || e * c ≤ V) then
+      stopCount self (T.indices (e * c + 1))
+    else
+      collect2 (fun gamma =>
+        match child Bs c e chi m gamma with
+        | none => none
+        | some chi' => exploreTopF Bs Rs lin c e rows trie self d (m + 1) chi')
+        (if V < e * c then
+          (if lin then keepV1lin Bs Rs e m V rows chi T else keepV1 Bs Rs e m V rows chi T)
+        else Bs.reps)
+
+/-- One representative passes the filter V1 at the node. -/
+def keepOne (Bs : Base σ) (Rs : Res) (c e m : Nat) (rows : List (List Nat)) (trie : Trie σ)
+    (chi : List σ) (gamma : σ) : Bool :=
+  let V := levelBound Bs c e m rows chi
+  if e * c ≤ V then true
+  else
+    let T := trie.lookup Bs c e V chi
+    allowed Bs e V T (digitV1 Bs Rs (resDigit Bs Rs (chi.getD (V % e) Bs.ops.zero) (V / e))
+      (npow Rs.R (eta Bs Rs chi) (V / e)) (sTerms Bs Rs e m V rows chi) gamma)
+
+def childTopF (Bs : Base σ) (Rs : Res) (lin : Bool) (c e : Nat) (rows : List (List Nat)) (trie : Trie σ)
+    (self d : Nat) (x : (Nat × List σ) × σ) : Option (Nat × List (Nat × List σ)) :=
+  match stopAt Bs c e rows trie self x.1.1 x.1.2 with
+  | some _ => none
+  | none =>
+    if keepOne Bs Rs c e x.1.1 rows trie x.1.2 x.2 then
+      match child Bs c e x.1.2 x.1.1 x.2 with
+      | none => none
+      | some chi' => exploreTopF Bs Rs lin c e rows trie self d (x.1.1 + 1) chi'
+    else some (0, [])
+
+section
+variable [BEq σ]
+
+def levelOKF (Bs : Base σ) (Rs : Res) (lin : Bool) (c e : Nat) (rows : List (List Nat)) (trie : Trie σ)
+    (self : Nat) (nodes : List (Nat × List σ)) (L : Level σ) (s : Nat) : Bool :=
+  if L.byChild then
+    sliceOK (childTopF Bs Rs lin c e rows trie self (L.d - 1)) (childTasks Bs nodes) L.next L.slices s
+  else sliceOK (fun n => exploreTopF Bs Rs lin c e rows trie self L.d n.1 n.2) nodes L.next L.slices s
+
+def pieceOKF (Bs : Base σ) (Rs : Res) (lin : Bool) (c e : Nat) (rows : List (List Nat)) (trie : Trie σ)
+    (self : Nat) : List (Nat × List σ) → List (Level σ) → Nat → Bool
+  | _, [], _ => true
+  | nodes, L :: Ls, i =>
+    if i < L.slices.length then levelOKF Bs Rs lin c e rows trie self nodes L i
+    else pieceOKF Bs Rs lin c e rows trie self L.next Ls (i - L.slices.length)
+end
+
+end Enumeration.Proto
