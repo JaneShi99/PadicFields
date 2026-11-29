@@ -15,17 +15,49 @@ trees are cut (`Enumeration/TraversalCut.lean`), the files of the parts have one
 (`checkTargetsBy_of_cut`). The cuts are found by running `Enumeration/TraversalPlan.lean` as
 compiled code (`run_cuts`); Lean trusts none of it.
 
-The rules are named as on the command line: `s` is rule S alone (`Rules.sOnly`). Each name
-comes with the proof that the rules are sound (`SOUND`), used in the statement file.
+With `--roots R` as well, a root of a tree counts as the `R`-th part of a child. A field with
+residue degree `f` has `(q - 1) f` roots, `q = p ^ f`, and with rule C few children; the roots
+are then most of the work, and a field without children can still be too much for one
+computation. Without `--roots` only the children are counted.
+
+With `--trie-parts N` the trie of the class is written in parts of at most `N` polynomials
+(`trie_parts`). The check `trieOK` of the trie is one computation, and for a class of some
+thousand fields it takes more memory than the fields do. `Check.lean` then has one computation
+`triePart k` for each part (`Trie.partOK`, `Enumeration/TrieParts.lean`), and the statement file
+puts them together to `trieOK_listed` (`trieOK_of_parts`, `Enumeration/TriePartsSpec.lean`).
+
+The rules are named as on the command line (`RULES`): `s` is rule S alone (`Rules.sOnly`), `sc`
+the rules S and C (`Rules.sc`, `Enumeration/RuleC.lean`). Each name comes with the modules of
+its code and of the proof that the rules are sound, and with that proof, which the statement
+file uses.
 """
 import os
+import re
 
-from split import tree, wrap_words, long_list_option, long_term_option, run_lean
+from split import tree, wrap_words, long_list_option, long_term_option, run_lean, trie_lines
 
-# rules on the command line -> the value of `Rules` (applied to the base) and what it is called
-RULES = {"s": ("Rules.sOnly", "rule S")}
-# rules -> the proof of `Rules.Sound`, as a format of the base, `p`, `c`, `e`
-SOUND = {"s": "Rules.sOnly_sound (%s) %d %d %d trie listed"}
+# The rules, as named on the command line. `name`: the function that gives the value of `Rules`;
+# `value`: that value; `called`: what the rules are called in the texts; `code`: the modules that
+# `Check.lean` imports for them besides the traversal; `proof`: the modules that the statement
+# file imports for `sound`; `sound`: the proof of `Rules.Sound`. `value` and `sound` are formats
+# of the base, `p`, `c` and `e`.
+RULES = {
+    "s": dict(name="Rules.sOnly", value="Rules.sOnly (%(base)s)", called="rule S", code=[], proof=[],
+              sound="Rules.sOnly_sound (%(base)s) %(p)d %(c)d %(e)d trie listed"),
+    "sc": dict(name="Rules.sc", value="Rules.sc (%(base)s) %(c)d %(e)d", called="the rules S and C",
+               code=["Enumeration.RuleC"], proof=["Enumeration.RuleCSound"],
+               sound="Rules.sc_sound (fun _ hj => classOK_polyOK classOK_listed hj) trieOK_listed"),
+}
+
+
+def rules_value(rules, base, c, e):
+    """The value of `Rules` of the rules named `rules`, as a Lean term."""
+    return RULES[rules]["value"] % dict(base=base, c=c, e=e)
+
+
+def rules_sound(rules, base, p, c, e):
+    """The proof that the rules named `rules` are sound, as a Lean term of the statement file."""
+    return RULES[rules]["sound"] % dict(base=base, p=p, c=c, e=e)
 
 
 def groups(n, limit, cuts=None):
@@ -60,7 +92,7 @@ def long_data(data, n):
     end = next(k for k in range(i, len(out)) if out[k] == "]")
     words = sum(len(l.split()) for l in out[i:end + 1])
     trie = next((k for k in range(end, len(out)) if out[k].startswith("set_option maxRecDepth")), None)
-    if n > 2000 and trie is not None:
+    if n > 2000 and trie is not None and not any(l.startswith("def trieP0 ") for l in out):
         out[trie:trie] = ["set_option maxHeartbeats 0 in"]
     out[start:start] = ["-- The compiler's recursion follows the size of the list."] + (
         ["set_option maxHeartbeats 0 in"] if n > 2000 else []) + [
@@ -72,13 +104,82 @@ def long_data(data, n):
     return out
 
 
-def run_cuts(imports, data, base, c, e, fuel, rules, twists, budget):
+def trie_parts(sigma, polys, dig, Ds, levels, limit, base, c, e):
+    """The trie of a class in parts of at most `limit` polynomials (`--trie-parts`).
+
+    The arguments are those of `trie_def` in split.py, the limit, and the base and the numbers
+    `c`, `e` of the class. A node that holds more than `limit` polynomials stays in `trie`, and
+    each of its children that holds at most `limit` is a part. Returns `(data, static, proof)`:
+    the lines that define the parts `trieP0`, … and `trie`; the theorems `triePart k`, each the
+    check of a part by one computation of the kernel (`Trie.partOK`); and the theorem
+    `trieOK_listed` of the statement file, which puts them together (`trieOK_of_parts`). Lean
+    trusts nothing of this: the term of `Trie.Parts` is checked like any proof."""
+    n = len(polys)
+    if n <= limit:
+        raise SystemExit("--trie-parts %d: the class has only %d fields" % (limit, n))
+    ty = "Trie " + ("(%s)" % sigma if " " in sigma else sigma)
+    parts = []  # (the polynomials, the depth bound, the path, the bound of the node above)
+
+    def walk(group, H, path, D):
+        """The children of the node of the polynomials `group`, which have the digits `path`
+        (the last one first) below the level `H`; `D` is the bound of the node. Returns the
+        children as Lean text and the term of `Trie.Parts` for them."""
+        assert H < levels, "two listed polynomials have the same digits"
+        kids = [[i for i in group if dig[i][H] == d] for d in range(max(dig[i][H] for i in group) + 1)]
+        items, proof = [], []
+        for d, kid in enumerate(kids):
+            if not kid:
+                items.append(".empty")
+                proof.append(".empty")
+            elif len(kid) <= limit:
+                items.append("trieP%d" % len(parts))
+                proof.append(".part triePart%d" % len(parts))
+                parts.append((kid, levels - H, [d] + path, D))
+            else:
+                below = max(Ds[i] for i in kid)
+                its, prf = walk(kid, H + 1, [d] + path, below)
+                items.append(".node %d [%s]" % (below, its))
+                proof.append(".node (by decide) (%s)" % prf)
+        term = ".nil"
+        for step in reversed(proof):
+            term = "%s %s" % (step, term if term == ".nil" else "(%s)" % term)
+        return ", ".join(items), term
+
+    top = max(Ds)
+    items, proof = walk(list(range(n)), 0, [], top)
+    data, static = [], []
+    for k, (kid, f, path, D) in enumerate(parts):
+        assert kid == list(range(kid[0], kid[0] + len(kid)))
+        lines = trie_lines(polys, dig, Ds, levels, group=kid, H=len(path))
+        words = sum(len(l.split()) for l in lines)
+        which = "polynomial %d" % kid[0] if len(kid) == 1 else "polynomials %d to %d" % (kid[0], kid[-1])
+        data += (["set_option maxRecDepth %d in" % (4 * words)] if 4 * words > 1024 else []) + [
+            "/-- A part of `trie`: the listed %s. -/" % which,
+            "def trieP%d : %s :=" % (k, ty)] + lines + [""]
+        static += ["theorem triePart%d :" % k] + wrap_words(
+            "    Trie.partOK (%s) %d %d listed %d %d [%s] %d %d trieP%d = true := by"
+            % (base, c, e, D, f, ", ".join(map(str, path)), kid[0], len(kid), k),
+            indent="      ") + ["  decide +kernel"]
+    data += ["/-- A trie of `listed`, written out in the parts `trieP0`, …: each leaf gives the index, the",
+             "different exponent and the coefficients of a listed polynomial; each node gives a bound for",
+             "the different exponents below it. -/",
+             "def trie : %s :=" % ty] + wrap_words("  .node %d [%s]" % (top, items), indent="    ")
+    proof = ["/-- `trie` is a trie of `listed`: the checks of its %d parts, put together. -/" % len(parts),
+             "theorem trieOK_listed : trieOK (%s) %d %d listed trie = true :=" % (base, c, e),
+             "  trieOK_of_parts (n := %d) (by decide +kernel)" % n] + wrap_words(
+        "    (%s)" % proof, indent="      ") + [""]
+    return data, static, proof
+
+
+def run_cuts(imports, data, base, c, e, fuel, rules, twists, budget, roots=None):
     """Run `printCuts` on a class: the fields whose trees compute more than `budget` children,
     each with its number of pieces and its cut as a Lean term. `data` is the Lean text that
-    defines `listed` and `trie`; `imports` are the modules it needs."""
-    out, err = run_lean(["Enumeration.TraversalPlan"] + list(imports), data,
-                        "printCuts (%s) %d %d %d (%s (%s)) %s trie listed %d" % (
-                            base, c, e, fuel, RULES[rules][0], base, twists, budget))
+    defines `listed` and `trie`; `imports` are the modules it needs. With `roots`, a root counts
+    as the `roots`-th part of a child."""
+    cost = "%d" % budget if not roots else "%d (kid := %d) (root := 1)" % (budget * roots, roots)
+    out, err = run_lean(["Enumeration.TraversalPlan"] + RULES[rules]["code"] + list(imports), data,
+                        "printCuts (%s) %d %d %d (%s) %s trie listed %s" % (
+                            base, c, e, fuel, rules_value(rules, base, c, e), twists, cost))
     cuts, seen = {}, 0
     for line in out.splitlines():
         if line.startswith("CUT "):
@@ -95,20 +196,26 @@ def run_cuts(imports, data, base, c, e, fuel, rules, twists, budget):
 def write_checks(folder, name, heading, source, cmd, data, static, base, c, e, fuel, twists, sigma,
                  n, rules, limit, imports=(), env="only `Enumeration.Traversal`",
                  checked="`classOK_listed` is the static check, `trieOK_listed` says that `trie` "
-                         "is a trie of `listed`", cuts=None):
+                         "is a trie of `listed`", cuts=None, trie_in_parts=False):
     """Write `Check.lean` and the files `Part k.lean` of the class `name` to `folder`.
 
     `source` are the lines saying where the data come from; `data` the lines defining `listed`,
     `ws` and `trie`; `static` the lines of the static checks (`classOK_listed`,
     `trieOK_listed`, …), which the caller knows; `twists` the Lean term for the list of twists
     (`[id]` for residue degree 1). `imports` are the modules that `Check.lean` imports besides
-    `Enumeration.Traversal`, `env` says in words what it imports and `checked` what the static
-    checks say (the defaults are those of residue degree 1). `cuts` are the fields checked in
-    pieces (`run_cuts`); `Check.lean` then imports `Enumeration.TraversalCut` and defines `cutOK`
-    and `cutFits`. Part files left by an earlier run are removed. Returns the names of the modules
-    of the parts.
+    `Enumeration.Traversal` and the code of the rules, `env` says in words what it imports and
+    `checked` what the static checks say (the defaults are those of residue degree 1). `cuts` are
+    the fields checked in pieces (`run_cuts`); `Check.lean` then imports
+    `Enumeration.TraversalCut` and defines `cutOK` and `cutFits`. With `trie_in_parts` the trie
+    is written in parts (`trie_parts`), and `Check.lean` imports `Enumeration.TrieParts`. Part
+    files left by an earlier run are removed. Returns the names of the modules of the parts.
     """
-    value, called = RULES[rules]
+    value, called, code = rules_value(rules, base, c, e), RULES[rules]["called"], RULES[rules]["code"]
+    if trie_in_parts:
+        code = code + ["Enumeration.TrieParts"]
+        checked = checked.replace(
+            "`trieOK_listed` says that `trie` is a trie of `listed`",
+            "`triePart k` is the check of the part `trieP k` of the trie (`Trie.partOK`)")
     os.makedirs(folder, exist_ok=True)
     for old in os.listdir(folder):
         if old.startswith("Part") and old.endswith(".lean") and old[4:-5].isdigit():
@@ -116,15 +223,22 @@ def write_checks(folder, name, heading, source, cmd, data, static, base, c, e, f
     parts = groups(n, limit, cuts)
     if cuts:
         env = env.replace("`Enumeration.Traversal`", "`Enumeration.TraversalCut`")
+    if code:  # "only `A`" becomes "only `A` and `B`"; "only `A` and the …", "only `A`, `B` and the …"
+        mods = "".join(", `%s`" % x for x in code)
+        env = re.sub(r"(`Enumeration\.Traversal(Cut)?`)( and )?",
+                     lambda m: m.group(1) + (mods + m.group(3) if m.group(3)
+                                             else mods[:-len(", `%s`" % code[-1])] + " and `%s`" % code[-1]),
+                     env, count=1)
     out = ["import Enumeration.TraversalCut" if cuts else "import Enumeration.Traversal"]
-    out += ["import " + m for m in imports] + ["", "/-!", "# %s: data and computation" % heading, ""]
+    out += ["import " + m for m in code + list(imports)]
+    out += ["", "/-!", "# %s: data and computation" % heading, ""]
     out += source + [""] + wrap_words(
         "This file imports %s, so that the Lean kernel evaluates in a small environment: %s, and "
         "`fieldOK t` is the check of the field `t`: the tree of its polynomial, searched by "
         "`rootLeavesR` with %s (`%s`), has the leaves that the field claims. The computations "
         "`fieldOK t = true`, one of the kernel for each field, are in the files `Part1`, … next to "
         "this one. %sWhat they mean is stated in `Enumeration.Cases.%s`."
-        % (env, checked, called, value,
+        % (env, checked, called, RULES[rules]["name"],
            "A field whose trees are too much for one computation is checked in pieces: `cutOK t C i` "
            "is the piece `i` of the cut `C` of its trees, and `cutFits` the bookkeeping of the cut. "
            if cuts else "", name), indent="")
@@ -137,7 +251,7 @@ def write_checks(folder, name, heading, source, cmd, data, static, base, c, e, f
         ""] + (["set_option maxHeartbeats 0 in"] if n > 2000 else []) + [
         "/-- The leaves of the tree of a polynomial, by the traversal with %s. -/" % called,
         "def leaves : Nat → List %s → Option (List Nat) :=" % ("(%s)" % sigma if " " in sigma else sigma),
-        "  rootLeavesR (%s) %d %d %d trie (%s (%s))" % (base, c, e, fuel, value, base),
+        "  rootLeavesR (%s) %d %d %d trie (%s)" % (base, c, e, fuel, value),
         "",
         "/-- The check of the field `t`, with its claimed number of automorphisms. -/",
         ] + field_def(twists)
@@ -145,8 +259,8 @@ def write_checks(folder, name, heading, source, cmd, data, static, base, c, e, f
         out += ["",
                 "/-- The piece number `i` of the cut `C` of the trees of the field `t`. -/",
                 "def cutOK (t : Nat) (C : Cut) (i : Nat) : Bool :="] + wrap_words(
-            "  pieceR (%s) %d %d (pascalRows %d [1]) trie (%s (%s)) t C %d 1 (rootsR (%s) %d (%s (%s)) %s "
-            "(listed.getD t [])) i" % (base, c, e, e, value, base, fuel, base, e, value, base, twists),
+            "  pieceR (%s) %d %d (pascalRows %d [1]) trie (%s) t C %d 1 (rootsR (%s) %d (%s) %s "
+            "(listed.getD t [])) i" % (base, c, e, e, value, fuel, base, e, value, twists),
             indent="    ") + [
                 "",
                 "/-- The bookkeeping of the cut `C` of the trees of the field `t`: its leaves are the "

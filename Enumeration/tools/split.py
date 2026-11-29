@@ -29,12 +29,14 @@ def wrap_words(text, width=100, indent="  "):
     return lines + [cur]
 
 
-def trie_lines(polys, dig, Ds, levels, width=100):
+def trie_lines(polys, dig, Ds, levels, width=100, group=None, H=0):
     """A trie of the listed polynomials as a Lean term, in lines of at most `width` characters.
 
     `polys[i]` is the polynomial number `i` as Lean text, `dig[i]` lists its digits in level
     order and `Ds[i]` is its different exponent. A node lists its children up to the last one
-    that is not empty. Lean trusts none of it: `trieOK` checks the trie against the list."""
+    that is not empty. Lean trusts none of it: `trieOK` checks the trie against the list.
+    With `group` and `H`: the part of the trie that holds the polynomials `group`, which have
+    the same digits below the level `H`."""
     tokens = []
 
     def walk(group, H, tail):
@@ -50,7 +52,7 @@ def trie_lines(polys, dig, Ds, levels, width=100):
             for k, kid in enumerate(kids):
                 walk(kid, H + 1, "," if k < len(kids) - 1 else "]" + tail)
 
-    walk(list(range(len(polys))), 0, "")
+    walk(list(range(len(polys))) if group is None else group, H, "")
     lines, cur = [], " "
     for tok in tokens:
         if len(cur) + 1 + len(tok) > width and cur.strip():
