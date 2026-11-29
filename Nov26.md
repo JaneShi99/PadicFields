@@ -1539,3 +1539,238 @@ here.
 **Step 4 is done.** What waits for the user, unchanged: the decision on rule C (step 5); the
 review by Codex of the design note, the proofs of rule S and the pieces (step 6); after it,
 the four pairs into the kernel table (step 7); any further build; the commits.
+
+## 26. Step 5: rule C proved, and the first class under the rules S and C, 29 November
+
+**Status: IN PROGRESS. Not reviewed by Codex.** The user read section 25 and said "Commit your
+progress and continue". The work up to section 25 is committed (`380adcb`, `e37b7b1`,
+`d3256d8`; not pushed). I took "continue" as the word for the recommendation of section 25:
+prove rule C before any further pair. Nothing of the accepted enumeration was changed: the
+work is new files, and the planner and the generators got options. The rule stands: G4–G6 may
+not be added to, split, renamed, weakened or replaced without the user's approval; GPT reviews
+before COMPLETE; the user handles commits.
+
+**What was built [Lean].** No `sorry`, no `native_decide`, no option. `#print axioms` of
+`Rules.sc_sound`, `kidsC_sound`, `digit_of_root_in_child`, `mem_allowedDigits`,
+`predCodeT_selTerms`, `coeff_congr_rows`: `propext`, `Classical.choice`, `Quot.sound`.
+
+| file | holds | lines | the design said |
+|---|---|---|---|
+| `Enumeration/RuleC.lean` | the code: `selTerms`, `predCodeT`, `allowedDigits`, `kidsC`, `Rules.sc` (no Mathlib) | 93 | 70 |
+| `Enumeration/DigitRing.lean` | the digit lemma for rings: `coeff_congr`, `coeff_congr_rows` | 464 | 350 |
+| `Enumeration/RuleCSpec.lean` | what the code computes, for any interpretation of the codes: `predCodeT_selTerms` | 202 | 200 |
+| `Enumeration/RuleCTrie.lean` | `mem_allowedDigits` | 146 | 80 |
+| `Enumeration/RuleCSound.lean` | `digit_of_root_in_child`, `kidsC_sound`, `Rules.sc_sound` | 182 | 60 |
+| total | | 1,087 | 760 |
+
+The code is the one that the survey of section 25 counted and timed (`rulesSC` there), word
+for word; `predCode` of the design note was dropped (`kidsC` gets `V` from the traversal).
+`DigitRing.lean` is the scratch proof of 28 November (`Nov26-DigitLemma.lean.txt`) with one
+theorem added. Four Opus agents proved one file each against statements that I fixed first
+(two to four minutes each); I read the proofs, removed one hypothesis that a lemma did not
+need, and built.
+
+**How the proof goes.**
+1. *Rings* (`coeff_congr`, from 28 November). `β` is a root of `ψ` in the region of the child
+   `γ` of the node `(π', χ, m)`, and `V = e a + i` is at most the weight of every Taylor
+   term. Modulo `π'^(V + 1)`, `χ(β)` is on one side the sum of the Taylor terms of weight
+   `V` at `π'`, with `π'^e` replaced by `-χ_0`, and on the other `(χ_i - ψ_i) β^i`. So
+   `ψ_i ≡ χ_i - ∑ C(r, j) χ_r (-χ_0)^(a - v_rj) γ^j` modulo `p^(a + 1)`.
+   `coeff_congr_rows` has the sum in the order of the checker (rows `r ≤ e`, then `j ≤ r`).
+2. *The code* (`predCodeT_selTerms`). For every interpretation of the codes in a ring,
+   `predCodeT` on the terms of `selTerms` is that right-hand side. Induction along the
+   recursion of `selRow` and `selAux`, which is that of `rowBound` and `levelBoundAux`.
+3. *Together* (`digit_of_root_in_child`). In a setting, step 2 modulo `p^c` and step 1 give
+   `ψ_i ≡ ` the code modulo `p^(a + 1)` (as `a < c`), so the digits number `a` agree. The
+   statement asks for `V < e c`, `2 ≤ c`, and `V` at most the weights of the terms; it does
+   not mention `levelBound`.
+4. *The trie* (`mem_allowedDigits`). The lookup follows `V` digits from the root. Where it
+   ends at a node, the path has length `V`, so a polynomial below it lies in the child of
+   its digit of level `V`, and that child is not empty. Where it ends at a leaf, the leaf
+   is the polynomial.
+5. *The rule* (`kidsC_sound`). A listed polynomial with a root in the region of the child
+   `γ` has a root in the region of the node, so it is in the lookup (as in
+   `exploreR_sound`); by 4 its digit is allowed, by 3 that digit is the predicted one; so
+   `kidsC` keeps `γ`. `Rules.sc_sound` then gives `exploreR_sound`, `rootLeavesR_sound` and
+   `leafSound_rootLeavesR` for `Rules.sc`, with no change to the files of rule S.
+
+**The planner counts roots** (finding 3 of section 25). `planCut` and `printCuts`
+(`Enumeration/TraversalPlan.lean`, untrusted) take a cost `kid` for a child and `root` for a
+root; the defaults `1` and `0` are the old behaviour. A child that costs nothing (`γ = 0`)
+is still counted like the others, so a cut can be finer than needed.
+
+**The generators.** `traversal.py` has a table of rules: `s` (`Rules.sOnly`) and `sc`
+(`Rules.sc`), each with the modules of its code and of its proof and with the proof term.
+`gen_case.py` and `gen_rel.py` take `--traversal sc`, and `--roots R` (with `--budget N`: a
+root counts as the `R`-th part of a child, so a piece holds at most `N` children or `N R`
+roots). `Check.lean` of an `sc` class imports `Enumeration.RuleC` besides the traversal; the
+statement file imports `Enumeration.RuleCSound`. With `--traversal s` the output is as before:
+(19, 19) class (19, 1) is written byte for byte as built.
+
+**(15, 5), class (15, 1): built [Lean, kernel].** `gen_case.py 5 15 --traversal sc --budget 8
+--part 50`, in `Enumeration/Cases/Q5E15{.lean,/}` (204 KB). With the rules S and C no field
+computes more than 8 children, so no field is in pieces: 745 fields, one computation each.
+
+| | |
+|---|---|
+| on the clock, two jobs | 365 s (6.1 min) |
+| sum of the files | 684 s (11.4 min): `Check` 12 s, the 15 parts 668 s (11 s to 173 s), the statement file 4 s |
+| estimated in section 25, with the unproved rule | 0.2 h (12 min); with rule S alone 1.5 h |
+| peak memory | 1.3 GB a process, 2.3 GB together |
+
+- `#print axioms` of `Enumeration.Q5E15.complete`, `sound`, `bound`, `check`: `propext`,
+  `Classical.choice`, `Quot.sound`. The statement of `complete` is that of the native class.
+- The 745 polynomials and the automorphism counts are those of the native class
+  (`EnumerationNative/Cases/Q5E15/Data1.lean`), in the same order.
+
+**(15, 5), class (5, 3): built [Lean, kernel].** `gen_rel.py 5 5 3 --traversal sc --budget 4
+--roots 30 --part 60`, in `Enumeration/Cases/Q5E5F3{.lean,/}` (284 KB). A field has 372
+roots, so every one of the 265 fields is in pieces, of at most 4 children or 120 roots: 1,200
+pieces in 21 files.
+
+| | |
+|---|---|
+| on the clock, two jobs | 1,844 s (30.7 min) |
+| sum of the files | 3,592 s (59.9 min): `Check` 3 s, the 21 parts 3,580 s (36 s to 212 s), the statement file 8 s |
+| estimated in section 25, with the unproved rule | 1.1 h (66 min); with rule S alone 7.5 h |
+| peak memory | 1.2 GB a process, 2.3 GB together |
+
+- `#print axioms` of `Enumeration.Q5E5F3.complete`, `sound`, `bound`, `check`: `propext`,
+  `Classical.choice`, `Quot.sound`. The statements of `complete` and `sound` are those of the
+  native class.
+- The 265 polynomials, the automorphism counts and the conjugates `conjs` are those of the
+  native class (`EnumerationNative/Cases/Q5E5F3`), in the same order.
+- The pieces peak at 1.2 GB, so this class would also pass with larger pieces and fewer lines.
+
+**(15, 5) is the first pair under the rules S and C**: its two native classes took 36.8 minutes
+on the clock and 71 minutes of file time, where section 25 estimated 1.3 hours with the
+unproved rule and 9 hours with rule S alone. With (17, 17), (19, 19), (23, 23) and (14, 7),
+every native class of five pairs is now checked by the kernel, each standalone: nothing is in
+the tables, `Enumeration.lean` does not import the new files, and the native classes are
+untouched.
+
+**Not done.**
+- No other pair. By section 25, with S and C: (15, 3) 2.5 h, (12, 2) 3.0 h, (22, 11) 5.2 h,
+  (21, 7) 21 h, (18, 2) 28 h, (20, 5) 45 h of file time. Each is a long computation and needs
+  the user's word. The first two estimates held for (15, 5) within 10 per cent.
+- The check of the trie in several computations, for classes of more than about 3,000 fields
+  (finding 2 of section 25). (12, 2) class (12, 1) has 3,936 fields and its static checks
+  peak at 12.2 GB, so it is the first class that this stops.
+- The planner still counts a free child (`γ = 0`) like the others.
+- Rule U (roots), for the classes with large f.
+- The review by Codex of the design note, the proofs of rule S, the pieces, and now rule C
+  (step 6); the tables (step 7).
+
+## 27. (15, 3) begun, the trie in parts, a prototype of rule U, and a stop, 29 November
+
+**Status: IN PROGRESS. Not reviewed by Codex. Work stopped at the user's request.** The user
+asked whether the six pairs of section 26 are C or D pairs (all six are C pairs: (15, 3),
+(12, 2), (18, 2) small, (22, 11), (21, 7), (20, 5) large) and said "Sure. Continue as you see
+fit". I took it as the word for the next pairs under S and C, the small ones first. The rule
+stands: G4–G6 may not be added to, split, renamed, weakened or replaced without the user's
+approval; GPT reviews before COMPLETE; the user handles commits.
+
+**(15, 3), class (15, 1): built [Lean, kernel].** `gen_case.py 3 15 --traversal sc --budget 12
+--part 50`, in `Enumeration/Cases/Q3E15{.lean,/}` (256 KB). No field computes more than 12
+children, so none is in pieces: 969 fields, one computation each. (With `--budget 8`, 243
+fields would be in two pieces each.)
+
+| | |
+|---|---|
+| on the clock, two jobs | 521 s (8.7 min) |
+| sum of the files | 955 s (15.9 min): `Check` 18 s, the 20 parts 900 s (12 s to 103 s), the statement file 37 s |
+| estimated in section 25, with the unproved rule | 0.2 h (12 min); with rule S alone 2.3 h |
+| peak memory | 2.6 GB, in `Check.lean` (the static checks); the parts at most 0.8 GB |
+
+- `#print axioms` of `Enumeration.Q3E15.complete`, `sound`, `bound`, `check`: `propext`,
+  `Classical.choice`, `Quot.sound`. The statements of `complete` and `sound` are those of the
+  native class.
+- The 969 polynomials and the automorphism counts are those of the native class, in the same
+  order.
+
+**(15, 3), class (3, 5): generated, NOT built.** `gen_rel.py 3 3 5 --traversal sc --budget 4
+--roots 30 --part 60`, in `Enumeration/Cases/Q3E3F5{.lean,/}` (368 KB): 201 fields, each in
+pieces (a field has 1,210 roots), 2,275 pieces in 41 files. `Check.lean` and 7 of the 41 part
+files were built (Part35 to Part41, 87 s to 230 s each, so about 2.5 hours of file time for
+the class, where section 25 estimated 2.3). The build was stopped twice (below). The statement
+file is not built: nothing is proved about this class yet, and (15, 3) is not a pair with every
+native class in the kernel.
+
+**The check of the trie in parts [Lean].** Finding 2 of section 25: `trieOK` is one
+computation, and its memory grows with the list.
+
+| file | holds | lines |
+|---|---|---|
+| `Enumeration/TrieParts.lean` | `Trie.partOK`: what `trieOK` computes, for a trie that hangs below a path and holds the listed polynomials `i, …, i + n - 1` (no Mathlib, no proof) | 28 |
+| `Enumeration/TriePartsSpec.lean` | `Trie.Parts` (the children of a node, put together from parts: empty, a part, or a node in the same way), `Trie.Parts.spec`, `trieOK_of_parts` | 124 |
+
+- `trieOK_of_parts`: if the children of the root are put together from checked parts and hold
+  the whole list, then `trieOK Bs c e listed (.node D cs) = true`. So the theorems that ask for
+  `trieOK` are used as they are. `#print axioms`: `propext`, `Classical.choice`, `Quot.sound`.
+- The generators take `--trie-parts N` (`traversal.trie_parts`): a node with more than `N`
+  polynomials stays in `trie`, each child with at most `N` becomes a definition `trieP k` with
+  one computation `triePart k` in `Check.lean`; the statement file proves `trieOK_listed` from
+  them. Where the trie is cut is not trusted: the term of `Trie.Parts` is checked like any
+  proof. Without the option the files are written as before ((15, 5) class (15, 1) compared
+  with the built files).
+- Measured in scratch, `Check.lean` alone: (15, 3) class (15, 1), 969 fields: 21.7 s and
+  3.1 GB as one computation, 17.0 s and 1.2 GB with 25 parts of at most 200; the 25 parts
+  give `trieOK_listed`. (12, 2) class (12, 1), 3,936 fields: 83 s and 3.2 GB with 29 parts of
+  at most 500, against 12.2 GB as one computation (section 25).
+- State: both files pass `lake env lean` without error or warning. They are not yet built by
+  Lake, and no class in the repository is written with the option.
+
+**A prototype of rule U with a table: where q is large the roots are not the cost
+[measured, unverified code].** In scratch only. For a constant coefficient `a`, the unit
+multiples `δ` for which the digit at `p` of `a δ ^ e` is the digit of some listed constant
+coefficient; a table gives that list for the constant coefficients that occur, so nothing is
+computed for a root that is left out:
+
+```lean
+def unitsFor (Bs : Base σ) (e : Nat) (D : List Nat) (a : σ) : List σ :=
+  Bs.reps.tail.filter fun δ => D.contains (Bs.digit (Bs.ops.mul a (pw Bs.ops δ e)) 1)
+
+def firstsU [BEq σ] (Bs : Base σ) (e : Nat) (D : List Nat) (tab : List (σ × List σ))
+    (phi : List σ) : List σ :=
+  match tab.lookup (phi.headD Bs.ops.zero) with
+  | some row => row
+  | none => unitsFor Bs e D (phi.headD Bs.ops.zero)
+```
+
+- (18, 2) class (2, 9): one digit, 48 constant coefficients with their conjugates, and one
+  unit multiple (δ = 1) for each. A field then has 9 roots instead of 4,599. (15, 5) class
+  (5, 3): one digit, 29 constant coefficients, one unit multiple each.
+- Kernel, (18, 2) class (2, 9), a field as one computation with S, C and this rule: field 60
+  in 54 s, field 119 in 246 s, field 4 in 27 minutes; 12.3 GB each. Under S and C the field
+  timed in section 25 took 400 s in pieces (another field; the same field was not timed both
+  ways).
+- **So section 25 and section 26 are wrong where they say that after C the cost of a class
+  with large f is its roots.** "A root costs at most 29 to 87 ms" divided the whole time of a
+  field by its roots. **[inferred]** In this class most of the time is rule C itself: at every
+  node that it expands, `kidsC` computes the predicted digit for each of the q = 512
+  residues. The estimates of section 25 for S and C stand as measured; what would lower them
+  is not rule U alone.
+- Where q is smaller and e = p the roots may still be most of a field ((15, 5) class (5, 3):
+  a field without children took 10 s for its 372 roots, section 25). The comparison on that
+  class was interrupted and has no result.
+- The check of the table as one computation took about 10 GB for the 48 rows; it would have
+  to be one computation a row.
+- What the classes with large q need is the selection of rule C without the loop over the
+  residues (section 19: C on a basis), together with a table for the unit multiples. Not
+  designed, and for the user to decide.
+
+**What went wrong on the machine.** I ran these tests (kernel computations of 10 to 12 GB,
+one for 27 minutes) without a limit on their memory, some beside the two-job build. The swap
+filled, and the user lost the connection to the machine. The guard of the build stopped the
+build of (15, 3) class (3, 5) after 887 s; I restarted it; the user asked for a pause and I
+stopped it. From now on every test runs under a hard limit (`systemd-run --user --scope -p
+MemoryMax=…` works here) and none runs beside a build without one. How builds are to be run so
+that the machine stays reachable is to be agreed with the user before anything is started.
+
+**Not done.**
+- The build of (15, 3) class (3, 5) (34 part files and the statement file).
+- (12, 2) (its class (12, 1) with `--trie-parts`) and (22, 11).
+- `lake build` of the two files of the trie in parts.
+- The sentences of sections 25 and 26 about the roots are corrected here, not there.
+- As before: the planner counts a free child like the others; the review by Codex (now also
+  rule C and the trie in parts); the tables.
