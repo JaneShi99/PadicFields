@@ -1,0 +1,499 @@
+#!/usr/bin/env python3
+"""Survey of classes under rule S, with pieces, and with the unproved rule C (`Nov26.md`,
+section 25). A scratch tool: it proves nothing and writes nothing in the repository. Put it in
+an empty folder as `survey2.py` and run it from the root of the repository.
+
+    survey2.py A NAME        generate the class (`--traversal s`), count the children computed
+                             in sampled fields (env SAMPLE, TIMEOUT_A)
+    survey2.py B NAME        kernel: the data alone, a field without children, the median heavy
+                             field in pieces of 4 children, the static checks
+    survey2.py C NAME        the children computed with S and C in the same fields, and their
+                             checks, as compiled code
+    survey2.py report        the table of phases A and B
+    survey2.py reportC       the table of phase C
+    survey2.py all NAME...   A for all (env POOL at a time), then B one by one, then report
+    survey2.py allC NAME...  C for all (env POOL at a time)
+    survey2.py allD NAME...  kernel: the heavy field of B with S and C, all its pieces
+    survey2.py allE NAME...  kernel: 20 whole fields with S and C in one file
+
+NAME is like Q7E7F3 or Q11E22. A kernel run is stopped when less than 1,500 MB of memory stay
+available. Rule C here is the code of `Nov28-Statements.lean.txt`.
+"""
+import concurrent.futures
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+
+S = os.path.dirname(os.path.abspath(__file__))
+REPO = os.getcwd()
+OLD = os.path.join(S, "..", "survey")
+BIG = 1000000
+
+
+def parse(name):
+    m = re.fullmatch(r"Q(\d+)E(\d+)(?:F(\d+))?", name)
+    return int(m[1]), int(m[2]), int(m[3] or 1)
+
+
+def log(*a):
+    print(time.strftime("%H:%M:%S"), *a, flush=True)
+
+
+def gen(name):
+    p, e, f = parse(name)
+    out = os.path.join(S, "out")
+    if os.path.exists(os.path.join(out, name, "Check.lean")):
+        return
+    rows = os.path.join(S, "rows_%s.json" % name)
+    old = os.path.join(OLD, "rows_%d_%d.json" % (p, e))
+    if f == 1:
+        cmd = ["python3", "-B", "Enumeration/tools/gen_case.py", str(p), str(e)]
+        src = old if os.path.exists(old) else rows
+    else:
+        cmd = ["python3", "-B", "Enumeration/tools/gen_rel.py", str(p), str(e), str(f)]
+        src = rows
+    cmd += ["--traversal", "s", "--out", out] + (["--json", src] if os.path.exists(src) else ["--save", src])
+    r = subprocess.run(cmd, cwd=REPO, capture_output=True, text=True)
+    if r.returncode:
+        raise RuntimeError("generation failed: " + (r.stdout + r.stderr)[-600:])
+
+
+def info(name):
+    s = open(os.path.join(S, "out", name, "Check.lean")).read()
+    flat = " ".join(s.split())
+    m = re.search(r"rootLeavesR \((.+?)\) (\d+) (\d+) (\d+) trie \(Rules\.sOnly", flat)
+    d = dict(base=m[1], c=int(m[2]), e=int(m[3]), fuel=int(m[4]))
+    d["twists"] = re.search(r"checkTargetsBy leaves (.+?) listed t \[ws", flat)[1]
+    d["N"] = int(re.search(r"The (\d+) Eisenstein", s)[1])
+    d["imports"] = [i for i in re.findall(r"^import (\S+)", s, re.M) if not i.startswith("Enumeration.Traversal")]
+    body = s[s.index("namespace Enumeration." + name):].split("\n")
+    keep, skip = [], False
+    for l in body:
+        if l.startswith("theorem "):
+            skip = True
+            while keep and (keep[-1].startswith("set_option") or keep[-1].startswith("-- The kernel")):
+                keep.pop()
+            continue
+        if skip and l.startswith(" "):
+            continue
+        skip = False
+        keep.append(l)
+    text = "\n".join(keep).rstrip()
+    end = "end Enumeration." + name
+    assert text.endswith(end)
+    d["body"] = text[:-len(end)]
+    d["end"] = end
+    d["full"] = s
+    return d
+
+
+def scratch(name, d, tag, first, extra):
+    path = os.path.join(S, "work", "%s_%s.lean" % (name, tag))
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    src = "".join("import %s\n" % i for i in [first] + d["imports"]) + "\n" + d["body"] + extra + "\n" + d["end"] + "\n"
+    open(path, "w").write(src)
+    return path
+
+
+def run(path, timeout):
+    """Run lean on the file; stop it at the timeout or when less than 1500 MB stay available."""
+    t0 = time.time()
+    out = path + ".out"
+    with open(out, "w") as f:
+        pr = subprocess.Popen(["lake", "env", "lean", path], cwd=REPO, stdout=f, stderr=subprocess.STDOUT,
+                              start_new_session=True)
+        peak, status = 0, "ok"
+        while pr.poll() is None:
+            r = subprocess.run(["ps", "-o", "rss=", "-s", str(pr.pid)], capture_output=True, text=True).stdout.split()
+            if r:
+                peak = max(peak, max(int(x) for x in r) // 1024)
+            av = int(re.search(r"MemAvailable:\s+(\d+)", open("/proc/meminfo").read())[1]) // 1024
+            if av < 1500:
+                status = "memory"
+            elif time.time() - t0 > timeout:
+                status = "timeout"
+            if status != "ok":
+                os.killpg(pr.pid, 9)
+                break
+            time.sleep(1)
+        pr.wait()
+    text = open(out).read()
+    if status == "ok" and ("error" in text or pr.returncode):
+        status = "error"
+    return dict(seconds=round(time.time() - t0, 1), peak_mb=peak, status=status, out=out)
+
+
+def cuts_cmd(d, budget, targets):
+    # one command for each field, so that a run stopped at the timeout keeps what it has
+    return "".join("\n#eval printCuts (%s) %d %d %d (Rules.sOnly (%s)) %s trie listed %d [%d]\n" % (
+        d["base"], d["c"], d["e"], d["fuel"], d["base"], d["twists"], budget, t) for t in targets)
+
+
+def phase_a(name, timeout=None):
+    timeout = timeout or int(os.environ.get("TIMEOUT_A", "1500"))
+    res = os.path.join(S, "res", name + ".A.json")
+    if os.path.exists(res):
+        return json.load(open(res))
+    os.makedirs(os.path.dirname(res), exist_ok=True)
+    out = dict(name=name)
+    try:
+        gen(name)
+        d = info(name)
+        N = d["N"]
+        k = int(os.environ.get("SAMPLE", "200"))
+        targets = list(range(N)) if N <= 240 and k >= 200 else sorted(set(i * N // k for i in range(k)))
+        # in a scattered order, so that a run stopped early is still a spread sample
+        targets = sorted(targets, key=lambda t: (targets.index(t) * 7919) % len(targets))
+        r = run(scratch(name, d, "cost", "Enumeration.TraversalPlan", cuts_cmd(d, BIG, targets)), timeout)
+        got = {}
+        for l in open(r["out"]):
+            if l.startswith("WHOLE "):
+                _, t, k = l.split()
+                got[int(t)] = int(k)
+        out.update(N=N, targets=len(targets), children=got, run=r,
+                   fail=[l.strip() for l in open(r["out"]) if l.startswith("FAIL") or "error" in l][:5])
+    except Exception as ex:  # noqa: BLE001
+        out["error"] = repr(ex)[-800:]
+    json.dump(out, open(res, "w"))
+    log("A", name, "N=%s sampled=%s status=%s %ss" % (out.get("N"), len(out.get("children", {})),
+                                                     out.get("run", {}).get("status", out.get("error")),
+                                                     out.get("run", {}).get("seconds")))
+    return out
+
+
+# Rule C as a value of `kids`: the definitions of the design file (scratch `design/Statements.lean`),
+# not proved. Used only to count what the traversal would compute with S and C.
+RULEC = """
+def selRow {σ : Type} (Bs : Base σ) (e m V r : Nat) (a negc0 : σ) :
+    Nat → List Nat → List (Nat × σ) → List (Nat × σ)
+  | _, [], acc => acc
+  | j, b :: bs, acc =>
+    let d := Bs.ops.nsmul b a
+    let v := Bs.vp d
+    selRow Bs e m V r a negc0 (j + 1) bs
+      (if e * v + (r - j) + (m + 1) * j == V then
+        (j, Bs.ops.mul d (pw Bs.ops negc0 (V / e - v))) :: acc
+      else acc)
+
+def selAux {σ : Type} (Bs : Base σ) (e m V : Nat) (negc0 : σ) :
+    Nat → List σ → List (List Nat) → List (Nat × σ) → List (Nat × σ)
+  | _, [], _, acc => acc
+  | _, _ :: _, [], acc => acc
+  | r, a :: as, row :: rows, acc =>
+    selAux Bs e m V negc0 (r + 1) as rows (selRow Bs e m V r a negc0 1 row.tail acc)
+
+def selTerms {σ : Type} (Bs : Base σ) (e m V : Nat) (rows : List (List Nat)) (chi : List σ) :
+    List (Nat × σ) :=
+  selAux Bs e m V (Bs.ops.sub Bs.ops.zero (chi.headD Bs.ops.zero)) 0 (chi ++ [Bs.ops.one]) rows []
+
+def predCodeT {σ : Type} (Bs : Base σ) (terms : List (Nat × σ)) (chiI gamma : σ) : σ :=
+  terms.foldl (fun acc t => Bs.ops.sub acc (Bs.ops.mul t.2 (pw Bs.ops gamma t.1))) chiI
+
+def allowedDigits {σ : Type} (Bs : Base σ) (e V : Nat) : Trie σ → List Nat
+  | .node _ cs => ((List.range cs.length).zip cs).filterMap fun x =>
+      if x.2.isEmpty then none else some x.1
+  | .leaf _ _ psi => [digit Bs e psi V]
+  | .empty => []
+
+def kidsC {σ : Type} (Bs : Base σ) (c e : Nat) (m : Nat) (chi : List σ) (V : Nat) (T : Trie σ) : List σ :=
+  if 2 ≤ c && V < e * c then
+    let terms := selTerms Bs e m V (pascalRows e [1]) chi
+    let chiI := chi.getD (V % e) Bs.ops.zero
+    let D := allowedDigits Bs e V T
+    Bs.reps.filter fun g => D.contains (Bs.digit (predCodeT Bs terms chiI g) (V / e))
+  else Bs.reps
+
+def rulesSC {σ : Type} (Bs : Base σ) (c e : Nat) : Rules σ :=
+  { Rules.sOnly Bs with kids := kidsC Bs c e }
+"""
+
+
+def phase_c(name):
+    """The children computed with S and C (the unproved prototype) in the fields counted in phase A,
+    and whether each of these fields passes its check with these rules."""
+    res = os.path.join(S, "res", name + ".C.json")
+    if os.path.exists(res):
+        return json.load(open(res))
+    a = phase_a(name)
+    out = dict(name=name)
+    try:
+        gen(name)
+        d = info(name)
+        N = d["N"]
+        targets = [int(t) for t in a.get("children", {})] or sorted(set(i * N // 16 for i in range(16)))
+        rules = "(rulesSC (%s) %d %d)" % (d["base"], d["c"], d["e"])
+        extra = RULEC + "".join(
+            "\n#eval printCuts (%s) %d %d %d %s %s trie listed %d [%d]\n"
+            "#eval IO.println s!\"OK %d {checkTargetsBy (rootLeavesR (%s) %d %d %d trie %s) %s listed %d "
+            "[ws.getD %d 0]}\"\n" % (
+                d["base"], d["c"], d["e"], d["fuel"], rules, d["twists"], BIG, t,
+                t, d["base"], d["c"], d["e"], d["fuel"], rules, d["twists"], t, t) for t in targets)
+        r = run(scratch(name, d, "costC", "Enumeration.TraversalPlan", extra),
+                int(os.environ.get("TIMEOUT_A", "1500")))
+        got, ok = {}, {}
+        for l in open(r["out"]):
+            w = l.split()
+            if l.startswith("WHOLE "):
+                got[int(w[1])] = int(w[2])
+            elif l.startswith("OK "):
+                ok[int(w[1])] = w[2] == "true"
+        out.update(N=N, targets=len(targets), children=got, ok=ok, run=r,
+                   fail=[l.strip()[:300] for l in open(r["out"]) if l.startswith("FAIL") or "error" in l][:5])
+    except Exception as ex:  # noqa: BLE001
+        out["error"] = repr(ex)[-800:]
+    json.dump(out, open(res, "w"))
+    log("C", name, "N=%s counted=%s passed=%s status=%s %ss" % (
+        out.get("N"), len(out.get("children", {})), sum(out.get("ok", {}).values()),
+        out.get("run", {}).get("status", out.get("error")), out.get("run", {}).get("seconds")))
+    return out
+
+
+CUTOKC = """
+def cutOK (t : Nat) (C : Cut) (i : Nat) : Bool :=
+  pieceR (%(base)s) %(c)d %(e)d (pascalRows %(e)d [1]) trie (rulesSC (%(base)s) %(c)d %(e)d) t C %(fuel)d 1
+    (rootsR (%(base)s) %(e)d (rulesSC (%(base)s) %(c)d %(e)d) %(twists)s (listed.getD t [])) i
+"""
+
+
+def phase_d(name, timeout=1200):
+    """Kernel time of the heavy field of phase B with S and C (the unproved prototype): the whole
+    field, all its pieces. With many roots the cut counts roots and children alike (120 a piece),
+    otherwise children only (4 a piece), as in phase B."""
+    res = os.path.join(S, "res", name + ".D.json")
+    if os.path.exists(res):
+        return json.load(open(res))
+    b, cc = phase_b(name), phase_c(name)
+    out = dict(name=name)
+    try:
+        gen(name)
+        d = info(name)
+        p, e, f = parse(name)
+        roots = f * (p ** f - 1)
+        t = b["heavy"]["t"]
+        rules = "(rulesSC (%s) %d %d)" % (d["base"], d["c"], d["e"])
+        if roots > 240:
+            plan = ("\n#eval (match planCut (%s) %d %d (pascalRows %d [1]) trie %s %d 120 1 %d 1 "
+                    "(rootsR (%s) %d %s %s (listed.getD %d [])) with\n"
+                    "  | some C => IO.println s!\"CUT %d 0 {C.pieces} {C.text}\"\n"
+                    "  | none => IO.println \"FAIL %d\")\n" % (
+                        d["base"], d["c"], d["e"], d["e"], rules, t, d["fuel"],
+                        d["base"], d["e"], rules, d["twists"], t, t, t))
+        else:
+            plan = "\n#eval printCuts (%s) %d %d %d %s %s trie listed 4 [%d]\n" % (
+                d["base"], d["c"], d["e"], d["fuel"], rules, d["twists"], t)
+        r = run(scratch(name, d, "planC", "Enumeration.TraversalPlan", RULEC + plan), timeout)
+        line = [l for l in open(r["out"]) if l.startswith(("CUT ", "WHOLE "))]
+        if not line:
+            raise RuntimeError("no cut for the field %d: %s" % (t, open(r["out"]).read()[-300:]))
+        if line[0].startswith("WHOLE"):
+            pieces = 1
+            extra = RULEC + ("\ntheorem x : checkTargetsBy (rootLeavesR (%s) %d %d %d trie %s) %s listed %d "
+                             "[ws.getD %d 0] = true := by\n  decide +kernel\n" % (
+                                 d["base"], d["c"], d["e"], d["fuel"], rules, d["twists"], t, t))
+        else:
+            _, _, _, pieces, text = line[0].split(" ", 4)
+            pieces = int(pieces)
+            extra = RULEC + CUTOKC % d + "\nset_option maxRecDepth 100000 in\ndef cutX : Cut := %s\n" % text.strip()
+            extra += "".join("theorem p%d : cutOK %d cutX %d = true := by decide +kernel\n" % (i, t, i)
+                             for i in range(pieces))
+        out.update(t=t, roots=roots, pieces=pieces, children_s=b["heavy"]["children"],
+                   children_c=cc.get("children", {}).get(str(t), cc.get("children", {}).get(t)),
+                   base=b["base"]["seconds"],
+                   **run(scratch(name, d, "heavyC", "Enumeration.TraversalCut", extra), timeout))
+    except Exception as ex:  # noqa: BLE001
+        out["error"] = repr(ex)[-800:]
+    json.dump(out, open(res, "w"))
+    log("D", name, json.dumps({k: v for k, v in out.items() if k not in ("name", "out")}))
+    return out
+
+
+def phase_e(name, k=20, timeout=1200):
+    """Kernel time of `k` whole fields with S and C (the unproved prototype), in one file: for the
+    classes with few roots, where one field is too short to time."""
+    res = os.path.join(S, "res", name + ".E.json")
+    if os.path.exists(res):
+        return json.load(open(res))
+    b, cc = phase_b(name), phase_c(name)
+    out = dict(name=name)
+    try:
+        gen(name)
+        d = info(name)
+        ts = sorted(int(t) for t in cc["children"])
+        ts = [ts[i * len(ts) // k] for i in range(k)]
+        rules = "(rulesSC (%s) %d %d)" % (d["base"], d["c"], d["e"])
+        extra = RULEC + "".join(
+            "\ntheorem x%d : checkTargetsBy (rootLeavesR (%s) %d %d %d trie %s) %s listed %d "
+            "[ws.getD %d 0] = true := by\n  decide +kernel\n" % (
+                t, d["base"], d["c"], d["e"], d["fuel"], rules, d["twists"], t, t) for t in ts)
+        out.update(fields=ts, children_c=sum(cc["children"][str(t)] for t in ts), base=b["base"]["seconds"],
+                   **run(scratch(name, d, "fieldsC", "Enumeration.TraversalCut", extra), timeout))
+    except Exception as ex:  # noqa: BLE001
+        out["error"] = repr(ex)[-800:]
+    json.dump(out, open(res, "w"))
+    log("E", name, json.dumps({k_: v for k_, v in out.items() if k_ not in ("name", "out", "fields")}))
+    return out
+
+
+def report_c():
+    print("| class | fields counted | children with S | with S and C | ratio | all pass with S and C |")
+    print("|---|---|---|---|---|---|")
+    for fn in sorted(os.listdir(os.path.join(S, "res"))):
+        if not fn.endswith(".C.json"):
+            continue
+        cc = json.load(open(os.path.join(S, "res", fn)))
+        name = cc["name"]
+        ap = os.path.join(S, "res", name + ".A.json")
+        a = json.load(open(ap)) if os.path.exists(ap) else {}
+        cs, ss = cc.get("children", {}), a.get("children", {})
+        common = [t for t in cs if t in ss]
+        s1, s2 = sum(ss[t] for t in common), sum(cs[t] for t in common)
+        print("| %s | %d of %s | %s | %d | %s | %s (%d of %d) %s |" % (
+            name, len(cs), cc.get("targets"), s1 if common else "", sum(cs.values()),
+            "%.1f" % (s1 / s2) if common and s2 else "", all(cc.get("ok", {}).values()) and len(cc.get("ok", {})) == len(cs),
+            sum(cc.get("ok", {}).values()), len(cc.get("ok", {})),
+            cc.get("error", cc.get("run", {}).get("status", ""))))
+
+
+CUTOK = """
+def cutOK (t : Nat) (C : Cut) (i : Nat) : Bool :=
+  pieceR (%(base)s) %(c)d %(e)d (pascalRows %(e)d [1]) trie (Rules.sOnly (%(base)s)) t C %(fuel)d 1
+    (rootsR (%(base)s) %(e)d (Rules.sOnly (%(base)s)) %(twists)s (listed.getD t [])) i
+"""
+
+
+def phase_b(name, budget=4, timeout=1200):
+    res = os.path.join(S, "res", name + ".B.json")
+    if os.path.exists(res):
+        return json.load(open(res))
+    a = phase_a(name)
+    out = dict(name=name)
+    try:
+        if not a.get("children"):
+            raise RuntimeError("no counts from phase A")
+        gen(name)
+        d = info(name)
+        ch = {int(t): k for t, k in a["children"].items()}
+        out["base"] = run(scratch(name, d, "base", "Enumeration.TraversalCut", ""), timeout)
+        # a light field (no child) as a whole
+        light = [t for t, k in sorted(ch.items()) if k == 0]
+        if light:
+            t = light[len(light) // 2]
+            out["light"] = dict(t=t, **run(scratch(name, d, "light", "Enumeration.TraversalCut",
+                                "\ntheorem x : fieldOK %d = true := by decide +kernel\n" % t), timeout))
+        # a heavy field: the median of the fields that compute children
+        heavy = sorted((k, t) for t, k in ch.items() if k > 0)
+        if heavy:
+            k, t = heavy[len(heavy) // 2]
+            r = run(scratch(name, d, "plan", "Enumeration.TraversalPlan", cuts_cmd(d, budget, [t])), timeout)
+            line = [l for l in open(r["out"]) if l.startswith(("CUT ", "WHOLE "))]
+            if not line:
+                raise RuntimeError("no cut for the field %d: %s" % (t, open(r["out"]).read()[-300:]))
+            if line[0].startswith("WHOLE"):
+                extra, pieces, used, counted = "\ntheorem x : fieldOK %d = true := by decide +kernel\n" % t, 1, 1, k
+            else:
+                _, _, _, pieces, text = line[0].split(" ", 4)
+                pieces = int(pieces)
+                used = pieces if k <= 300 else min(pieces, 12)
+                counted = k if used == pieces else used * budget
+                extra = CUTOK % d + "\nset_option maxRecDepth 100000 in\ndef cutX : Cut := %s\n" % text.strip()
+                extra += "".join("theorem p%d : cutOK %d cutX %d = true := by decide +kernel\n" % (i, t, i)
+                                 for i in range(used))
+            out["heavy"] = dict(t=t, children=k, pieces=pieces, pieces_run=used, children_counted=counted,
+                                exact=(used == pieces),
+                                **run(scratch(name, d, "heavy", "Enumeration.TraversalCut", extra), timeout))
+        # the data file as generated, with its static checks
+        path = os.path.join(S, "work", name + "_static.lean")
+        open(path, "w").write(d["full"])
+        out["static"] = run(path, timeout)
+    except Exception as ex:  # noqa: BLE001
+        out["error"] = repr(ex)[-800:]
+    json.dump(out, open(res, "w"))
+    log("B", name, json.dumps({k: (v if not isinstance(v, dict) else {x: v[x] for x in v if x != "out"})
+                               for k, v in out.items() if k != "name"}))
+    return out
+
+
+def report():
+    rows = []
+    for fn in sorted(os.listdir(os.path.join(S, "res"))):
+        if not fn.endswith(".A.json"):
+            continue
+        a = json.load(open(os.path.join(S, "res", fn)))
+        name = a["name"]
+        bp = os.path.join(S, "res", name + ".B.json")
+        b = json.load(open(bp)) if os.path.exists(bp) else {}
+        if "error" in a or not a.get("children"):
+            rows.append("| %s | %s | | | | | | | A: %s |" % (name, a.get("N", ""), a.get("error", a.get("run", {}).get("status"))))
+            continue
+        ch = list(a["children"].values())
+        N, n = a["N"], len(ch)
+        mean = sum(ch) / n
+        total = mean * N
+        base = b.get("base", {}).get("seconds")
+        note = [] if n == a["targets"] else ["counts from %d of %d sampled (%s)" % (n, a["targets"], a["run"]["status"])]
+        per = light = hours = gb = None
+        h = b.get("heavy")
+        if h and base is not None and h["status"] == "ok":
+            per = max(h["seconds"] - base, 0) / h["children_counted"]
+            gb = h["peak_mb"] / 1024
+            if not h["exact"]:
+                note.append("per child from %d of %d pieces" % (h["pieces_run"], h["pieces"]))
+        elif h:
+            note.append("heavy field %d (%d children): %s after %ss, %d MB" % (
+                h["t"], h["children"], h["status"], h["seconds"], h["peak_mb"]))
+        li = b.get("light")
+        if li and base is not None and li["status"] == "ok":
+            light = max(li["seconds"] - base, 0)
+        if per is not None:
+            hours = (total * per + N * (light or 0)) / 3600
+        st = b.get("static", {})
+        if "error" in b:
+            note.append("B: " + b["error"][:120])
+        rows.append("| %s | %d | %d | %.1f | %d | %s | %s | %s | %s | %s | %s |" % (
+            name, N, n, mean, max(ch), "%.0f" % total,
+            "" if per is None else "%.2f" % per, "" if gb is None else "%.1f" % gb,
+            "" if light is None else "%.1f" % light, "" if hours is None else "%.1f" % hours,
+            "; ".join(note + (["static: %ss, %.1f GB, %s" % (st["seconds"], st["peak_mb"] / 1024, st["status"])]
+                              if st else []))))
+    text = ("| class | fields | sampled | children per field, mean | max | children, class (est.) | s per child | "
+            "peak GB (pieces of 4) | s per light field | kernel hours (est.) | notes |\n"
+            "|---|---|---|---|---|---|---|---|---|---|---|\n" + "\n".join(rows) + "\n")
+    open(os.path.join(S, "results.md"), "w").write(text)
+    print(text)
+
+
+if __name__ == "__main__":
+    mode, names = sys.argv[1], sys.argv[2:]
+    if mode == "A":
+        phase_a(names[0])
+    elif mode == "B":
+        phase_b(names[0])
+    elif mode == "report":
+        report()
+    elif mode == "C":
+        phase_c(names[0])
+    elif mode == "reportC":
+        report_c()
+    elif mode == "allE":
+        for n in names:
+            phase_e(n)
+    elif mode == "allD":
+        for n in names:
+            phase_d(n)
+    elif mode == "allC":
+        with concurrent.futures.ThreadPoolExecutor(int(os.environ.get("POOL", "3"))) as ex:
+            list(ex.map(phase_c, names))
+        report_c()
+    elif mode == "all":
+        deadline = float(os.environ.get("DEADLINE", "inf"))
+        with concurrent.futures.ThreadPoolExecutor(int(os.environ.get("POOL", "3"))) as ex:
+            list(ex.map(phase_a, names))
+        for n in names:
+            if time.time() > deadline:
+                log("deadline: phase B not run for", n)
+                continue
+            phase_b(n)
+        report()

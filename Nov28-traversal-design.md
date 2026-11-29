@@ -3,6 +3,11 @@
 28 November 2026. Step 2 of `Nov26.md` §17, for review by Codex. **Status: IN PROGRESS; a
 proposal.** No file of the library was changed; nothing was built or committed.
 
+*Later the same day:* the part for rule S was implemented and (17, 17) class (17, 1) was checked
+by the kernel. `Nov26.md` §21 records what was built and where it differs from this note; §22
+records the pieces (option (b) below, made general: `Enumeration/TraversalCut.lean`). This note
+is kept as it was written.
+
 The rule of the project stands: G4–G6 may not be added to, split, renamed, weakened or replaced
 without the user's explicit approval; partial work stays IN PROGRESS; GPT reviews before
 COMPLETE; the user handles commits. The accepted 1,058-pair enumeration is a completed
