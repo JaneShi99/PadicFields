@@ -1,0 +1,328 @@
+import ProtoFilter
+
+/-!
+# Step 1 (agent B), scratch only, unverified
+
+* U1: the first level by its first digit (`Nov26.md` §15).
+* The predictor of the proof plan (`Nov26-proof-plan.md` §1, §3): `selTerms`, `predCode`,
+  computed with `Bs.ops` modulo `p ^ c`, then `Bs.digit · (V / e)`.
+* `mode`: 0 = prototype V1 (residue field, all residues), 1 = V1-lin, 2 = `predCode`.
+-/
+
+namespace Enumeration.StepB
+open Enumeration Enumeration.Proto
+
+variable {σ : Type}
+
+/-! ### The predictor of the proof plan -/
+
+/-- Row `r` (coefficient `a = χ_r`), `j = j₀, …`: the selected `(j, C(r, j) χ_r (-χ_0) ^ (a' - v))`,
+where the weight `e v + (r - j) + (m + 1) j` equals `V`, `a' = V / e`. -/
+def selRow (Bs : Base σ) (e m V r : Nat) (a negc0 : σ) :
+    Nat → List Nat → List (Nat × σ) → List (Nat × σ)
+  | _, [], acc => acc
+  | j, b :: bs, acc =>
+    let d := Bs.ops.nsmul b a
+    let v := Bs.vp d
+    selRow Bs e m V r a negc0 (j + 1) bs
+      (if e * v + (r - j) + (m + 1) * j == V then
+        (j, Bs.ops.mul d (pw Bs.ops negc0 (V / e - v))) :: acc
+      else acc)
+
+def selAux (Bs : Base σ) (e m V : Nat) (negc0 : σ) :
+    Nat → List σ → List (List Nat) → List (Nat × σ) → List (Nat × σ)
+  | _, [], _, acc => acc
+  | _, _ :: _, [], acc => acc
+  | r, a :: as, row :: rows, acc =>
+    selAux Bs e m V negc0 (r + 1) as rows (selRow Bs e m V r a negc0 1 row.tail acc)
+
+/-- The selected terms of a node (once per node). -/
+def selTerms (Bs : Base σ) (e m V : Nat) (rows : List (List Nat)) (chi : List σ) :
+    List (Nat × σ) :=
+  selAux Bs e m V (Bs.ops.sub Bs.ops.zero (chi.headD Bs.ops.zero)) 0 (chi ++ [Bs.ops.one]) rows []
+
+/-- `z(γ) = χ_i - ∑ code_j γ ^ j`. -/
+def predCodeT (Bs : Base σ) (terms : List (Nat × σ)) (chiI gamma : σ) : σ :=
+  terms.foldl (fun acc t => Bs.ops.sub acc (Bs.ops.mul t.2 (pw Bs.ops gamma t.1))) chiI
+
+/-- `predCode` with the signature of the proof plan. -/
+def predCode (Bs : Base σ) (c e m : Nat) (rows : List (List Nat)) (chi : List σ) (gamma : σ) : σ :=
+  let V := levelBound Bs c e m rows chi
+  predCodeT Bs (selTerms Bs e m V rows chi) (chi.getD (V % e) Bs.ops.zero) gamma
+
+/-- `keep` of the proof plan, as the list of kept representatives (guard outside). -/
+def keepP (Bs : Base σ) (e m V : Nat) (rows : List (List Nat)) (chi : List σ) (T : Trie σ) :
+    List σ :=
+  let terms := selTerms Bs e m V rows chi
+  let chiI := chi.getD (V % e) Bs.ops.zero
+  let D := allowedList Bs e V T
+  Bs.reps.filter fun g => D.contains (Bs.digit (predCodeT Bs terms chiI g) (V / e))
+
+/-! ### One traversal, three predictors, U1 on or off -/
+
+def keepSel (Bs : Base σ) (Rs : Res) (mode c e m V : Nat) (rows : List (List Nat)) (chi : List σ)
+    (T : Trie σ) : List σ :=
+  if mode == 2 then
+    (if 2 ≤ c && V < e * c then keepP Bs e m V rows chi T else Bs.reps)
+  else if V < e * c then
+    (if mode == 1 then keepV1lin Bs Rs e m V rows chi T else keepV1 Bs Rs e m V rows chi T)
+  else Bs.reps
+
+def exploreG (Bs : Base σ) (Rs : Res) (mode c e : Nat) (rows : List (List Nat))
+    (trie : Trie σ) (self : Nat) : Nat → Nat → List σ → Option (List Nat)
+  | 0, _, _ => none
+  | fuel + 1, m, chi =>
+    let V := levelBound Bs c e m rows chi
+    let T := trie.lookup Bs c e V chi
+    if T.isEmpty then some []
+    else if T.maxD < m + 1 && (T.isOnly self || e * c ≤ V) then some (T.indices (e * c + 1))
+    else
+      collect (fun gamma =>
+        match child Bs c e chi m gamma with
+        | none => none
+        | some chi' => exploreG Bs Rs mode c e rows trie self fuel (m + 1) chi')
+        (keepSel Bs Rs mode c e m V rows chi T)
+
+/-- U1: the part of the trie reached from the root through the levels `0, …, e - 1`, following
+the digits of `φ` there (all zero: `φ` is Eisenstein; the scaled polynomial of `δ π` has the same
+digits there). Computed once per field and twist. -/
+def rootPart (Bs : Base σ) (e : Nat) (trie : Trie σ) (phi : List σ) : Trie σ :=
+  Trie.descend Bs e phi e 0 trie
+
+/-- U1: does `δ` pass? The digit of level `e` of the polynomial of `δ π` is
+`Bs.digit (φ_0 δ ^ e) 1`; it must be allowed below the part `T0`. -/
+def passU (Bs : Base σ) (e : Nat) (T0 : Trie σ) (phi0 delta : σ) : Bool :=
+  allowed Bs e e T0 (Bs.digit (Bs.ops.mul phi0 (pw Bs.ops delta e)) 1)
+
+def rootLeavesG (Bs : Base σ) (Rs : Res) (mode : Nat) (u : Bool) (c e fuel : Nat) (trie : Trie σ)
+    (self : Nat) (phi : List σ) : Option (List Nat) :=
+  let T0 := rootPart Bs e trie phi
+  let phi0 := phi.headD Bs.ops.zero
+  collect (fun delta =>
+    if u && !passU Bs e T0 phi0 delta then some []
+    else exploreG Bs Rs mode c e (pascalRows e [1]) trie self fuel 1 (scalePoly Bs.ops e delta 0 phi))
+    Bs.reps.tail
+
+def leavesG (Bs : Base σ) (Rs : Res) (mode : Nat) (u : Bool) (c e fuel : Nat)
+    (twists : List (σ → σ)) (trie : Trie σ) (listed : List (List σ)) (t : Nat) :
+    Option (List Nat) :=
+  collect (fun tw => rootLeavesG Bs Rs mode u c e fuel trie t ((listed.getD t []).map tw)) twists
+
+def checkTargetG (Bs : Base σ) (Rs : Res) (mode : Nat) (u : Bool) (c e fuel : Nat)
+    (twists : List (σ → σ)) (trie : Trie σ) (listed : List (List σ)) (w t : Nat) : Bool :=
+  match leavesG Bs Rs mode u c e fuel twists trie listed t with
+  | none => false
+  | some l => l.all (· == t) && l.length == w
+
+/-! ### Drivers -/
+
+def runG (name : String) (Bs : Base σ) (Rs : Res) (mode : Nat) (u : Bool) (c e fuel : Nat)
+    (twists : List (σ → σ)) (trie : Trie σ) (listed : List (List σ)) (ws : List Nat)
+    (ts : List Nat) : IO Unit := do
+  let t0 ← IO.monoMsNow
+  let mut bad : List Nat := []
+  for t in ts do
+    let ok ← IO.lazyPure fun _ => checkTargetG Bs Rs mode u c e fuel twists trie listed (ws.getD t 0) t
+    if !ok then bad := t :: bad
+  let t1 ← IO.monoMsNow
+  IO.println s!"RUN mode={mode} U1={u} {name} fields={ts.length} failures={bad.reverse} ms={t1 - t0}"
+  (← IO.getStdout).flush
+
+def runOldT (name : String) (Bs : Base σ) (c e fuel : Nat) (twists : List (σ → σ))
+    (trie : Trie σ) (listed : List (List σ)) (ws : List Nat) (ts : List Nat) : IO Unit := do
+  let t0 ← IO.monoMsNow
+  let mut bad : List Nat := []
+  for t in ts do
+    let ok ← IO.lazyPure fun _ => checkTarget Bs c e fuel twists trie listed (ws.getD t 0) t
+    if !ok then bad := t :: bad
+  let t1 ← IO.monoMsNow
+  IO.println s!"OLD {name} fields={ts.length} failures={bad.reverse} ms={t1 - t0}"
+  (← IO.getStdout).flush
+
+/-- The first level of today (`scalePoly`, `levelBound`, `lookup` for every `δ`). -/
+def firstOld (name : String) (Bs : Base σ) (c e : Nat) (twists : List (σ → σ)) (trie : Trie σ)
+    (listed : List (List σ)) (ts : List Nat) : IO Unit := do
+  let t0 ← IO.monoMsNow
+  let rows := pascalRows e [1]
+  let mut n := 0
+  for t in ts do
+    for tw in twists do
+      let phi := (listed.getD t []).map tw
+      let k ← IO.lazyPure fun _ => (Bs.reps.tail.filter fun delta =>
+        let chi := scalePoly Bs.ops e delta 0 phi
+        !(trie.lookup Bs c e (levelBound Bs c e 1 rows chi) chi).isEmpty).length
+      n := n + k
+  let t1 ← IO.monoMsNow
+  IO.println s!"FIRST-OLD {name} fields={ts.length} lookupNonempty={n} ms={t1 - t0}"
+  (← IO.getStdout).flush
+
+/-- The first level with U1: the selection, then `scalePoly`, `levelBound`, `lookup` for the kept. -/
+def firstU (name : String) (Bs : Base σ) (c e : Nat) (twists : List (σ → σ)) (trie : Trie σ)
+    (listed : List (List σ)) (ts : List Nat) : IO Unit := do
+  let t0 ← IO.monoMsNow
+  let rows := pascalRows e [1]
+  let mut n := 0
+  for t in ts do
+    for tw in twists do
+      let phi := (listed.getD t []).map tw
+      let k ← IO.lazyPure fun _ =>
+        let T0 := rootPart Bs e trie phi
+        let phi0 := phi.headD Bs.ops.zero
+        (Bs.reps.tail.filter fun delta =>
+          passU Bs e T0 phi0 delta &&
+          let chi := scalePoly Bs.ops e delta 0 phi
+          !(trie.lookup Bs c e (levelBound Bs c e 1 rows chi) chi).isEmpty).length
+      n := n + k
+  let t1 ← IO.monoMsNow
+  IO.println s!"FIRST-U1 {name} fields={ts.length} lookupNonempty={n} ms={t1 - t0}"
+  (← IO.getStdout).flush
+
+/-- The selection of U1 alone, timed; then (untimed) the distribution of the number of `δ` that
+pass per field and twist, and whether the single one is `δ = 1`. -/
+def selU [BEq σ] (name : String) (Bs : Base σ) (e : Nat) (twists : List (σ → σ)) (trie : Trie σ)
+    (listed : List (List σ)) (ts : List Nat) : IO Unit := do
+  let t0 ← IO.monoMsNow
+  let mut n := 0
+  for t in ts do
+    for tw in twists do
+      let phi := (listed.getD t []).map tw
+      let k ← IO.lazyPure fun _ =>
+        let T0 := rootPart Bs e trie phi
+        let phi0 := phi.headD Bs.ops.zero
+        (Bs.reps.tail.filter fun delta => passU Bs e T0 phi0 delta).length
+      n := n + k
+  let t1 ← IO.monoMsNow
+  -- distribution (untimed)
+  let mut hist : List (Nat × Nat) := []
+  let mut onlyOne := 0
+  let mut pairs := 0
+  for t in ts do
+    for tw in twists do
+      pairs := pairs + 1
+      let phi := (listed.getD t []).map tw
+      let T0 := rootPart Bs e trie phi
+      let phi0 := phi.headD Bs.ops.zero
+      let kept := Bs.reps.tail.filter fun delta => passU Bs e T0 phi0 delta
+      let k := kept.length
+      hist := match hist.find? (·.1 == k) with
+        | some _ => hist.map fun x => if x.1 == k then (x.1, x.2 + 1) else x
+        | none => (k, 1) :: hist
+      if kept == [Bs.ops.one] then onlyOne := onlyOne + 1
+  IO.println s!"SEL-U1 {name} fields={ts.length} fieldTwists={pairs} candidates={pairs * (Bs.reps.length - 1)} passed={n} hist(count,#fieldTwists)={hist.reverse} exactlyDelta1={onlyOne} ms={t1 - t0}"
+  (← IO.getStdout).flush
+
+/-- Leaf lists of a variant against `rootLeaves` / `checkTarget` (the original). -/
+def compareG (name : String) (Bs : Base σ) (Rs : Res) (mode : Nat) (u : Bool) (c e fuel : Nat)
+    (twists : List (σ → σ)) (trie : Trie σ) (listed : List (List σ)) (ws : List Nat)
+    (ts : List Nat) : IO Unit := do
+  let mut same := 0
+  let mut diff : List Nat := []
+  let mut oldOK := 0
+  let mut tOld := 0
+  let mut tNew := 0
+  for t in ts do
+    let a ← IO.monoMsNow
+    let lo ← IO.lazyPure fun _ => leavesOld Bs c e fuel twists trie listed t
+    let ok ← IO.lazyPure fun _ => checkTarget Bs c e fuel twists trie listed (ws.getD t 0) t
+    let b ← IO.monoMsNow
+    let ln ← IO.lazyPure fun _ => leavesG Bs Rs mode u c e fuel twists trie listed t
+    let c' ← IO.monoMsNow
+    tOld := tOld + (b - a)
+    tNew := tNew + (c' - b)
+    if ok then oldOK := oldOK + 1
+    if lo == ln && lo.isSome then same := same + 1
+    else
+      diff := t :: diff
+      IO.println s!"  DIFF field {t}: old={lo} new={ln}"
+  IO.println s!"LEAVES mode={mode} U1={u} {name} fields={ts} same={same} diff={diff.reverse} checkTargetOld={oldOK} oldms={tOld} newms={tNew}"
+  (← IO.getStdout).flush
+
+/-! ### Agreement of the predictors (instrumented old traversal) -/
+
+structure AStats where
+  nodes : Nat := 0
+  nodesNoPred : Nat := 0     -- expanding nodes with V ≥ e c or c < 2
+  gammas : Nat := 0
+  childFail : Nat := 0
+  predVsV1 : Nat := 0
+  predVsTrue : Nat := 0
+  v1VsTrue : Nat := 0
+  details : List String := []
+  deriving Repr
+
+partial def exploreA [Repr σ] (Bs : Base σ) (Rs : Res) (c e : Nat) (rows : List (List Nat))
+    (trie : Trie σ) (self : Nat) (tag : String) (st : IO.Ref AStats) :
+    Nat → Nat → List σ → IO (Option (List Nat))
+  | 0, _, _ => pure none
+  | fuel + 1, m, chi => do
+    let V := levelBound Bs c e m rows chi
+    let T := trie.lookup Bs c e V chi
+    if T.isEmpty then return some []
+    else if T.maxD < m + 1 && (T.isOnly self || e * c ≤ V) then return some (T.indices (e * c + 1))
+    else
+      let kids := Bs.reps.map fun g => (g, child Bs c e chi m g)
+      if 2 ≤ c && V < e * c then
+        let terms := selTerms Bs e m V rows chi
+        let chiI := chi.getD (V % e) Bs.ops.zero
+        let sT := sTerms Bs Rs e m V rows chi
+        let parent := resDigit Bs Rs chiI (V / e)
+        let etaA := npow Rs.R (eta Bs Rs chi) (V / e)
+        let mut s ← st.get
+        s := { s with nodes := s.nodes + 1 }
+        for (g, ch?) in kids do
+          s := { s with gammas := s.gammas + 1 }
+          let dp := Bs.digit (predCodeT Bs terms chiI g) (V / e)
+          let d1 := digitV1 Bs Rs parent etaA sT g
+          if dp != d1 then s := { s with predVsV1 := s.predVsV1 + 1 }
+          match ch? with
+          | none => s := { s with childFail := s.childFail + 1 }
+          | some ch =>
+            let dt := digit Bs e ch V
+            if dp != dt then s := { s with predVsTrue := s.predVsTrue + 1 }
+            if d1 != dt then s := { s with v1VsTrue := s.v1VsTrue + 1 }
+            if (dp != dt || d1 != dt || dp != d1) && s.details.length < 30 then
+              s := { s with details := s!"{tag} m={m} V={V} chi={repr chi} gamma={repr g} pred={dp} v1={d1} true={dt} terms={terms.length}" :: s.details }
+        st.set s
+      else
+        st.modify fun s => { s with nodes := s.nodes + 1, nodesNoPred := s.nodesNoPred + 1 }
+      let mut acc : List Nat := []
+      let mut ok := true
+      for (_, ch?) in kids do
+        match ch? with
+        | none => ok := false
+        | some ch =>
+          match ← exploreA Bs Rs c e rows trie self tag st fuel (m + 1) ch with
+          | none => ok := false
+          | some l => acc := acc ++ l
+      return if ok then some acc else none
+
+def agree [Repr σ] (name : String) (Bs : Base σ) (Rs : Res) (c e fuel : Nat)
+    (twists : List (σ → σ)) (trie : Trie σ) (listed : List (List σ)) (ws : List Nat)
+    (ts : List Nat) : IO Unit := do
+  let st ← IO.mkRef ({} : AStats)
+  let t0 ← IO.monoMsNow
+  let mut badLeaves : List Nat := []
+  for t in ts do
+    let mut acc : List Nat := []
+    let mut ok := true
+    let mut k := 0
+    for tw in twists do
+      for delta in Bs.reps.tail do
+        match ← exploreA Bs Rs c e (pascalRows e [1]) trie t s!"field={t} twist={k} delta={repr delta}" st fuel 1
+            (scalePoly Bs.ops e delta 0 ((listed.getD t []).map tw)) with
+        | none => ok := false
+        | some l => acc := acc ++ l
+      k := k + 1
+    let l : Option (List Nat) := if ok then some acc else none
+    let okOld := match l with
+      | some l => l.all (· == t) && l.length == ws.getD t 0
+      | none => false
+    let lp ← IO.lazyPure fun _ => leavesG Bs Rs 2 false c e fuel twists trie listed t
+    if !(okOld && l == lp) then badLeaves := t :: badLeaves
+  let t1 ← IO.monoMsNow
+  let s ← st.get
+  IO.println s!"AGREE {name} fields={ts.length} expandingNodes={s.nodes} nodesWithoutPredictor={s.nodesNoPred} gammas={s.gammas} childFail={s.childFail} predVsV1={s.predVsV1} predVsTrue={s.predVsTrue} v1VsTrue={s.v1VsTrue} leavesPredNotOld={badLeaves.reverse} ms={t1 - t0}"
+  for d in s.details.reverse do IO.println s!"  MISMATCH {d}"
+  (← IO.getStdout).flush
+
+end Enumeration.StepB

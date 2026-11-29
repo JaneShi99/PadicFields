@@ -844,3 +844,137 @@ large D classes.
   classes of the D pairs ((16, 2) class (16, 1) alone 54.9 %), and whether the rules reach them
   is what the sample of step 1 is for. For those the data is a second obstacle: the kernel
   cannot read the text that `native_decide` reads.
+
+## 18. Step 1, part A: the rules C and S measured, 28 November
+
+An unverified traversal with two switches (source: `Nov26-step1a-traversal.lean.txt`): C, the
+single-digit filter evaluated for every residue, and S, the leaf rule of section 15. With both
+off it returns what `rootLeaves` returns. **In every class and variant below the leaf lists
+equal those of the checker, `checkTarget` is true on every field run, and the count for claim
+S3 (a node where the rule S holds for the first time but `T` is not `{self}`) is 0.**
+Everything here is **[measured]** unless marked.
+
+**(17, 17), class (17, 1), all 289 fields, compiled.**
+
+| variant | seconds | children γ = 0 | children γ ≠ 0 | skipped by C | depth of a leaf, max / mean |
+|---|---|---|---|---|---|
+| checker | 72.7 | 15,216 | 243,456 | | 33 / 28.6 |
+| C | 2.76 | 7,586 | 7,902 | 243,184 | 33 / 28.6 |
+| S | 0.291 | 49 | 784 | | 2 / 1.57 |
+| C and S | 0.140 | 49 | 272 | 512 | 2 / 1.57 |
+
+Without S the depths of the leaves are the different exponents, 17 to 33. With S: 240 leaves
+at m = 1 and 321 at m = 2, as predicted by hand. Only 49 nodes expand at all.
+
+**(17, 17) in the kernel, a whole field in one `decide +kernel`.**
+
+| field | C alone (section 9, in pieces) | S alone | C and S |
+|---|---|---|---|
+| 0 | 2.7 s | 21.8 s, 6.1 GB | 0.97 s, 0.86 GB |
+| 8 | 2.6 s | 21.2 s, 6.1 GB | 0.96 s, 0.86 GB |
+| 32 | 595 s, 5.9 GB | 21.1 s, 6.1 GB | 21.0 s, 6.1 GB |
+
+A child with γ ≠ 0 costs about 1.3 s; 16 of them in one check need 6.1 GB. **[inferred]** The
+class with C and S: 272 such children and 289 fields at about 1 s, so about 10 to 15 minutes
+of kernel CPU, against 93 hours with the checker and about 3 hours with C alone; with S alone
+about 20 to 25 minutes. No field needs to be cut in pieces for the time; the memory of the 49
+nodes that expand (6 GB) is what remains.
+
+**Samples of two large classes of the D pairs, compiled, milliseconds per field (mean).**
+
+| class | fields sampled | checker | C | S | C and S | leaf depth, checker → S |
+|---|---|---|---|---|---|---|
+| (16, 2) class (16, 1) | 300 of 765,088 | 42.5 | 13.0 | 6.67 | 2.49 | max 79, mean 67 → max 17, mean 15.5 |
+| (18, 3) class (18, 1) | 200 of 91,995 | 80.6 | 17.0 | 12.2 | 2.53 | max 53, mean 47 → max 10, mean 9 |
+
+So with q = 2, C alone gives 3.3 times, more than q (the correction of section 16), and C with
+S gives 17 and 32 times. Children with γ ≠ 0 that are computed, per field of (16, 1): 135 with
+the checker, 34 with C, 22 with S, 7 with both.
+
+**(16, 2) class (16, 1) in the kernel, C and S, a whole field, on a trie reduced to the 300
+sampled polynomials** (timing only; compiled, the counts on the reduced trie equal those on the
+full one): a typical field (7 children with γ ≠ 0) 8.4 s and 3.2 GB; the largest tree (20) 28.2 s
+and 7.7 GB; field 0 (17) 23.4 s and 6.6 GB. **[inferred, crude]** At 9 s a field the class is
+about 1,900 kernel hours (80 CPU-days), against the 43,000 hours estimated for the checker.
+
+**The cost of S where it cannot help: (14, 2) class (2, 7), e = 2.** Compiled, whole class,
+three runs: 12.98, 13.00, 12.78 s without S and 12.78, 12.80, 13.12 s with it; with C 1.73 s
+and with C and S 1.77 s. In the kernel on three pieces: 31 → 33 ms, 22 → 23 ms, 21.4 → 21.5 s.
+S changes no count there. So about 1 %, within the noise.
+
+**Failures.** Two kernel runs of whole fields of (14, 2) class (2, 7) ran out of memory (one
+was killed at 12.7 GB before a guard was added). They are not measurements.
+
+**Not done.** The checker itself in the kernel on whole fields of (17, 17) (it stays
+inferred). Kernel runs of (18, 3) class (18, 1). Kernel runs with the full trie of
+(16, 2) class (16, 1): it cannot be written as literal data.
+
+## 19. Step 1, part B: the rule U1 and the predictor of the proof plan, 28 November
+
+Unverified code (source: `Nov26-step1b-traversal.lean.txt`). No mismatch and no failure in any
+run. **[measured]** unless marked.
+
+**The predictor that the proof covers.** `predCode` (arithmetic modulo p^c, then one digit;
+`Nov26-proof-plan.md`) against the predictor of the prototype (residue field, "V1"):
+
+- Agreement at every expanding node and every γ of the whole classes (7, 7), (17, 17) and
+  (14, 2) class (2, 7): 16,486 nodes, 315,236 values of γ; `predCode`, V1 and the digit of the
+  child itself are equal every time. No node had V ≥ e c.
+- Compiled, whole classes, milliseconds: (7, 7) 174 with the checker, 21 with V1, 17 with
+  `predCode`; (17, 17) 72,683 / 2,727 / 2,601; (14, 2) class (2, 7) 12,752 / 1,740 / 1,453.
+- Kernel: all 243 pieces of (7, 7): 589 s with the checker, 52.8 s with V1, 49.1 s with
+  `predCode`. Pieces 56, 57, 112 of field 0 of (14, 2) class (2, 7): 7.9, 8.4, 8.0 s with the
+  checker; 0.69, 0.68, 3.27 s with V1; 0.35, 0.35, 1.08 s with `predCode`.
+
+So the rule that the proof plan proves is the faster one, and point 2 of section 16 is met for
+C: the timed rule and the proved rule can be the same.
+
+**U1 on the classes with large f.** Compiled, seconds.
+
+| | (22, 2) class (2, 11), fields 0 to 124 | (21, 3) class (3, 7), fields 0 to 103 |
+|---|---|---|
+| C (all residues), total | 178.5 | 72.6 |
+| of which the first level | 86.7 | 40.7 |
+| C with U1, total | 140.0 | 48.3 |
+| of which the first level | 48.5 | 16.7 |
+| the selection of U1 alone | 49.6 | 17.3 |
+| C on a basis (V1-lin) with U1, total | 58.4 | 21.3 |
+| unit multiples that pass, per field and twist | 1 of 2,047, always δ = 1 | 1 of 2,186, always δ = 1 |
+
+- The prediction of section 16 holds: exactly one unit multiple passes.
+- With U1 the first level *is* the selection: `φ₀ · δ^e` for every δ, about 18 µs each for
+  f = 11. U1 saves about 45 % of the first level and 22 % and 34 % of the whole. It does not
+  remove the first level; a table (U2) would be needed **[inferred]**.
+- The leaf lists of C with U1 equal those of the checker on 10 fields of each class and on all
+  of (7, 7).
+
+**The cost of U1 where it cannot help**, compiled, three runs each: (7, 7) 21, 21, 21 ms
+without and 20, 20, 20 with; (17, 17) 2,699, 2,660, 2,716 without and 2,713, 2,659, 2,664
+with. Within the noise. One unit multiple of 6, and of 16, passes.
+
+**Not done.** U1 in the kernel. `predCode` together with U1 on the classes with large f.
+
+## 20. Reading of step 1, and a recommendation, 28 November
+
+1. **S is the rule that matters most where e is large, and it is the smallest proof.** On
+   (17, 17): 250 times compiled alone, and a field in the kernel in 21 s at most. It gives
+   nothing for e = 2 and costs about 1 % there.
+2. **C is worth its proof as the second rule.** On top of S: 2 times on (17, 17), 2.7 times on
+   the sample of (16, 2) class (16, 1), 4.8 times on (18, 3) class (18, 1); alone 7 to 9 times
+   on the classes with e = 2. The predictor to prove is `predCode`.
+3. **U1 alone is not worth a proof now.** A quarter to a third on the classes with large f,
+   nothing elsewhere. Those classes need three things together to move much: U with a table,
+   C on a basis, and both proved. Leave them until such a class is a target.
+4. **Pieces may not be needed for the first target.** With S no tree of (17, 17) is deeper
+   than 2; a field is one check of at most 21 s. The memory of a check with 16 costly children
+   (6.1 GB) is the constraint; cutting such a node by children would lower it.
+5. **(17, 17) end to end: with S alone about 20 to 25 minutes of kernel CPU [inferred], with S
+   and C about 10 to 15.** So the first end-to-end result does not need the proof of C.
+6. **The large D classes.** (16, 2) class (16, 1) with S and C: about 9 s a field in the
+   kernel on three fields, so about 1,900 hours **[inferred, crude]**, and 3 to 8 GB a field.
+   Twenty times better than before and still not a thing for this machine; and its data cannot
+   be given to the kernel as it is stored now.
+
+**Recommended order for the proofs (step 3), for the user and the reviewer to decide:** S
+first, with the links to the class theorems, then (17, 17) end to end with S alone; then C
+(`predCode`); U later, with a table, if a class with large f becomes a target.

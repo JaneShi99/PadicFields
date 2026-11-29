@@ -1,0 +1,299 @@
+import Enumeration.Checker
+import ProtoFilter
+
+/-!
+# MEASUREMENT ONLY (unverified): the traversal of `explore` with two switches
+
+* `useC`: the single-digit filter of change C, variant V1 (`Proto.keepV1`: the predicted digit is
+  evaluated for every residue), at expanding nodes with `V < e * c`.
+* `useS`: change S of Nov26.md section 15: `W₁` = min of the terms of `levelBound` with `j = 1`,
+  `W₂` = min of the terms with `j ≥ 2` (both capped at `e * c`, which leaves the rule unchanged:
+  with `W₁ < e c`, `W₁ < min(e c, W₂) ↔ W₁ < W₂`); `V = min W₁ W₂` = `levelBound`; leaf test
+  `(W₁ < W₂ && W₁ < e c || T.maxD < m + 1) && (T.isOnly self || e c ≤ V)`.
+
+With both switches off, `exploreX` is `explore` term by term.
+-/
+
+namespace Enumeration.StepA
+open Enumeration Enumeration.Proto
+
+variable {σ : Type}
+
+/-- `rowBound`, with the minimum over `j = 1` in `w1` and over `j ≥ 2` in `w2`. -/
+def rowBound2 (Bs : Base σ) (e m i : Nat) (a : σ) : Nat → List Nat → Nat → Nat → Nat × Nat
+  | _, [], w1, w2 => (w1, w2)
+  | j, b :: bs, w1, w2 =>
+    let t := e * Bs.vp (Bs.ops.nsmul b a) + (i - j) + (m + 1) * j
+    if j == 1 then rowBound2 Bs e m i a (j + 1) bs (min w1 t) w2
+    else rowBound2 Bs e m i a (j + 1) bs w1 (min w2 t)
+
+def levelBound2Aux (Bs : Base σ) (e m : Nat) :
+    Nat → List σ → List (List Nat) → Nat → Nat → Nat × Nat
+  | _, [], _, w1, w2 => (w1, w2)
+  | _, _ :: _, [], w1, w2 => (w1, w2)
+  | i, a :: as, r :: rs, w1, w2 =>
+    let x := rowBound2 Bs e m i a 1 r.tail w1 w2
+    levelBound2Aux Bs e m (i + 1) as rs x.1 x.2
+
+/-- `(W₁, W₂)`, each capped at `e * c`; `min W₁ W₂ = levelBound`. -/
+def levelBound2 (Bs : Base σ) (c e m : Nat) (rows : List (List Nat)) (chi : List σ) : Nat × Nat :=
+  levelBound2Aux Bs e m 0 (chi ++ [Bs.ops.one]) rows (e * c) (e * c)
+
+/-- `V` and the S condition at a node. -/
+def levelS (Bs : Base σ) (useS : Bool) (c e m : Nat) (rows : List (List Nat)) (chi : List σ) :
+    Nat × Bool :=
+  if useS then
+    let W := levelBound2 Bs c e m rows chi
+    (min W.1 W.2, W.1 < W.2 && W.1 < e * c)
+  else (levelBound Bs c e m rows chi, false)
+
+/-- The traversal with the two switches (plain: used for timing and in the kernel). -/
+def exploreX (Bs : Base σ) (Rs : Res) (useC useS : Bool) (c e : Nat) (rows : List (List Nat))
+    (trie : Trie σ) (self : Nat) : Nat → Nat → List σ → Option (List Nat)
+  | 0, _, _ => none
+  | fuel + 1, m, chi =>
+    let L := levelS Bs useS c e m rows chi
+    let V := L.1
+    let T := trie.lookup Bs c e V chi
+    if T.isEmpty then some []
+    else if (L.2 || T.maxD < m + 1) && (T.isOnly self || e * c ≤ V) then
+      some (T.indices (e * c + 1))
+    else
+      collect (fun gamma =>
+        match child Bs c e chi m gamma with
+        | none => none
+        | some chi' => exploreX Bs Rs useC useS c e rows trie self fuel (m + 1) chi')
+        (if useC && V < e * c then keepV1 Bs Rs e m V rows chi T else Bs.reps)
+
+def rootLeavesX (Bs : Base σ) (Rs : Res) (useC useS : Bool) (c e fuel : Nat) (trie : Trie σ)
+    (self : Nat) (phi : List σ) : Option (List Nat) :=
+  collect (fun delta =>
+    exploreX Bs Rs useC useS c e (pascalRows e [1]) trie self fuel 1 (scalePoly Bs.ops e delta 0 phi))
+    Bs.reps.tail
+
+def leavesX (Bs : Base σ) (Rs : Res) (useC useS : Bool) (c e fuel : Nat) (twists : List (σ → σ))
+    (trie : Trie σ) (self : Nat) (phi : List σ) : Option (List Nat) :=
+  collect (fun tw => rootLeavesX Bs Rs useC useS c e fuel trie self (phi.map tw)) twists
+
+/-- `checkTarget` with the switches (phi given directly). -/
+def checkTargetX (Bs : Base σ) (Rs : Res) (useC useS : Bool) (c e fuel : Nat)
+    (twists : List (σ → σ)) (trie : Trie σ) (phi : List σ) (w t : Nat) : Bool :=
+  match leavesX Bs Rs useC useS c e fuel twists trie t phi with
+  | none => false
+  | some l => l.all (· == t) && l.length == w
+
+/-- The old leaves, by the frozen `rootLeaves`. -/
+def leavesOld (Bs : Base σ) (c e fuel : Nat) (twists : List (σ → σ))
+    (trie : Trie σ) (self : Nat) (phi : List σ) : Option (List Nat) :=
+  collect (fun tw => rootLeaves Bs c e fuel trie self (phi.map tw)) twists
+
+/-! ### The counted traversal -/
+
+structure Stats where
+  firstTried : Nat := 0     -- (a) first-level unit multiples tried
+  firstNonEmpty : Nat := 0  -- (a) ... whose lookup at m = 1 is not empty
+  kids0 : Nat := 0          -- (b) children computed with γ = 0
+  kidsNZ : Nat := 0         -- (c) children computed with γ ≠ 0
+  skipC : Nat := 0          -- (d) children skipped by C
+  skipCNZ : Nat := 0        -- (d) ... of which γ ≠ 0
+  predNodes : Nat := 0      -- (e) nodes where the predictor of C was evaluated
+  leaves : Nat := 0         -- (f) leaves (leaf test fired)
+  leafDepthSum : Nat := 0
+  leafDepthMax : Nat := 0
+  hist : Array Nat := Array.replicate 100 0
+  emptyEnds : Nat := 0      -- nodes ending at an empty lookup
+  expanding : Nat := 0      -- nodes with children
+  s3First : Nat := 0        -- nodes where the S condition holds for the first time on a branch
+  s3Bad : Nat := 0          -- (g) ... with T not empty and not only `self`
+  s3Empty : Nat := 0        -- ... with T empty
+  sEarly : Nat := 0         -- leaves made by the S condition where the old test would not fire
+  lbNodes : Nat := 0        -- (h) level-bound passes, one per node visited
+  lbPred : Nat := 0         -- (h) term passes of the predictor (`sTerms`), one per predictor node
+  childFail : Nat := 0
+  deriving Repr
+
+def Stats.add (a b : Stats) : Stats :=
+  { firstTried := a.firstTried + b.firstTried, firstNonEmpty := a.firstNonEmpty + b.firstNonEmpty,
+    kids0 := a.kids0 + b.kids0, kidsNZ := a.kidsNZ + b.kidsNZ, skipC := a.skipC + b.skipC,
+    skipCNZ := a.skipCNZ + b.skipCNZ, predNodes := a.predNodes + b.predNodes,
+    leaves := a.leaves + b.leaves, leafDepthSum := a.leafDepthSum + b.leafDepthSum,
+    leafDepthMax := max a.leafDepthMax b.leafDepthMax,
+    hist := (a.hist.zip b.hist).map fun x => x.1 + x.2,
+    emptyEnds := a.emptyEnds + b.emptyEnds, expanding := a.expanding + b.expanding,
+    s3First := a.s3First + b.s3First, s3Bad := a.s3Bad + b.s3Bad, s3Empty := a.s3Empty + b.s3Empty,
+    sEarly := a.sEarly + b.sEarly, lbNodes := a.lbNodes + b.lbNodes, lbPred := a.lbPred + b.lbPred,
+    childFail := a.childFail + b.childFail }
+
+/-- The counted traversal: same decisions as `exploreX`; the S condition is computed at every
+node (in every variant) to count (g); `seen` says it held at an ancestor. -/
+partial def exploreI (Bs : Base σ) (Rs : Res) (useC useS : Bool) (c e : Nat)
+    (rows : List (List Nat)) (trie : Trie σ) (self : Nat) (st : IO.Ref Stats) :
+    Nat → Nat → Bool → List σ → IO (Option (List Nat))
+  | 0, _, _, _ => pure none
+  | fuel + 1, m, seen, chi => do
+    let W := levelBound2 Bs c e m rows chi
+    let V := min W.1 W.2
+    if V != levelBound Bs c e m rows chi then
+      throw (IO.userError s!"levelBound2 mismatch at m={m} chi={repr (chi.map fun _ => 0)}")
+    let sCond := W.1 < W.2 && W.1 < e * c
+    let T := trie.lookup Bs c e V chi
+    st.modify fun s => { s with lbNodes := s.lbNodes + 1 }
+    if sCond && !seen then
+      st.modify fun s => { s with s3First := s.s3First + 1 }
+      if T.isEmpty then st.modify fun s => { s with s3Empty := s.s3Empty + 1 }
+      else if !T.isOnly self then st.modify fun s => { s with s3Bad := s.s3Bad + 1 }
+    let seen' := seen || sCond
+    if T.isEmpty then
+      st.modify fun s => { s with emptyEnds := s.emptyEnds + 1 }
+      return some []
+    let oldLeaf := T.maxD < m + 1 && (T.isOnly self || e * c ≤ V)
+    let leaf := ((useS && sCond) || T.maxD < m + 1) && (T.isOnly self || e * c ≤ V)
+    if leaf then
+      st.modify fun s => { s with
+        leaves := s.leaves + 1, leafDepthSum := s.leafDepthSum + m,
+        leafDepthMax := max s.leafDepthMax m,
+        hist := s.hist.modify (min m 99) (· + 1),
+        sEarly := if oldLeaf then s.sEarly else s.sEarly + 1 }
+      return some (T.indices (e * c + 1))
+    st.modify fun s => { s with expanding := s.expanding + 1 }
+    let kept :=
+      if useC && V < e * c then keepV1 Bs Rs e m V rows chi T else Bs.reps
+    if useC && V < e * c then
+      let nSkip := Bs.reps.length - kept.length
+      let nSkip0 := if Bs.reps.any Bs.ops.isZero && !kept.any Bs.ops.isZero then 1 else 0
+      st.modify fun s => { s with predNodes := s.predNodes + 1, lbPred := s.lbPred + 1, skipC := s.skipC + nSkip, skipCNZ := s.skipCNZ + (nSkip - nSkip0) }
+    let mut acc : List Nat := []
+    let mut ok := true
+    for g in kept do
+      if Bs.ops.isZero g then st.modify fun s => { s with kids0 := s.kids0 + 1 }
+      else st.modify fun s => { s with kidsNZ := s.kidsNZ + 1 }
+      match child Bs c e chi m g with
+      | none =>
+        st.modify fun s => { s with childFail := s.childFail + 1 }
+        ok := false
+      | some ch =>
+        match ← exploreI Bs Rs useC useS c e rows trie self st fuel (m + 1) seen' ch with
+        | none => ok := false
+        | some l => acc := acc ++ l
+    return if ok then some acc else none
+
+def leavesI (Bs : Base σ) (Rs : Res) (useC useS : Bool) (c e fuel : Nat) (twists : List (σ → σ))
+    (trie : Trie σ) (self : Nat) (phi : List σ) (st : IO.Ref Stats) : IO (Option (List Nat)) := do
+  let rows := pascalRows e [1]
+  let mut acc : List Nat := []
+  let mut ok := true
+  for tw in twists do
+    for delta in Bs.reps.tail do
+      let chi := scalePoly Bs.ops e delta 0 (phi.map tw)
+      let V := levelBound Bs c e 1 rows chi
+      let ne := !(trie.lookup Bs c e V chi).isEmpty
+      st.modify fun s => { s with firstTried := s.firstTried + 1, firstNonEmpty := if ne then s.firstNonEmpty + 1 else s.firstNonEmpty }
+      match ← exploreI Bs Rs useC useS c e rows trie self st fuel 1 false chi with
+      | none => ok := false
+      | some l => acc := acc ++ l
+  return if ok then some acc else none
+
+/-! ### Drivers -/
+
+def variants : List (String × Bool × Bool) :=
+  [("old", false, false), ("C", true, false), ("S", false, true), ("C+S", true, true)]
+
+def median (l : Array Nat) : Nat :=
+  let s := l.qsort (· < ·)
+  if s.size == 0 then 0 else s[s.size / 2]!
+
+def histText (h : Array Nat) : String :=
+  " ".intercalate ((List.range h.size).filterMap fun i =>
+    if h[i]! == 0 then none else some s!"{i}:{h[i]!}")
+
+def statsText (s : Stats) : String :=
+  s!"first={s.firstTried}/{s.firstNonEmpty} kids0={s.kids0} kidsNZ={s.kidsNZ} " ++
+  s!"skipC={s.skipC}(nz {s.skipCNZ}) predNodes={s.predNodes} leaves={s.leaves} " ++
+  s!"depthMax={s.leafDepthMax} depthMean={(Float.ofNat s.leafDepthSum) / (Float.ofNat (max 1 s.leaves))} " ++
+  s!"empty={s.emptyEnds} expanding={s.expanding} s3First={s.s3First} s3Bad(g)={s.s3Bad} " ++
+  s!"s3Empty={s.s3Empty} sEarly={s.sEarly} lbNodes={s.lbNodes} lbPred={s.lbPred} " ++
+  s!"childFail={s.childFail}\n    hist[{histText s.hist}]"
+
+/-- For the fields `ts` (polynomials `phis`): (1) timing of the frozen checker (`rootLeaves`) and
+of the four variants, per field, plain compiled code; (2) the counted traversal; (3) the leaf
+lists of all variants (plain and counted) against the frozen checker; (4) `checkTarget`. -/
+def runAll (name : String) (Bs : Base σ) (Rs : Res) (c e fuel : Nat) (twists : List (σ → σ))
+    (trie : Trie σ) (listed : List (List σ)) (ws : List Nat) (ts : List Nat)
+    (reps : Nat := 1) (counted : Bool := true) (verdict : Bool := true) : IO Unit := do
+  let la := listed.toArray
+  let wa := ws.toArray
+  let out ← IO.getStdout
+  -- reference leaves from the frozen checker, timed
+  let mut ref : Array (Option (List Nat)) := #[]
+  let mut tms : Array Nat := #[]
+  let mut verdOK := 0
+  let mut verdBad : List Nat := []
+  for _ in List.range reps do
+    ref := #[]
+    tms := #[]
+    for t in ts do
+      let phi := la[t]!
+      let a ← IO.monoNanosNow
+      let l ← IO.lazyPure fun _ => leavesOld Bs c e fuel twists trie t phi
+      let b ← IO.monoNanosNow
+      ref := ref.push l
+      tms := tms.push (b - a)
+    let tot := tms.foldl (· + ·) 0
+    IO.println s!"TIME {name} checker(rootLeaves) fields={ts.length} totalms={tot / 1000000} meanus={tot / 1000 / max 1 ts.length} medianus={median tms / 1000} maxus={tms.foldl max 0 / 1000}"
+    out.flush
+  if verdict then
+    for t in ts do
+      let ok ← IO.lazyPure fun _ => checkTarget Bs c e fuel twists trie listed (wa[t]!) t
+      if ok then verdOK := verdOK + 1 else verdBad := t :: verdBad
+    IO.println s!"VERDICT {name} checkTarget true on {verdOK} of {ts.length}; false on {verdBad.reverse}"
+  -- also: the verdict from the reference leaves
+  let mut refBad : List Nat := []
+  for (t, l) in ts.zip ref.toList do
+    match l with
+    | some l => if !(l.all (· == t) && l.length == wa[t]!) then refBad := t :: refBad
+    | none => refBad := t :: refBad
+  IO.println s!"REFVERDICT {name} leaves of rootLeaves give a false verdict on {refBad.reverse}"
+  for (vn, uc, us) in variants do
+    for _ in List.range reps do
+      let mut tv : Array Nat := #[]
+      let mut mism : List Nat := []
+      let mut slowest := (0, 0)
+      for (t, r) in ts.zip ref.toList do
+        let phi := la[t]!
+        let a ← IO.monoNanosNow
+        let l ← IO.lazyPure fun _ => leavesX Bs Rs uc us c e fuel twists trie t phi
+        let b ← IO.monoNanosNow
+        if b - a > slowest.2 then slowest := (t, b - a)
+        tv := tv.push (b - a)
+        if l != r || l.isNone then mism := t :: mism
+      let tot := tv.foldl (· + ·) 0
+      IO.println s!"TIME {name} {vn} fields={ts.length} totalms={tot / 1000000} meanus={tot / 1000 / max 1 ts.length} medianus={median tv / 1000} maxus={tv.foldl max 0 / 1000} slowest=field {slowest.1} mismatch(vs rootLeaves)={mism.reverse}"
+      out.flush
+    if counted then
+      let st ← IO.mkRef ({} : Stats)
+      let mut mism : List Nat := []
+      let mut perField : Array (Nat × Nat) := #[]
+      for (t, r) in ts.zip ref.toList do
+        let before := (← st.get).kidsNZ
+        let l ← leavesI Bs Rs uc us c e fuel twists trie t (la[t]!) st
+        perField := perField.push (t, (← st.get).kidsNZ - before)
+        if l != r || l.isNone then mism := t :: mism
+      let mx := perField.foldl (fun a x => if x.2 > a.2 then x else a) (0, 0)
+      IO.println s!"COUNT {name} {vn} mismatch(vs rootLeaves)={mism.reverse} maxKidsNZ=field {mx.1}:{mx.2}"
+      IO.println s!"    {statsText (← st.get)}"
+      out.flush
+
+/-- Fields `0, k, 2k, …`: `n` fields spread evenly over `0 … N - 1`. -/
+def spread (N n : Nat) : List Nat :=
+  (List.range n).map fun i => i * N / n
+
+/-- Only the per-field counters of the counted traversal (one variant), for chosen fields. -/
+def countFields (name : String) (Bs : Base σ) (Rs : Res) (uc us : Bool) (c e fuel : Nat)
+    (twists : List (σ → σ)) (trie : Trie σ) (listed : List (List σ)) (ts : List Nat) : IO Unit := do
+  let la := listed.toArray
+  for t in ts do
+    let st ← IO.mkRef ({} : Stats)
+    let l ← leavesI Bs Rs uc us c e fuel twists trie t (la[t]!) st
+    IO.println s!"FIELD {name} C={uc} S={us} t={t} leaves={l}\n    {statsText (← st.get)}"
+
+end Enumeration.StepA

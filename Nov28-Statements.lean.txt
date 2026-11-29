@@ -1,0 +1,459 @@
+import Enumeration.CompositeDegree
+import Enumeration.Split
+import Enumeration.Ranges
+
+/-! Proposed `Enumeration/Traversal.lean` (no Mathlib): the traversal with rule S built in and
+the rules C and U as arguments. -/
+
+namespace Enumeration
+
+variable {σ : Type}
+
+/-- `rowBound`, the terms with `j = 1` into `w1`, those with `j ≥ 2` into `w2`. -/
+def rowBound2 (Bs : Base σ) (e m i : Nat) (a : σ) : Nat → List Nat → Nat → Nat → Nat × Nat
+  | _, [], w1, w2 => (w1, w2)
+  | j, b :: bs, w1, w2 =>
+    let t := e * Bs.vp (Bs.ops.nsmul b a) + (i - j) + (m + 1) * j
+    if j == 1 then rowBound2 Bs e m i a (j + 1) bs (min w1 t) w2
+    else rowBound2 Bs e m i a (j + 1) bs w1 (min w2 t)
+
+def levelBound2Aux (Bs : Base σ) (e m : Nat) :
+    Nat → List σ → List (List Nat) → Nat → Nat → Nat × Nat
+  | _, [], _, w1, w2 => (w1, w2)
+  | _, _ :: _, [], w1, w2 => (w1, w2)
+  | i, a :: as, r :: rs, w1, w2 =>
+    let x := rowBound2 Bs e m i a 1 r.tail w1 w2
+    levelBound2Aux Bs e m (i + 1) as rs x.1 x.2
+
+/-- `(W₁, W₂)`, each capped at `e * c`; `min W₁ W₂ = levelBound` (`min_levelBound2`). -/
+def levelBound2 (Bs : Base σ) (c e m : Nat) (rows : List (List Nat)) (chi : List σ) : Nat × Nat :=
+  levelBound2Aux Bs e m 0 (chi ++ [Bs.ops.one]) rows (e * c) (e * c)
+
+/-- The rules that are arguments of the traversal. Fixed once; a value per rule set. -/
+structure Rules (σ : Type) where
+  /-- the leaf of rule S -/
+  useS : Bool
+  /-- the residues `γ` to expand at a node `(m, χ)` with level `V` and lookup `T` (rule C) -/
+  kids : Nat → List σ → Nat → Trie σ → List σ
+  /-- the unit multiples `δ` to start from, for the polynomial `φ` (rule U) -/
+  firsts : List σ → List σ
+
+/-- S alone: every residue, every unit multiple. -/
+def Rules.sOnly (Bs : Base σ) : Rules σ where
+  useS := true
+  kids := fun _ _ _ _ => Bs.reps
+  firsts := fun _ => Bs.reps.tail
+
+/-- No rule: the decisions of `explore` and `rootLeaves`. -/
+def Rules.none (Bs : Base σ) : Rules σ := { Rules.sOnly Bs with useS := false }
+
+def exploreR (Bs : Base σ) (c e : Nat) (rows : List (List Nat)) (trie : Trie σ) (R : Rules σ)
+    (self : Nat) : Nat → Nat → List σ → Option (List Nat)
+  | 0, _, _ => none
+  | fuel + 1, m, chi =>
+    let W := levelBound2 Bs c e m rows chi
+    let V := min W.1 W.2
+    let T := trie.lookup Bs c e V chi
+    if T.isEmpty then some []
+    else if ((R.useS && W.1 < W.2 && W.1 < e * c) || T.maxD < m + 1) &&
+        (T.isOnly self || e * c ≤ V) then some (T.indices (e * c + 1))
+    else
+      collect (fun gamma =>
+        match child Bs c e chi m gamma with
+        | none => none
+        | some chi' => exploreR Bs c e rows trie R self fuel (m + 1) chi') (R.kids m chi V T)
+
+def rootLeavesR (Bs : Base σ) (c e fuel : Nat) (trie : Trie σ) (R : Rules σ) (self : Nat)
+    (phi : List σ) : Option (List Nat) :=
+  collect (fun delta =>
+    exploreR Bs c e (pascalRows e [1]) trie R self fuel 1 (scalePoly Bs.ops e delta 0 phi))
+    (R.firsts phi)
+
+/-- `checkTarget` for any leaf function (`self`, `φ` ↦ leaves). -/
+def checkTargetBy (leaves : Nat → List σ → Option (List Nat)) (twists : List (σ → σ))
+    (listed : List (List σ)) (w t : Nat) : Bool :=
+  match collect (fun tw => leaves t ((listed.getD t []).map tw)) twists with
+  | none => false
+  | some l => l.all (· == t) && l.length == w
+
+def checkTargetsBy (leaves : Nat → List σ → Option (List Nat)) (twists : List (σ → σ))
+    (listed : List (List σ)) : Nat → List Nat → Bool
+  | _, [] => true
+  | t, w :: ws => checkTargetBy leaves twists listed w t && checkTargetsBy leaves twists listed (t + 1) ws
+
+end Enumeration
+
+/-! ## Statements (scratch: `sorry`) -/
+
+open Polynomial IsDiscreteValuationRing
+
+namespace Enumeration
+
+variable {σ : Type}
+
+/-! ### TraversalSpec.lean: code facts, no fields -/
+
+theorem min_levelBound2 (Bs : Base σ) (c e m : ℕ) (rows : List (List ℕ)) (chi : List σ) :
+    min (levelBound2 Bs c e m rows chi).1 (levelBound2 Bs c e m rows chi).2 =
+      levelBound Bs c e m rows chi := sorry
+
+theorem levelBound2_fst_le_term {Bs : Base σ} {c e m : ℕ} {rows : List (List ℕ)}
+    (hrows : IsPascal rows e) {chi : List σ} (hlen : chi.length = e) {i : ℕ} (hi1 : 1 ≤ i)
+    (hi : i ≤ e) :
+    (levelBound2 Bs c e m rows chi).1 ≤
+      e * Bs.vp (Bs.ops.nsmul i ((chi ++ [Bs.ops.one]).getD i Bs.ops.zero)) + (i - 1) + (m + 1) :=
+  sorry
+
+theorem levelBound2_snd_le_term {Bs : Base σ} {c e m : ℕ} {rows : List (List ℕ)}
+    (hrows : IsPascal rows e) {chi : List σ} (hlen : chi.length = e) {i j : ℕ} (hj : 2 ≤ j)
+    (hji : j ≤ i) (hi : i ≤ e) :
+    (levelBound2 Bs c e m rows chi).2 ≤
+      e * Bs.vp (Bs.ops.nsmul (i.choose j) ((chi ++ [Bs.ops.one]).getD i Bs.ops.zero)) +
+        (i - j) + (m + 1) * j := sorry
+
+theorem exists_levelBound2_fst_eq {Bs : Base σ} {c e m : ℕ} {rows : List (List ℕ)}
+    (hrows : IsPascal rows e) {chi : List σ} (hlen : chi.length = e)
+    (h : (levelBound2 Bs c e m rows chi).1 < e * c) :
+    ∃ i, 1 ≤ i ∧ i ≤ e ∧ (levelBound2 Bs c e m rows chi).1 =
+      e * Bs.vp (Bs.ops.nsmul i ((chi ++ [Bs.ops.one]).getD i Bs.ops.zero)) + (i - 1) + (m + 1) :=
+  sorry
+
+/-- With no rule the new traversal is the old one (a statement about code only). -/
+theorem exploreR_none (Bs : Base σ) (c e : ℕ) (rows : List (List ℕ)) (trie : Trie σ)
+    (self : ℕ) : ∀ fuel m chi, exploreR Bs c e rows trie (Rules.none Bs) self fuel m chi =
+      explore Bs c e rows trie self fuel m chi := sorry
+
+theorem checkTargets_eq_by {Bs : Base σ} {c e fuel : ℕ} {twists : List (σ → σ)}
+    {trie : Trie σ} {listed : List (List σ)} : ∀ (t : ℕ) (ws : List ℕ),
+    checkTargets Bs c e fuel twists trie listed t ws =
+      checkTargetsBy (rootLeaves Bs c e fuel trie) twists listed t ws
+  | _, [] => rfl
+  | t, w :: ws => by rw [checkTargets, checkTargetsBy, checkTargets_eq_by (t + 1) ws]; rfl
+
+theorem checkTargetBy_elim {leaves : ℕ → List σ → Option (List ℕ)} {twists : List (σ → σ)}
+    {listed : List (List σ)} {w t : ℕ} (h : checkTargetBy leaves twists listed w t = true) :
+    ∃ Ls : List (List ℕ),
+      List.Forall₂ (fun tw L => leaves t ((listed.getD t []).map tw) = some L) twists Ls ∧
+      (∀ L ∈ Ls, ∀ x ∈ L, x = t) ∧ (Ls.map List.length).sum = w := sorry
+
+theorem checkTargetBy_of_checkTargetsBy {leaves : ℕ → List σ → Option (List ℕ)}
+    {twists : List (σ → σ)} {listed : List (List σ)} :
+    ∀ {ws : List ℕ} {t₀ : ℕ}, checkTargetsBy leaves twists listed t₀ ws = true →
+      ∀ k < ws.length, checkTargetBy leaves twists listed (ws.getD k 0) (t₀ + k) = true := sorry
+
+theorem checkTargetsBy_of_allIn {leaves : ℕ → List σ → Option (List ℕ)}
+    {twists : List (σ → σ)} {listed : List (List σ)} {ws : List ℕ} {n : ℕ} (hn : ws.length = n)
+    (h : AllIn (fun t => checkTargetsBy leaves twists listed t [ws.getD t 0] = true) 0 n) :
+    checkTargetsBy leaves twists listed 0 ws = true := sorry
+
+/-! ### RuleS.lean: claims S1 and S2, as one bound per candidate with a root -/
+
+section S
+
+variable {A B : Type*} [CommRing A] [IsDomain A] [IsDiscreteValuationRing A] [CommRing B]
+  [IsDomain B] [IsDiscreteValuationRing B] [Algebra A B]
+
+/-- The core: around `π'` at depth `m ≥ 1`, if the `j = 1` terms of `χ` have the strict least
+weight `W₁` and `ψ` agrees with `χ` at the level `W₁`, then `ψ` has at most one root there. -/
+theorem eq_of_roots_of_linear_dominant (hram : IsRamified A B e) (he : e ≠ 0) {π' : B}
+    (hπ : addVal B π' = 1) {m : ℕ} (hm : 1 ≤ m) {χ ψ : A[X]} (hχ : χ.Monic) (hψ : ψ.Monic)
+    (hχd : χ.natDegree = e) (hψd : ψ.natDegree = e) {W₁ W₂ : ℕ} (hW : W₁ < W₂)
+    (h1 : ∀ i, 1 ≤ i → i ≤ e →
+      (W₁ : ℕ∞) ≤ e * addVal A ((i : A) * χ.coeff i) + ((i - 1 + (m + 1) : ℕ) : ℕ∞))
+    (h1' : ∃ i, 1 ≤ i ∧ i ≤ e ∧
+      (W₁ : ℕ∞) = e * addVal A ((i : A) * χ.coeff i) + ((i - 1 + (m + 1) : ℕ) : ℕ∞))
+    (h2 : ∀ i j, 2 ≤ j → j ≤ i → i ≤ e →
+      (W₂ : ℕ∞) ≤ e * addVal A ((i.choose j : A) * χ.coeff i) + ((i - j + (m + 1) * j : ℕ) : ℕ∞))
+    (hagree : ∀ k < e, (W₁ : ℕ∞) ≤ e * addVal A (χ.coeff k - ψ.coeff k) + k)
+    {β β' : B} (hβ : ((m + 1 : ℕ) : ℕ∞) ≤ addVal B (β - π'))
+    (hβ' : ((m + 1 : ℕ) : ℕ∞) ≤ addVal B (β' - π'))
+    (hr : aeval β ψ = 0) (hr' : aeval β' ψ = 0) : β = β' := sorry
+
+variable {Bs : Base σ} {p c : ℕ} {ι : σ → A}
+
+/-- **Rule S, at a node.** Every listed polynomial has at most one root in the region. -/
+theorem card_rootsNear_le_one_of_S (hs : Setting Bs p c e A B ι) {psi chi : List σ}
+    (hok : polyOK Bs c e psi = true) (hchi : okL (fun a => Bs.ok a = true) e chi) {π' : B}
+    (hπ : addVal B π' = 1) {m : ℕ} (hm : 1 ≤ m)
+    (hinv : (p : B) ^ c ∣ π' ^ e + evalL (fun a => algebraMap A B (ι a)) π' chi)
+    (h12 : (levelBound2 Bs c e m (pascalRows e [1]) chi).1 <
+      (levelBound2 Bs c e m (pascalRows e [1]) chi).2)
+    (h1c : (levelBound2 Bs c e m (pascalRows e [1]) chi).1 < e * c) :
+    (rootsNear ι psi π' m).card ≤ 1 := sorry
+
+end S
+
+/-! ### TraversalTree.lean: the rules as hypotheses, and the soundness of the traversal -/
+
+/-- Rule C is sound: a residue left out at a node holds no root of a listed polynomial. -/
+def KidsSound (Bs : Base σ) (p c e : ℕ) (trie : Trie σ) (listed : List (List σ))
+    (kids : ℕ → List σ → ℕ → Trie σ → List σ) : Prop :=
+  (∀ m chi V T γ, γ ∈ kids m chi V T → γ ∈ Bs.reps) ∧
+  ∀ (A B : Type) [CommRing A] [IsDomain A] [IsDiscreteValuationRing A] [CommRing B] [IsDomain B]
+    [IsDiscreteValuationRing B] [Algebra A B] (ι : σ → A), Setting Bs p c e A B ι →
+    ∀ (m : ℕ) (chi : List σ) (π' : B), 1 ≤ m → okL (fun a => Bs.ok a = true) e chi →
+      addVal B π' = 1 → (p : B) ^ c ∣ π' ^ e + evalL (fun a => algebraMap A B (ι a)) π' chi →
+      ∀ γ ∈ Bs.reps,
+        γ ∉ kids m chi (levelBound Bs c e m (pascalRows e [1]) chi)
+          (trie.lookup Bs c e (levelBound Bs c e m (pascalRows e [1]) chi) chi) →
+        ∀ j < listed.length,
+          rootsNear ι (listed.getD j []) (π' + algebraMap A B (ι γ) * π' ^ (m + 1)) (m + 1) = ∅
+
+/-- Rule U is sound: a unit multiple left out holds no root of a listed polynomial. -/
+def FirstsSound (Bs : Base σ) (p c e : ℕ) (listed : List (List σ))
+    (firsts : List σ → List σ) : Prop :=
+  (∀ phi δ, δ ∈ firsts phi → δ ∈ Bs.reps.tail) ∧
+  ∀ (A B : Type) [CommRing A] [IsDomain A] [IsDiscreteValuationRing A] [CommRing B] [IsDomain B]
+    [IsDiscreteValuationRing B] [Algebra A B] (ι : σ → A), Setting Bs p c e A B ι →
+    ∀ (phi : List σ) (π₀ : B), okL (fun a => Bs.ok a = true) e phi → addVal B π₀ = 1 →
+      (p : B) ^ c ∣ π₀ ^ e + evalL (fun a => algebraMap A B (ι a)) π₀ phi →
+      ∀ δ ∈ Bs.reps.tail, δ ∉ firsts phi →
+        ∀ j < listed.length, rootsNear ι (listed.getD j []) (algebraMap A B (ι δ) * π₀) 1 = ∅
+
+def Rules.Sound (Bs : Base σ) (p c e : ℕ) (trie : Trie σ) (listed : List (List σ))
+    (R : Rules σ) : Prop :=
+  KidsSound Bs p c e trie listed R.kids ∧ FirstsSound Bs p c e listed R.firsts
+
+theorem Rules.sOnly_sound (Bs : Base σ) (p c e : ℕ) (trie : Trie σ) (listed : List (List σ)) :
+    (Rules.sOnly Bs).Sound Bs p c e trie listed := sorry
+
+section Tree
+
+variable {Bs : Base σ} {p c e : ℕ} {A B : Type} [CommRing A] [IsDomain A]
+  [IsDiscreteValuationRing A] [CommRing B] [IsDomain B] [IsDiscreteValuationRing B]
+  [Algebra A B] {ι : σ → A}
+
+/-- **Soundness of the new traversal**: the conclusion of `explore_sound`. -/
+theorem exploreR_sound (hs : Setting Bs p c e A B ι) [BEq σ] [LawfulBEq σ]
+    {listed : List (List σ)} {trie : Trie σ}
+    (hlisted : ∀ j < listed.length, polyOK Bs c e (listed.getD j []) = true)
+    (htrie : trieOK Bs c e listed trie = true) {R : Rules σ}
+    (hR : R.Sound Bs p c e trie listed) (self : ℕ) :
+    ∀ (fuel m : ℕ) (chi : List σ) (L : List ℕ) (π' : B),
+      exploreR Bs c e (pascalRows e [1]) trie R self fuel m chi = some L →
+      1 ≤ m → okL (fun a => Bs.ok a = true) e chi → addVal B π' = 1 →
+      (p : B) ^ c ∣ π' ^ e + evalL (fun a => algebraMap A B (ι a)) π' chi →
+      ∀ j < listed.length, (rootsNear ι (listed.getD j []) π' m).card ≤ L.count j := sorry
+
+theorem rootLeavesR_sound (hs : Setting Bs p c e A B ι) [BEq σ] [LawfulBEq σ] (fuel : ℕ)
+    {listed : List (List σ)} {trie : Trie σ}
+    (hlisted : ∀ j < listed.length, polyOK Bs c e (listed.getD j []) = true)
+    (htrie : trieOK Bs c e listed trie = true) {R : Rules σ}
+    (hR : R.Sound Bs p c e trie listed) (self : ℕ) {phi : List σ}
+    (hphi : okL (fun a => Bs.ok a = true) e phi) {π₀ : B} (hπ₀ : addVal B π₀ = 1)
+    (hroot : (p : B) ^ c ∣ π₀ ^ e + evalL (fun a => algebraMap A B (ι a)) π₀ phi) {L : List ℕ}
+    (h : rootLeavesR Bs c e fuel trie R self phi = some L) {j : ℕ} (hj : j < listed.length) :
+    (allRoots ι B (listed.getD j [])).card ≤ L.count j := sorry
+
+end Tree
+
+/-! ### TraversalClass.lean: one interface for every leaf function -/
+
+/-- A leaf function is sound: the conclusion of `rootLeaves_sound`, in every setting. -/
+def LeafSound (Bs : Base σ) (p c e : ℕ) (listed : List (List σ))
+    (leaves : ℕ → List σ → Option (List ℕ)) : Prop :=
+  ∀ (A B : Type) [CommRing A] [IsDomain A] [IsDiscreteValuationRing A] [CommRing B] [IsDomain B]
+    [IsDiscreteValuationRing B] [Algebra A B] (ι : σ → A), Setting Bs p c e A B ι →
+    ∀ (self : ℕ) (phi : List σ) (π₀ : B), okL (fun a => Bs.ok a = true) e phi →
+      addVal B π₀ = 1 → (p : B) ^ c ∣ π₀ ^ e + evalL (fun a => algebraMap A B (ι a)) π₀ phi →
+      ∀ L, leaves self phi = some L →
+        ∀ j < listed.length, (allRoots ι B (listed.getD j [])).card ≤ L.count j
+
+theorem leafSound_rootLeaves [BEq σ] [LawfulBEq σ] {Bs : Base σ} {p c e fuel : ℕ}
+    {listed : List (List σ)} {trie : Trie σ}
+    (hlisted : ∀ j < listed.length, polyOK Bs c e (listed.getD j []) = true)
+    (htrie : trieOK Bs c e listed trie = true) :
+    LeafSound Bs p c e listed (rootLeaves Bs c e fuel trie) := sorry
+
+theorem leafSound_rootLeavesR [BEq σ] [LawfulBEq σ] {Bs : Base σ} {p c e fuel : ℕ}
+    {listed : List (List σ)} {trie : Trie σ} {R : Rules σ}
+    (hlisted : ∀ j < listed.length, polyOK Bs c e (listed.getD j []) = true)
+    (htrie : trieOK Bs c e listed trie = true) (hR : R.Sound Bs p c e trie listed) :
+    LeafSound Bs p c e listed (rootLeavesR Bs c e fuel trie R) := sorry
+
+
+
+/-! ### RuleC.lean (code) and RuleCSound.lean: rule C as a value of `kids` -/
+
+def selRow (Bs : Base σ) (e m V r : Nat) (a negc0 : σ) :
+    Nat → List Nat → List (Nat × σ) → List (Nat × σ)
+  | _, [], acc => acc
+  | j, b :: bs, acc =>
+    let d := Bs.ops.nsmul b a
+    let v := Bs.vp d
+    selRow Bs e m V r a negc0 (j + 1) bs
+      (if e * v + (r - j) + (m + 1) * j == V then
+        (j, Bs.ops.mul d (pw Bs.ops negc0 (V / e - v))) :: acc
+      else acc)
+
+def selAux (Bs : Base σ) (e m V : Nat) (negc0 : σ) :
+    Nat → List σ → List (List Nat) → List (Nat × σ) → List (Nat × σ)
+  | _, [], _, acc => acc
+  | _, _ :: _, [], acc => acc
+  | r, a :: as, row :: rows, acc =>
+    selAux Bs e m V negc0 (r + 1) as rows (selRow Bs e m V r a negc0 1 row.tail acc)
+
+def selTerms (Bs : Base σ) (e m V : Nat) (rows : List (List Nat)) (chi : List σ) :
+    List (Nat × σ) :=
+  selAux Bs e m V (Bs.ops.sub Bs.ops.zero (chi.headD Bs.ops.zero)) 0 (chi ++ [Bs.ops.one]) rows []
+
+def predCodeT (Bs : Base σ) (terms : List (Nat × σ)) (chiI gamma : σ) : σ :=
+  terms.foldl (fun acc t => Bs.ops.sub acc (Bs.ops.mul t.2 (pw Bs.ops gamma t.1))) chiI
+
+def predCode (Bs : Base σ) (c e m : Nat) (rows : List (List Nat)) (chi : List σ) (gamma : σ) : σ :=
+  let V := levelBound Bs c e m rows chi
+  predCodeT Bs (selTerms Bs e m V rows chi) (chi.getD (V % e) Bs.ops.zero) gamma
+
+/-- The digits of the level `V` that the polynomials below `T` can have. -/
+def allowedDigits (Bs : Base σ) (e V : Nat) : Trie σ → List Nat
+  | .node _ cs => ((List.range cs.length).zip cs).filterMap fun x =>
+      if x.2.isEmpty then none else some x.1
+  | .leaf _ _ psi => [digit Bs e psi V]
+  | .empty => []
+
+/-- Rule C as a value of `kids`. -/
+def kidsC (Bs : Base σ) (c e : Nat) (m : Nat) (chi : List σ) (V : Nat) (T : Trie σ) : List σ :=
+  if 2 ≤ c && V < e * c then
+    let terms := selTerms Bs e m V (pascalRows e [1]) chi
+    let chiI := chi.getD (V % e) Bs.ops.zero
+    let D := allowedDigits Bs e V T
+    Bs.reps.filter fun g => D.contains (Bs.digit (predCodeT Bs terms chiI g) (V / e))
+  else Bs.reps
+
+def Rules.sc (Bs : Base σ) (c e : Nat) : Rules σ :=
+  { Rules.sOnly Bs with kids := kidsC Bs c e }
+
+section C
+
+variable {Bs : Base σ} {p c e : ℕ} {A B : Type*} [CommRing A] [IsDomain A]
+  [IsDiscreteValuationRing A] [CommRing B] [IsDomain B] [IsDiscreteValuationRing B]
+  [Algebra A B] {ι : σ → A}
+
+theorem digit_of_root_in_child (hs : Setting Bs p c e A B ι) {m : ℕ} {chi psi : List σ}
+    {π' β : B} {γ : σ} (hm : 1 ≤ m) (hc : 2 ≤ c)
+    (hchi : okL (fun a => Bs.ok a = true) e chi) (hpsi : okL (fun a => Bs.ok a = true) e psi)
+    (hπ : addVal B π' = 1)
+    (hinv : (p : B) ^ c ∣ π' ^ e + evalL (fun a => algebraMap A B (ι a)) π' chi)
+    (hV : levelBound Bs c e m (pascalRows e [1]) chi < e * c) (hγ : Bs.ok γ = true)
+    (hβ : ((m + 2 : ℕ) : ℕ∞) ≤
+      addVal B (β - (π' + algebraMap A B (ι γ) * π' ^ (m + 1))))
+    (hroot : aeval β (monicPoly ι psi) = 0) :
+    digit Bs e psi (levelBound Bs c e m (pascalRows e [1]) chi) =
+      Bs.digit (predCode Bs c e m (pascalRows e [1]) chi γ)
+        (levelBound Bs c e m (pascalRows e [1]) chi / e) := sorry
+
+end C
+
+theorem mem_allowedDigits [BEq σ] [LawfulBEq σ] {Bs : Base σ} {c e V : ℕ}
+    {listed : List (List σ)} {trie : Trie σ} (htrie : trieOK Bs c e listed trie = true)
+    {chi : List σ} {j : ℕ} (hj : j < listed.length)
+    (hmem : j ∈ (trie.lookup Bs c e V chi).indices (e * c + 1)) (hV : V < e * c) :
+    digit Bs e (listed.getD j []) V ∈ allowedDigits Bs e V (trie.lookup Bs c e V chi) := sorry
+
+theorem kidsC_sound [BEq σ] [LawfulBEq σ] {Bs : Base σ} {p c e : ℕ}
+    {listed : List (List σ)} {trie : Trie σ}
+    (hlisted : ∀ j < listed.length, polyOK Bs c e (listed.getD j []) = true)
+    (htrie : trieOK Bs c e listed trie = true) :
+    KidsSound Bs p c e trie listed (kidsC Bs c e) := sorry
+
+theorem Rules.sc_sound [BEq σ] [LawfulBEq σ] {Bs : Base σ} {p c e : ℕ}
+    {listed : List (List σ)} {trie : Trie σ}
+    (hlisted : ∀ j < listed.length, polyOK Bs c e (listed.getD j []) = true)
+    (htrie : trieOK Bs c e listed trie = true) :
+    (Rules.sc Bs c e).Sound Bs p c e trie listed :=
+  ⟨kidsC_sound hlisted htrie, (Rules.sOnly_sound Bs p c e trie listed).2⟩
+
+end Enumeration
+
+/-! ### f = 1: `NatClassBound` -/
+
+noncomputable section
+
+open Polynomial ValuativeRel IntermediateField MassFormula GeneralMassFormula
+
+namespace Enumeration
+
+variable {p : ℕ} [Fact p.Prime] {c e : ℕ}
+
+/-- What a method proves about a class over `ℤ_p` (`f = 1`): the conclusion of
+`checkTarget_sound_id` for every field of the list, in every setting over `𝒪[ℚ_[p]]`. -/
+def NatClassBound (p : ℕ) [Fact p.Prime] (c e : ℕ) (listed : List (List ℕ)) (ws : List ℕ) :
+    Prop :=
+  ∀ t < listed.length, ∀ (B : Type) [CommRing B] [IsDomain B] [IsDiscreteValuationRing B]
+    [Algebra 𝒪[ℚ_[p]] B], Setting (natBase p c) p c e 𝒪[ℚ_[p]] B (natι p) →
+    ∀ π₀ : B, aeval π₀ (monicPoly (natι p) (listed.getD t [])) = 0 →
+      (allRoots (natι p) B (listed.getD t [])).card ≤ ws.getD t 0 ∧
+      ∀ j < listed.length, j ≠ t → allRoots (natι p) B (listed.getD j []) = ∅
+
+theorem natClassBound_of_checkTargetsBy {listed : List (List ℕ)} {ws : List ℕ}
+    {leaves : ℕ → List ℕ → Option (List ℕ)}
+    (hclass : classOK (natBase p c) p 1 c e listed ws = true)
+    (hF : LeafSound (natBase p c) p c e listed leaves)
+    (hcheck : checkTargetsBy leaves [id] listed 0 ws = true) :
+    NatClassBound p c e listed ws := sorry
+
+theorem natClassBound_of_checkTargets {fuel : ℕ} {listed : List (List ℕ)} {ws : List ℕ}
+    {trie : Trie ℕ} (hclass : classOK (natBase p c) p 1 c e listed ws = true)
+    (htrie : trieOK (natBase p c) c e listed trie = true)
+    (hcheck : checkTargets (natBase p c) c e fuel [id] trie listed 0 ws = true) :
+    NatClassBound p c e listed ws := sorry
+
+theorem class_sound_nb {listed : List (List ℕ)} {ws : List ℕ}
+    (hclass : classOK (natBase p c) p 1 c e listed ws = true)
+    (hb : NatClassBound p c e listed ws) {t : ℕ} (ht : t < listed.length)
+    {x : SeparableClosure ℚ_[p]} (hx : aeval x (monicPoly (natι p) (listed.getD t [])) = 0) :
+    Module.finrank ℚ_[p] ℚ_[p]⟮x⟯ = e ∧ MassFormula.IsTotallyRamified ℚ_[p]⟮x⟯ ∧
+      MassFormula.w ℚ_[p]⟮x⟯ ≤ ws.getD t 0 ∧
+      ∀ j < listed.length, j ≠ t → ∀ y : SeparableClosure ℚ_[p],
+        aeval y (monicPoly (natι p) (listed.getD j [])) = 0 →
+          IsEmpty (↥ℚ_[p]⟮y⟯ ≃ₐ[ℚ_[p]] ↥ℚ_[p]⟮x⟯) := sorry
+
+theorem complete_sigma_nb {listed : List (List ℕ)} {ws : List ℕ}
+    (hclass : classOK (natBase p c) p 1 c e listed ws = true)
+    (hb : NatClassBound p c e listed ws)
+    (E : IntermediateField ℚ_[p] (SeparableClosure ℚ_[p])) (hE : E ∈ sigma ℚ_[p] e) :
+    ∃! t, t < listed.length ∧ Nonempty (E ≃ₐ[ℚ_[p]] ℚ_[p]⟮root p c e listed t⟯) := sorry
+
+theorem isCompleteClass_tot_nb (a : ℕ) {listed : List (List ℕ)} {ws : List ℕ}
+    (hclass : classOK (natBase p c) p 1 c e listed ws = true)
+    (hb : NatClassBound p c e listed ws) :
+    IsCompleteClass p e 1 (listed.map fun phi => Entry.ofNat [a] (phi.map fun b => [b])) :=
+  sorry
+
+theorem isCompleteList_prime_nb {n : ℕ} {nuR : List ℕ} {listed : List (List ℕ)} {ws : List ℕ}
+    (hn : n.Prime) (hirr : Irreducible (nuBar p nuR)) (hnu : nuR.length = n)
+    (hclass : classOK (natBase p c) p 1 c n listed ws = true)
+    (hb : NatClassBound p c n listed ws) : IsCompleteList p n (nuR.reverse :: listed) := sorry
+
+/-! ### f > 1: `ClassBound` (exists) -/
+
+theorem classBound_of_checkTargetsBy {nuR : List ℕ} {listed : List (List (List ℕ))}
+    {ws : List ℕ} {conjs : List (List ℕ)} {leaves : ℕ → List (List ℕ) → Option (List ℕ)}
+    (hirr : Irreducible (nuBar p nuR)) (hconj : conjOK p c nuR conjs = true)
+    (hclass : classOK (grBase p c nuR) (p ^ nuR.length) nuR.length c e listed ws = true)
+    (hF : LeafSound (grBase p c nuR) p c e listed leaves)
+    (hcheck : checkTargetsBy leaves (conjs.map (twist (grBase p c nuR).ops)) listed 0 ws = true) :
+    ClassBound p c nuR conjs listed ws := sorry
+
+-- the class theorem for f > 1 is then `isCompleteClass_rel` unchanged:
+example {nuR : List ℕ} {listed : List (List (List ℕ))} {ws : List ℕ} {conjs : List (List ℕ)}
+    {leaves : ℕ → List (List ℕ) → Option (List ℕ)}
+    (hirr : Irreducible (nuBar p nuR)) (hconj : conjOK p c nuR conjs = true)
+    (hclass : classOK (grBase p c nuR) (p ^ nuR.length) nuR.length c e listed ws = true)
+    (hF : LeafSound (grBase p c nuR) p c e listed leaves)
+    (hcheck : checkTargetsBy leaves (conjs.map (twist (grBase p c nuR).ops)) listed 0 ws = true) :
+    IsCompleteClass p e nuR.length (listed.map fun phi => Entry.ofNat nuR phi) :=
+  isCompleteClass_rel hirr hconj hclass
+    (classBound_of_checkTargetsBy hirr hconj hclass hF hcheck)
+
+-- and for f = 1, from the new traversal with S alone:
+example {fuel : ℕ} {listed : List (List ℕ)} {ws : List ℕ} {trie : Trie ℕ}
+    (hclass : classOK (natBase p c) p 1 c e listed ws = true)
+    (htrie : trieOK (natBase p c) c e listed trie = true)
+    (hcheck : checkTargetsBy (rootLeavesR (natBase p c) c e fuel trie (Rules.sOnly (natBase p c)))
+      [id] listed 0 ws = true) : NatClassBound p c e listed ws :=
+  natClassBound_of_checkTargetsBy hclass
+    (leafSound_rootLeavesR (fun j hj => classOK_polyOK hclass hj) htrie
+      (Rules.sOnly_sound _ p c e trie listed)) hcheck
+
+end Enumeration
