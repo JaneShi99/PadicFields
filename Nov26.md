@@ -1661,9 +1661,11 @@ untouched.
 - The review by Codex of the design note, the proofs of rule S, the pieces, and now rule C
   (step 6); the tables (step 7).
 
-## 27. (15, 3) begun, the trie in parts, a prototype of rule U, and a stop, 29 November
+## 27. (15, 3) in the kernel, the trie in parts, a prototype of rule U, and a stop, 29 November
 
-**Status: IN PROGRESS. Not reviewed by Codex. Work stopped at the user's request.** The user
+**Status: IN PROGRESS. Not reviewed by Codex. Work was stopped at the user's request; the build
+of (15, 3) class (3, 5) was then finished on the user's word ("Resume cautiously"), under a
+limit on memory (below). Nothing else was started.** The user
 asked whether the six pairs of section 26 are C or D pairs (all six are C pairs: (15, 3),
 (12, 2), (18, 2) small, (22, 11), (21, 7), (20, 5) large) and said "Sure. Continue as you see
 fit". I took it as the word for the next pairs under S and C, the small ones first. The rule
@@ -1688,13 +1690,28 @@ fields would be in two pieces each.)
 - The 969 polynomials and the automorphism counts are those of the native class, in the same
   order.
 
-**(15, 3), class (3, 5): generated, NOT built.** `gen_rel.py 3 3 5 --traversal sc --budget 4
---roots 30 --part 60`, in `Enumeration/Cases/Q3E3F5{.lean,/}` (368 KB): 201 fields, each in
-pieces (a field has 1,210 roots), 2,275 pieces in 41 files. `Check.lean` and 7 of the 41 part
-files were built (Part35 to Part41, 87 s to 230 s each, so about 2.5 hours of file time for
-the class, where section 25 estimated 2.3). The build was stopped twice (below). The statement
-file is not built: nothing is proved about this class yet, and (15, 3) is not a pair with every
-native class in the kernel.
+**(15, 3), class (3, 5): built [Lean, kernel].** `gen_rel.py 3 3 5 --traversal sc --budget 4
+--roots 30 --part 60`, in `Enumeration/Cases/Q3E3F5{.lean,/}` (452 KB, 5,556 lines): 201
+fields, each in pieces (a field has 1,210 roots), 2,275 pieces in 41 files.
+
+| | |
+|---|---|
+| on the clock | three runs, because of the two stops: 887 s with two jobs (`Check` and 7 parts), one part with one job, then 4,105 s with two jobs (33 parts and the statement file) |
+| sum of the files | 9,638 s (2.7 h): `Check` 3 s, the 41 parts 9,599 s (87 s to 272 s), the statement file 36 s |
+| estimated in section 25, with the unproved rule | 2.3 h; with rule S alone 21 h |
+| peak memory | 2.1 GB for one file; 4.2 GB for the two jobs together |
+
+- `#print axioms` of `Enumeration.Q3E3F5.complete`, `sound`, `bound`, `check`: `propext`,
+  `Classical.choice`, `Quot.sound`. The statements of `complete` and `sound` are those of the
+  native class.
+- The 201 polynomials, the automorphism counts and the conjugates `conjs` are those of the
+  native class (`EnumerationNative/Cases/Q3E3F5`), in the same order.
+
+**(15, 3) is the second pair under the rules S and C**: its two native classes took 2.9 hours
+of file time (10,593 s), where section 25 estimated 2.5 hours with the unproved rule and 23
+hours with rule S alone. With (17, 17), (19, 19), (23, 23), (14, 7) and (15, 5), every native
+class of six pairs is now checked by the kernel, each standalone: nothing is in the tables,
+`Enumeration.lean` does not import the new files, and the native classes are untouched.
 
 **The check of the trie in parts [Lean].** Finding 2 of section 25: `trieOK` is one
 computation, and its memory grows with the list.
@@ -1764,12 +1781,30 @@ one for 27 minutes) without a limit on their memory, some beside the two-job bui
 filled, and the user lost the connection to the machine. The guard of the build stopped the
 build of (15, 3) class (3, 5) after 887 s; I restarted it; the user asked for a pause and I
 stopped it. From now on every test runs under a hard limit (`systemd-run --user --scope -p
-MemoryMax=…` works here) and none runs beside a build without one. How builds are to be run so
-that the machine stays reachable is to be agreed with the user before anything is started.
+MemoryMax=…` works here) and none runs beside a build without one.
+
+**How builds are run since then (agreed with the user: "i do want more headroom. sure, install
+earlyoom").**
+- Everything I run is in one systemd group of the user, `claude.slice`, with at most 6 GB of
+  memory and no swap (`MemoryMax=6G`, `MemorySwapMax=0`). A process that would take the group
+  above the limit is killed; the rest of the machine keeps 9 GB. The setting does not survive
+  a restart of the machine and is set again before a build.
+- One command stops everything in the group: `systemctl --user kill --signal=SIGKILL
+  claude.slice`. Tested with a dummy.
+- No test runs beside a build. The guard of the build stops it when less than 4 GB is
+  available on the machine.
+- earlyoom is installed and runs with its default settings. The stricter settings I proposed
+  are not installed.
+- Measured on the build above: one job 2.2 GB; two jobs 4.2 GB of process memory at the peak;
+  the machine never had less than 7.4 GB available; no process was killed. The group itself
+  did reach 6 GB, but with file cache (the `.olean` files that the processes read), which
+  the system gives back; so the peak of the group is not the measure, the memory of the
+  processes is.
 
 **Not done.**
-- The build of (15, 3) class (3, 5) (34 part files and the statement file).
-- (12, 2) (its class (12, 1) with `--trie-parts`) and (22, 11).
+- (12, 2) (its class (12, 1) with `--trie-parts`) and (22, 11). Each needs the user's word.
+- The six commits of this section are not pushed (the login to GitHub on this machine has
+  expired).
 - `lake build` of the two files of the trie in parts.
 - The sentences of sections 25 and 26 about the roots are corrected here, not there.
 - As before: the planner counts a free child like the others; the review by Codex (now also
