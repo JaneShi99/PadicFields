@@ -3,9 +3,11 @@ import EnumerationNative.Pairs
 /-!
 # The pairs checked by `native_decide`
 
-The library `Enumeration` proves, with the kernel alone, that the LMFDB's lists of `p`-adic
-fields are complete for 1,050 of the 1,058 pairs `(n, p)` with `n ≤ 23` and `p < 200`
-(`Enumeration.table_complete`). The other 8 pairs have a wild class whose trees are too large
+The library `Enumeration` proves, with the kernel alone, that lists of `p`-adic fields generated
+from the LMFDB are complete for 1,050 of the 1,058 pairs `(n, p)` with `n ≤ 23` and `p < 200`
+(`Enumeration.table_complete`). The theorems are about the lists as they are written in the
+files; that these are the LMFDB's lists is how they were made, and is not a theorem, here or
+there. The other 8 pairs have a wild class whose trees are too large
 for the kernel (`nov-19.md`, sections 6 and 7). This library treats them with the same checker
 and the same theorems; only the Boolean facts of a wild class are proved in another way: by
 `native_decide`, which runs the checker as compiled code and takes the result on trust, through

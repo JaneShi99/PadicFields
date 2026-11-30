@@ -340,7 +340,9 @@ Proved, without `sorry` and with the axioms `propext`, `Classical.choice`, `Quot
   the specification `ResImpl.Sound`, and the packed numbers meet it (`packedRes_sound`);
 * **`table_complete`: 1,050 of the 1,058 pairs `(n, p)` of the LMFDB (`n ≤ 23`, `p < 200`),
   with 24,677 fields**, in one table and with the LMFDB's integer coefficients, among them
-  `x - p` for the unramified fields. These are the 1,027 pairs without wild class and
+  `x - p` for the unramified fields. The lists are generated from the LMFDB's table
+  `lf_fields`; the theorem is about the lists as they are written here, and that they are the
+  LMFDB's is not proved. These are the 1,027 pairs without wild class and
   `(n, p) = (2, 2), (3, 3), (4, 2), (5, 5), (6, 2), (6, 3), (7, 7), (8, 2), (9, 3), (10, 2),
   (10, 5), (11, 11), (12, 2), (12, 3), (13, 13), (14, 2), (14, 7), (15, 3), (15, 5), (17, 17),
   (19, 19), (22, 11), (23, 23)`. Trees are used for the classes `(e, f)`:
