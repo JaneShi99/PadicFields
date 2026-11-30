@@ -1,6 +1,8 @@
 import Enumeration.Link
 import Enumeration.Unram.Q23
+import Enumeration.UnramMore.Q23
 import Enumeration.TameCases.Q23
+import Enumeration.Cases.Q23E23
 
 /-!
 # The extensions of `ℚ_23`, degree by degree
@@ -29,6 +31,12 @@ of these polynomials (`Enumeration.IsCompletePair.existsUnique_root`).
 
 `rows` is the table of the rows `(n, 23, deg n)`, and `rows_complete` says that every
 row is a complete list (`Enumeration.IsCompleteTable`).
+
+For a prime degree `n` whose totally ramified class is checked by trees over `ℤ_23`,
+`polys n` is in addition the list of the LMFDB's defining polynomials (column `coeffs`):
+the unramified polynomial, then the Eisenstein polynomials in the order of
+`Enumeration.Q23E‹n›.listed`; `completeList n` says that it is a complete list without
+repetition (`Enumeration.IsCompleteList`).
 -/
 
 namespace Enumeration.Pairs.Q23
@@ -657,7 +665,44 @@ theorem complete22 : IsCompletePair 23 22 deg22 :=
       .nil)
     (by decide) (by decide) (by decide)
 
-/-- The rows `(n, 23, deg n)` of the degrees `n` treated: 22 rows, 157 fields. -/
+/-- The 530 extensions of degree 23 of `ℚ_23`, class by class:
+
+* `e = 1`, `f = 23`: the unramified field `23.23.1.0a1.1`, with `x - 23`;
+* `e = 23`, `f = 1`: the 529 fields of `Q23E23.listed`, over `t + 18` as in the LMFDB.
+-/
+def deg23 : List (List Entry) := [
+  [(Unram.Q23.nu23.map Nat.cast, [[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    -23]])],
+  Q23E23.listed.map fun phi => Entry.ofNat [18] (phi.map fun b => [b])
+]
+theorem complete23 : IsCompletePair 23 23 deg23 :=
+  isCompletePair_of_classes (by norm_num)
+    (efs := [(1, 23), (23, 1)])
+    (.cons (isCompleteClass_unram Unram.Q23.irred23 _) <|
+      .cons (isCompleteClass_tot_nb 18 Q23E23.classOK_listed Q23E23.bound) <|
+      .nil)
+    (by decide) (by decide) (by decide)
+
+/-- The LMFDB's defining polynomials of the 530 extensions of degree 23 of `ℚ_23`, in the
+order of `deg23`: the coefficients of `1, x, …, x ^ 23`. -/
+def coeffs23 : List (List (List ℤ)) := [
+  [(Unram.Q23.nu23.reverse ++ [1]).map Nat.cast],
+  Q23E23.listed.map fun phi => (phi ++ [1]).map Nat.cast
+]
+theorem linked23 : IsLinkedPair 23 coeffs23 deg23 :=
+  isLinkedPair_of_classes
+    (.cons (.cons (isDefiningPoly_unram _ _) .nil) <|
+      .cons (forall₂_isDefiningPoly_tot 18 _) <|
+      .nil)
+
+/-- The defining polynomials of the 530 extensions of degree 23 of `ℚ_23`: that of
+`23.23.1.0a1.1` and the 529 of `Q23E23.listed`. -/
+def polys23 : List (List ℕ) := Unram.Q23.nu23.reverse :: Q23E23.listed
+theorem completeList23 : IsCompleteList 23 23 polys23 :=
+  isCompleteList_prime_nb (by norm_num) Unram.Q23.irred23 rfl Q23E23.classOK_listed
+    Q23E23.bound
+
+/-- The rows `(n, 23, deg n)` of the degrees `n` treated: 23 rows, 687 fields. -/
 def rows : List (ℕ × ℕ × List (List Entry)) := [
   (1, 23, deg1),  -- 1 field
   (2, 23, deg2),  -- 3 fields
@@ -680,7 +725,8 @@ def rows : List (ℕ × ℕ × List (List Entry)) := [
   (19, 23, deg19),  -- 2 fields
   (20, 23, deg20),  -- 11 fields
   (21, 23, deg21),  -- 6 fields
-  (22, 23, deg22)  -- 36 fields
+  (22, 23, deg22),  -- 36 fields
+  (23, 23, deg23)  -- 530 fields
 ]
 theorem rows_complete : IsCompleteTable rows :=
   .cons complete1 <|
@@ -705,6 +751,7 @@ theorem rows_complete : IsCompleteTable rows :=
   .cons complete20 <|
   .cons complete21 <|
   .cons complete22 <|
+  .cons complete23 <|
   .nil
 
 end Enumeration.Pairs.Q23

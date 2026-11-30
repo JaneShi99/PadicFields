@@ -1,5 +1,6 @@
 import Enumeration.Link
 import Enumeration.Unram.Q2
+import Enumeration.UnramMore.Q2
 import Enumeration.Cases.Q2E2
 import Enumeration.TameCases.Q2
 import Enumeration.Cases.Q2E2F2.Link
@@ -12,6 +13,10 @@ import Enumeration.Cases.Q2E4F2
 import Enumeration.Cases.Q2E8
 import Enumeration.Cases.Q2E2F5
 import Enumeration.Cases.Q2E10
+import Enumeration.Cases.Q2E2F6
+import Enumeration.Cases.Q2E4F3
+import Enumeration.Cases.Q2E6F2
+import Enumeration.Cases.Q2E12
 import Enumeration.Cases.Q2E2F7
 import Enumeration.Cases.Q2E14
 
@@ -365,6 +370,39 @@ theorem linked11 : IsLinkedPair 2 coeffs11 deg11 :=
       .cons (forall₂_isDefiningPoly_codes _ Q2E11F1.classOK_listed) <|
       .nil)
 
+/-- The 5493 extensions of degree 12 of `ℚ_2`, class by class:
+
+* `e = 1`, `f = 12`: the unramified field `2.12.1.0a1.1`, with `x - 2`;
+* `e = 2`, `f = 6`: the 54 fields of `Q2E2F6.listed`, over `Unram.Q2.nu6`;
+* `e = 3`, `f = 4`: the 2 fields of `Q2E3F4.listed`, over `Unram.Q2.nu4`;
+* `e = 4`, `f = 3`: the 1344 fields of `Q2E4F3.listed`, over `Unram.Q2.nu3`;
+* `e = 6`, `f = 2`: the 156 fields of `Q2E6F2.listed`, over `Unram.Q2.nu2`;
+* `e = 12`, `f = 1`: the 3936 fields of `Q2E12.listed`, over `t + 1` as in the LMFDB.
+-/
+def deg12 : List (List Entry) := [
+  [(Unram.Q2.nu12.map Nat.cast, [[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -2]])],
+  Q2E2F6.listed.map fun phi => Entry.ofNat Unram.Q2.nu6 phi,
+  Q2E3F4.listed.map fun phi => Entry.ofNat Unram.Q2.nu4 phi,
+  Q2E4F3.listed.map fun phi => Entry.ofNat Unram.Q2.nu3 phi,
+  Q2E6F2.listed.map fun phi => Entry.ofNat Unram.Q2.nu2 phi,
+  Q2E12.listed.map fun phi => Entry.ofNat [1] (phi.map fun b => [b])
+]
+theorem complete12 : IsCompletePair 2 12 deg12 :=
+  isCompletePair_of_classes (by norm_num)
+    (efs := [(1, 12), (2, 6), (3, 4), (4, 3), (6, 2), (12, 1)])
+    (.cons (isCompleteClass_unram Unram.Q2.irred12 _) <|
+      .cons (isCompleteClass_rel Unram.Q2.irred6 Q2E2F6.conjOK_conjs
+        Q2E2F6.classOK_listed Q2E2F6.bound) <|
+      .cons (isCompleteClass_tame Unram.Q2.irred4 Unram.Q2.conjOK_nu4
+        Q2E3F4.classOK_listed Q2E3F4.tameOK_listed) <|
+      .cons (isCompleteClass_rel Unram.Q2.irred3 Q2E4F3.conjOK_conjs
+        Q2E4F3.classOK_listed Q2E4F3.bound) <|
+      .cons (isCompleteClass_rel Unram.Q2.irred2 Q2E6F2.conjOK_conjs
+        Q2E6F2.classOK_listed Q2E6F2.bound) <|
+      .cons (isCompleteClass_tot_nb 1 Q2E12.classOK_listed Q2E12.bound) <|
+      .nil)
+    (by decide) (by decide) (by decide)
+
 /-- The 2 extensions of degree 13 of `ℚ_2`, class by class:
 
 * `e = 1`, `f = 13`: the unramified field `2.13.1.0a1.1`, with `x - 2`;
@@ -564,7 +602,7 @@ theorem linked23 : IsLinkedPair 2 coeffs23 deg23 :=
       .cons (forall₂_isDefiningPoly_codes _ Q2E23F1.classOK_listed) <|
       .nil)
 
-/-- The rows `(n, 2, deg n)` of the degrees `n` treated: 18 rows, 2714 fields. -/
+/-- The rows `(n, 2, deg n)` of the degrees `n` treated: 19 rows, 8207 fields. -/
 def rows : List (ℕ × ℕ × List (List Entry)) := [
   (1, 2, deg1),  -- 1 field
   (2, 2, deg2),  -- 7 fields
@@ -577,6 +615,7 @@ def rows : List (ℕ × ℕ × List (List Entry)) := [
   (9, 2, deg9),  -- 3 fields
   (10, 2, deg10),  -- 158 fields
   (11, 2, deg11),  -- 2 fields
+  (12, 2, deg12),  -- 5493 fields
   (13, 2, deg13),  -- 2 fields
   (14, 2, deg14),  -- 590 fields
   (15, 2, deg15),  -- 4 fields
@@ -597,6 +636,7 @@ theorem rows_complete : IsCompleteTable rows :=
   .cons complete9 <|
   .cons complete10 <|
   .cons complete11 <|
+  .cons complete12 <|
   .cons complete13 <|
   .cons complete14 <|
   .cons complete15 <|

@@ -1,9 +1,12 @@
 import Enumeration.Link
 import Enumeration.Unram.Q5
+import Enumeration.UnramMore.Q5
 import Enumeration.TameCases.Q5
 import Enumeration.Cases.Q5E5
 import Enumeration.Cases.Q5E5F2
 import Enumeration.Cases.Q5E10
+import Enumeration.Cases.Q5E5F3
+import Enumeration.Cases.Q5E15
 
 /-!
 # The extensions of `ℚ_5`, degree by degree
@@ -433,6 +436,31 @@ theorem complete14 : IsCompletePair 5 14 deg14 :=
       .nil)
     (by decide) (by decide) (by decide)
 
+/-- The 1012 extensions of degree 15 of `ℚ_5`, class by class:
+
+* `e = 1`, `f = 15`: the unramified field `5.15.1.0a1.1`, with `x - 5`;
+* `e = 3`, `f = 5`: the field of `Q5E3F5.listed`, over `Unram.Q5.nu5`;
+* `e = 5`, `f = 3`: the 265 fields of `Q5E5F3.listed`, over `Unram.Q5.nu3`;
+* `e = 15`, `f = 1`: the 745 fields of `Q5E15.listed`, over `t + 3` as in the LMFDB.
+-/
+def deg15 : List (List Entry) := [
+  [(Unram.Q5.nu15.map Nat.cast, [[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -5]])],
+  Q5E3F5.listed.map fun phi => Entry.ofNat Unram.Q5.nu5 phi,
+  Q5E5F3.listed.map fun phi => Entry.ofNat Unram.Q5.nu3 phi,
+  Q5E15.listed.map fun phi => Entry.ofNat [3] (phi.map fun b => [b])
+]
+theorem complete15 : IsCompletePair 5 15 deg15 :=
+  isCompletePair_of_classes (by norm_num)
+    (efs := [(1, 15), (3, 5), (5, 3), (15, 1)])
+    (.cons (isCompleteClass_unram Unram.Q5.irred15 _) <|
+      .cons (isCompleteClass_tame Unram.Q5.irred5 Unram.Q5.conjOK_nu5
+        Q5E3F5.classOK_listed Q5E3F5.tameOK_listed) <|
+      .cons (isCompleteClass_rel Unram.Q5.irred3 Q5E5F3.conjOK_conjs
+        Q5E5F3.classOK_listed Q5E5F3.bound) <|
+      .cons (isCompleteClass_tot_nb 3 Q5E15.classOK_listed Q5E15.bound) <|
+      .nil)
+    (by decide) (by decide) (by decide)
+
 /-- The 17 extensions of degree 16 of `ℚ_5`, class by class:
 
 * `e = 1`, `f = 16`: the unramified field `5.16.1.0a1.1`, with `x - 5`;
@@ -642,7 +670,7 @@ theorem linked23 : IsLinkedPair 5 coeffs23 deg23 :=
       .cons (forall₂_isDefiningPoly_codes _ Q5E23F1.classOK_listed) <|
       .nil)
 
-/-- The rows `(n, 5, deg n)` of the degrees `n` treated: 21 rows, 391 fields. -/
+/-- The rows `(n, 5, deg n)` of the degrees `n` treated: 22 rows, 1403 fields. -/
 def rows : List (ℕ × ℕ × List (List Entry)) := [
   (1, 5, deg1),  -- 1 field
   (2, 5, deg2),  -- 3 fields
@@ -658,6 +686,7 @@ def rows : List (ℕ × ℕ × List (List Entry)) := [
   (12, 5, deg12),  -- 17 fields
   (13, 5, deg13),  -- 2 fields
   (14, 5, deg14),  -- 6 fields
+  (15, 5, deg15),  -- 1012 fields
   (16, 5, deg16),  -- 17 fields
   (17, 5, deg17),  -- 2 fields
   (18, 5, deg18),  -- 11 fields
@@ -681,6 +710,7 @@ theorem rows_complete : IsCompleteTable rows :=
   .cons complete12 <|
   .cons complete13 <|
   .cons complete14 <|
+  .cons complete15 <|
   .cons complete16 <|
   .cons complete17 <|
   .cons complete18 <|

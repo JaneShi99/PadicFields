@@ -1,10 +1,11 @@
 import Enumeration.TameChecker
 import Enumeration.Unram.Q7.Check
+import Enumeration.UnramMore.Q7.Check
 
 /-!
 # The tame classes of extensions of `ℚ_7`: data and computation
 
-The 117 fields of the LMFDB (table `lf_fields`; retrieved 2026-11-21) in 46 classes with
+The 119 fields of the LMFDB (table `lf_fields`; retrieved 2026-11-21) in 47 classes with
 ramification index `e` prime to 7. The fields of a class with residue degree `f` are given
 by binomials `x ^ e + 7 a` over `ℤ_7[t] / (ν)`, `ν` the polynomial `Unram.Q7.nu f`. In the
 namespace `Enumeration.Q7E‹e›F‹f›` of the class, `listed` holds for each field the
@@ -402,6 +403,22 @@ theorem tameOK_listed :
   decide +kernel
 
 end Enumeration.Q7E13F1
+
+namespace Enumeration.Q7E2F7
+
+def listed : List (List (List Nat)) := [
+  [[0, 0, 0, 0, 0, 7, 0], [0, 0, 0, 0, 0, 0, 0]],  -- 0: 7.7.2.7a1.1
+  [[0, 0, 0, 0, 0, 0, 7], [0, 0, 0, 0, 0, 0, 0]]  -- 1: 7.7.2.7a1.2
+]
+def ws : List Nat := [14, 14]
+theorem classOK_listed :
+    classOK (grBase 7 2 nu7) (7 ^ nu7.length) nu7.length 2 2 listed ws = true := by
+  decide +kernel
+theorem tameOK_listed :
+    tameOK (packedRes 7 nu7) 7 2 2 nu7 conj7 listed ws = true := by
+  decide +kernel
+
+end Enumeration.Q7E2F7
 
 namespace Enumeration.Q7E3F5
 

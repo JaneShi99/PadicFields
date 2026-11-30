@@ -15,6 +15,17 @@ for each prime P,
 
 and `Enumeration/Pairs.lean`, the table of the pairs and its theorem.
 
+The file `Enumeration/Unram/Q{P}/Check.lean` has what the pairs of the table of 2026-11-21 need
+(all the pairs but `LATER_PAIRS`), and stays so: every class with f > 1 of the prime imports it,
+and Lake checks a class again when a file that it imports changes (in November 2026 that was 43
+hours of the kernel for the 18 such classes, and 19 hours of `native_decide`). What a pair that
+came into the table later needs beyond it goes, in the same form and the same namespace, to
+
+    Enumeration/UnramMore/Q{P}/Check.lean   more unramified polynomials, more conjugates of t
+    Enumeration/UnramMore/Q{P}.lean         the irreducibility of these polynomials modulo P
+
+which no class imports: a class with f > 1 has f at most 11, and the first file has these degrees.
+
 The extensions of degree N of Q_P fall into classes (e, f) with e f = N. The method of a class
 is decided by the class alone:
 
@@ -56,7 +67,7 @@ run before). All these pairs are given in one call. Their files go to the librar
 EnumerationNative, in the same layout:
 
     EnumerationNative/Unram/Q{P}/Check.lean  the unramified polynomials and the conjugates of t
-    EnumerationNative/Unram/Q{P}.lean        that Enumeration/Unram/Q{P} does not have
+    EnumerationNative/Unram/Q{P}.lean        that Enumeration does not have
     EnumerationNative/TameCases/Q{P}.lean    the tame classes of these pairs
     EnumerationNative/Pairs/Q{P}.lean        the lists and the theorems of each pair
     EnumerationNative/Pairs.lean             `nativeTable`, and the table of all the pairs
@@ -273,50 +284,108 @@ def irred_lines(p, f):
             "  irreducible_of_irredOK_packed irredOK_nu%d" % f]
 
 
-def kernel_unram(p):
-    """What `Enumeration/Unram/Q{p}/Check.lean` has: the degrees of its polynomials and of its
-    conjugates."""
-    text = open(os.path.join(HERE, "..", "Unram", "Q%d" % p, "Check.lean")).read()
+def more_dirs():
+    """Where more unramified polynomials are: (module prefix, folder) of `UnramMore` of
+    Enumeration, and of `Unram` of the library written if that is another one."""
+    dirs = [("Enumeration.UnramMore", os.path.join(HERE, "..", "UnramMore"))]
+    if LIB != "Enumeration":
+        dirs.append(("%s.Unram" % LIB, os.path.join(ROOT, "Unram")))
+    return dirs
+
+
+def has_unram(folder, p):
+    """What a file `Q{p}/Check.lean` of unramified polynomials has: the degrees of its polynomials
+    and of its conjugates; nothing if there is no such file."""
+    path = os.path.join(folder, "Q%d" % p, "Check.lean")
+    if not os.path.exists(path):
+        return set(), set()
+    text = open(path).read()
     return ({int(m) for m in re.findall(r"^def nu(\d+) ", text, re.M)},
             {int(m) for m in re.findall(r"^theorem conjOK_nu(\d+) ", text, re.M)})
 
 
-def write_unram_native(p, fs, conj_fs, unram, date, cmd):
-    """For the pairs checked by `native_decide`: the unramified polynomials `fs` and the
-    conjugates `conj_fs` that `Enumeration/Unram/Q{p}` does not have. That file is not written
-    again, so nothing that imports it is checked again."""
-    os.makedirs(os.path.join(ROOT, "Unram", "Q%d" % p), exist_ok=True)
-    out = ["import Enumeration.Unram.Q%d.Check" % p, "", "/-!",
+def kernel_unram(p):
+    """What the files of Enumeration have for Q_p, in `Unram` and in `UnramMore`: the degrees of
+    the polynomials and of the conjugates."""
+    fs, conj = has_unram(os.path.join(HERE, "..", "Unram"), p)
+    more_fs, more_conj = has_unram(os.path.join(HERE, "..", "UnramMore"), p)
+    return fs | more_fs, conj | more_conj
+
+
+def more_modules(p, conj_fs=None):
+    """The modules with more unramified polynomials of Q_p that exist: `….Q{p}`, with the
+    theorems `irred f`, which imports the data `….Q{p}.Check`; the latter itself where there are
+    conjugates and no polynomial. With `conj_fs`, residue degrees: the modules `….Q{p}.Check`
+    that have the conjugates of `t` for one of them."""
+    out = []
+    for prefix, folder in more_dirs():
+        fs, conj = has_unram(folder, p)
+        if conj_fs is not None:
+            if conj & set(conj_fs):
+                out.append("%s.Q%d.Check" % (prefix, p))
+        elif fs:
+            out.append("%s.Q%d" % (prefix, p))
+        elif conj:
+            out.append("%s.Q%d.Check" % (prefix, p))
+    return out
+
+
+def write_unram_more(p, fs, conj_fs, unram, date, cmd):
+    """The unramified polynomials `fs` and the conjugates `conj_fs` that
+    `Enumeration/Unram/Q{p}` does not have: in `Enumeration/UnramMore`, or, for the pairs checked
+    by `native_decide`, what Enumeration does not have at all, in `EnumerationNative/Unram`. The
+    file `Enumeration/Unram/Q{p}/Check.lean` is not written again, so nothing that imports it is
+    checked again. Without `fs` and `conj_fs` there is no file."""
+    prefix, folder = more_dirs()[-1]
+    check = os.path.join(folder, "Q%d" % p, "Check.lean")
+    thm = os.path.join(folder, "Q%d.lean" % p)
+    if not fs and not conj_fs:
+        for path in (check, thm):
+            if os.path.exists(path):
+                os.remove(path)
+        return
+    os.makedirs(os.path.dirname(check), exist_ok=True)
+    before = ["Enumeration.Unram.Q%d" % p]
+    if LIB != "Enumeration" and any(has_unram(more_dirs()[0][1], p)):
+        before.append("Enumeration.UnramMore.Q%d" % p)
+    out = ["import %s.Check" % m for m in before] + ["", "/-!",
            "# More unramified polynomials of `ℚ_%d`: data and computation" % p, ""]
+    what = (["the polynomials `nu f` of the degrees %s with the test `irredOK`"
+             % ", ".join(map(str, fs))] if fs else []) + (
+            ["the conjugates `conj f` of `t` for the residue degrees %s, which a tame class of these "
+             "pairs needs, with the test `conjOK`" % ", ".join(map(str, sorted(conj_fs)))]
+            if conj_fs else [])
     out += native.para(
-        "What the pairs of `EnumerationNative` need beyond `Enumeration.Unram.Q%d.Check`, in the same "
-        "form and in the same namespace, checked by the kernel in the same way (data of the LMFDB, "
-        "table `lf_fields`, column `unram`; retrieved %s): the polynomials `nu f` of the degrees %s "
-        "with the test `irredOK`%s. They are in a file of their own so that the file of "
-        "`Enumeration` is not written again: Lake would then check again every class that imports "
-        "it. Generated by `%s`."
-        % (p, date, ", ".join(map(str, fs)),
-           (", and the conjugates `conj f` of `t` for the residue degrees %s, which a tame class of "
-            "these pairs needs, with the test `conjOK`" % ", ".join(map(str, sorted(conj_fs))))
-           if conj_fs else "", cmd))
+        "What the pairs %s need beyond %s, in the same form and in the same namespace, checked by "
+        "the kernel in the same way (data of the LMFDB, table `lf_fields`, column `unram`; retrieved "
+        "%s): %s. They are in a file of their own so that `Enumeration.Unram.Q%d.Check` is not "
+        "written again: Lake would then check again every class that imports it. Generated by `%s`."
+        % ("that came into `Enumeration.table` after 2026-11-21" if LIB == "Enumeration"
+           else "of `%s`" % LIB,
+           " and ".join("`%s.Check`" % m for m in before), date, ", and ".join(what), p, cmd))
     out += ["-/", "", "namespace Enumeration.Unram.Q%d" % p, ""]
-    thms = ["import Enumeration.Packed", "import Enumeration.Unram.Q%d" % p,
-            "import %s.Unram.Q%d.Check" % (LIB, p), "", "/-!",
-            "# More unramified polynomials of `ℚ_%d` are irreducible modulo %d" % (p, p), ""]
-    thms += native.para(
-        "`irred f` for the degrees %s: the polynomial `Enumeration.Unram.Q%d.nu f` is irreducible "
-        "modulo %d, by the kernel's computation of Rabin's test in `%s.Unram.Q%d.Check`. Generated by "
-        "`%s`." % (", ".join(map(str, fs)), p, p, LIB, p, cmd))
-    thms += ["-/", "", "namespace Enumeration.Unram.Q%d" % p, ""]
     for f in fs:
         out += poly_lines(p, f, unram) + [""]
-        thms += irred_lines(p, f)
     for f in sorted(conj_fs):
         out += conj_lines(p, f, unram) + [""]
     out.append("end Enumeration.Unram.Q%d" % p)
+    open(check, "w").write("\n".join(out) + "\n")
+    if not fs:
+        if os.path.exists(thm):
+            os.remove(thm)
+        return
+    thms = ["import Enumeration.Packed", "import Enumeration.Unram.Q%d" % p,
+            "import %s.Q%d.Check" % (prefix, p), "", "/-!",
+            "# More unramified polynomials of `ℚ_%d` are irreducible modulo %d" % (p, p), ""]
+    thms += native.para(
+        "`irred f` for the degrees %s: the polynomial `Enumeration.Unram.Q%d.nu f` is irreducible "
+        "modulo %d, by the kernel's computation of Rabin's test in `%s.Q%d.Check`. Generated by "
+        "`%s`." % (", ".join(map(str, fs)), p, p, prefix, p, cmd))
+    thms += ["-/", "", "namespace Enumeration.Unram.Q%d" % p, ""]
+    for f in fs:
+        thms += irred_lines(p, f)
     thms += ["", "end Enumeration.Unram.Q%d" % p]
-    open(os.path.join(ROOT, "Unram", "Q%d" % p, "Check.lean"), "w").write("\n".join(out) + "\n")
-    open(os.path.join(ROOT, "Unram", "Q%d.lean" % p), "w").write("\n".join(thms) + "\n")
+    open(thm, "w").write("\n".join(thms) + "\n")
 
 
 def write_unram(p, fs, conj_fs, unram, date, cmd):
@@ -370,12 +439,13 @@ def write_tame(p, tame_classes, unram, date, cmd):
         return
     os.makedirs(os.path.dirname(path), exist_ok=True)
     nfields = sum(len(rows) for _, _, rows in tame_classes)
-    out = ["import Enumeration.TameChecker", "import Enumeration.Unram.Q%d.Check" % p] + (
-           [] if LIB == "Enumeration" else ["import %s.Unram.Q%d.Check" % (LIB, p)]) + ["", "/-!",
+    more = more_modules(p, {f for _, f, _ in tame_classes})
+    out = ["import Enumeration.TameChecker", "import Enumeration.Unram.Q%d.Check" % p] + [
+           "import %s" % m for m in more] + ["", "/-!",
            "# The tame classes of extensions of `ℚ_%d`: data and computation" % p,
            "",
-           "The %d fields of the LMFDB (table `lf_fields`; retrieved %s) in %d classes with" % (
-               nfields, date, len(tame_classes)),
+           "The %d fields of the LMFDB (table `lf_fields`; retrieved %s) in %d class%s with" % (
+               nfields, date, len(tame_classes), "" if len(tame_classes) == 1 else "es"),
            "ramification index `e` prime to %d. The fields of a class with residue degree `f` are given" % p,
            "by binomials `x ^ e + %d a` over `ℤ_%d[t] / (ν)`, `ν` the polynomial `Unram.Q%d.nu f`. In the" % (p, p, p),
            "namespace `Enumeration.Q%dE‹e›F‹f›` of the class, `listed` holds for each field the" % p,
@@ -415,12 +485,20 @@ def write_tame(p, tame_classes, unram, date, cmd):
     open(path, "w").write("\n".join(out[:-1]) + "\n")
 
 
+def has_bound(p, n):
+    """Whether the class with f = 1 of the pair (n, p) is checked by the traversal with rules
+    (`gen_case.py --traversal`): its file then proves `bound`, a `NatClassBound`, where a class
+    of the first checker has `check` on `trie`."""
+    text = open(os.path.join(ROOT, "Cases", "Q%dE%d.lean" % (p, n))).read()
+    return re.search(r"^theorem bound :", text, re.M) is not None
+
+
 def write_pairs(p, ns, pairs, unram, date, cmd):
     """`Enumeration/Pairs/Q{p}.lean`; returns the rows of the two tables and the pairs without
     the theorem `linked`."""
     table, list_table, not_linked = [], [], []
-    imports = ["import Enumeration.Link", "import Enumeration.Unram.Q%d" % p] + (
-        [] if LIB == "Enumeration" else ["import %s.Unram.Q%d" % (LIB, p)])
+    imports = ["import Enumeration.Link", "import Enumeration.Unram.Q%d" % p] + [
+        "import %s" % m for m in more_modules(p)]
     space = "Enumeration.Pairs.Q%d" % p if LIB == "Enumeration" else "Enumeration.Pairs.Native.Q%d" % p
     linkable = {}
     for n in ns:
@@ -519,8 +597,11 @@ def write_pairs(p, ns, pairs, unram, date, cmd):
                 doc.append("* `e = %d`, `f = 1`: the %s of `%s.listed`, over `%s` as in the LMFDB;"
                            % (e, fields(N), cls, ustr))
                 lists.append("%s.listed.map fun phi => Entry.ofNat [%d] (phi.map fun b => [b])" % (cls, a))
-                proofs.append(["isCompleteClass_tot %d %s.classOK_listed %s.trieOK_listed %s.check"
-                               % (a, cls, cls, cls)])
+                if has_bound(p, n):
+                    proofs.append(["isCompleteClass_tot_nb %d %s.classOK_listed %s.bound" % (a, cls, cls)])
+                else:
+                    proofs.append(["isCompleteClass_tot %d %s.classOK_listed %s.trieOK_listed %s.check"
+                                   % (a, cls, cls, cls)])
             else:
                 total += data[0]
                 doc.append("* `e = %d`, `f = %d`: the %s of `%s.listed`, over `Unram.Q%d.nu%d`;"
@@ -574,11 +655,17 @@ def write_pairs(p, ns, pairs, unram, date, cmd):
                     % (1 + nram, n, p),
                     "`%s` and the %d of `%s.listed`. -/" % (u["new_label"], nram, cls),
                     "def polys%d : List (List ℕ) := Unram.Q%d.nu%d.reverse :: %s.listed" % (n, p, n, cls),
-                    "theorem completeList%d : IsCompleteList %d %d polys%d :=" % (n, p, n, n),
-                    "  isCompleteList_prime (by norm_num) Unram.Q%d.irred%d rfl %s.classOK_listed"
-                    % (p, n, cls),
-                    "    %s.trieOK_listed %s.check" % (cls, cls),
-                    ""]
+                    "theorem completeList%d : IsCompleteList %d %d polys%d :=" % (n, p, n, n)]
+            if has_bound(p, n):
+                out += ["  isCompleteList_prime_nb (by norm_num) Unram.Q%d.irred%d rfl %s.classOK_listed"
+                        % (p, n, cls),
+                        "    %s.bound" % cls,
+                        ""]
+            else:
+                out += ["  isCompleteList_prime (by norm_num) Unram.Q%d.irred%d rfl %s.classOK_listed"
+                        % (p, n, cls),
+                        "    %s.trieOK_listed %s.check" % (cls, cls),
+                        ""]
             list_table.append((n, p, 1 + nram))
     out += ["/-- The rows `(n, %d, deg n)` of the degrees `n` treated: %d rows, %d fields. -/"
             % (p, len(table), sum(t[2] for t in table)),
@@ -642,10 +729,18 @@ def write_table(primes, table, list_table, cmd):
     open(os.path.join(HERE, "..", "Pairs.lean"), "w").write("\n".join(out) + "\n")
 
 
-# The pairs with a wild class too large for the kernel, in the order of the tables (prime by
-# prime); `Enumeration/Coverage.lean` has the same list, and proves that `table` has the others.
-NATIVE_PAIRS = [(12, 2), (16, 2), (18, 2), (20, 2), (22, 2), (15, 3), (18, 3), (21, 3), (15, 5),
-                (20, 5), (14, 7), (21, 7), (22, 11), (17, 17), (19, 19), (23, 23)]
+# The pairs that were not in `Enumeration.table` as it was generated on 2026-11-21: each has a
+# wild class that was then too large for the kernel. An unramified polynomial or a list of
+# conjugates that only these pairs need is not in `Enumeration/Unram/Q{P}/Check.lean`, which
+# every class with f > 1 of the prime imports and which therefore stays as it was built, but in
+# `Enumeration/UnramMore` (the pairs that have come into the table since) or in EnumerationNative.
+LATER_PAIRS = [(12, 2), (16, 2), (18, 2), (20, 2), (22, 2), (15, 3), (18, 3), (21, 3), (15, 5),
+               (20, 5), (14, 7), (21, 7), (22, 11), (17, 17), (19, 19), (23, 23)]
+
+# Those of them with a wild class still checked by `native_decide`, in the order of the tables
+# (prime by prime); `Enumeration/Coverage.lean` has the same list, and proves that `table` has
+# the others.
+NATIVE_PAIRS = [(16, 2), (18, 2), (20, 2), (22, 2), (18, 3), (21, 3), (20, 5), (21, 7)]
 
 
 def write_native_table(primes, table, list_table, cmd):
@@ -788,16 +883,24 @@ def main():
 
     # ---- the unramified polynomials --------------------------------------------------------
     spec = [(p, ns) for p, ns in spec if ns]
+    def degrees(ns):
+        return sorted({f for n in ns for f in range(1, n + 1) if n % f == 0})
+
+    def tame_degrees(p, ns):
+        return {f for n in ns for e, f, kind, _ in pairs[(p, n)] if kind == "tame"}
+
     for p, ns in spec:
         _, unram, _ = loaded[p]
-        fs = sorted({f for n in ns for f in range(1, n + 1) if n % f == 0})
-        conj_fs = {f for n in ns for e, f, kind, _ in pairs[(p, n)] if kind == "tame"}
+        fs, conj_fs = degrees(ns), tame_degrees(p, ns)
         if args.native:
             have_fs, have_conj = kernel_unram(p)
-            write_unram_native(p, [f for f in fs if f not in have_fs], conj_fs - have_conj, unram,
-                               date, cmd)
         else:
-            write_unram(p, fs, conj_fs, unram, date, cmd)
+            # the file of the prime has what the pairs of the first table need, as on 2026-11-21
+            first = [n for n in ns if (n, p) not in LATER_PAIRS]
+            have_fs, have_conj = degrees(first), tame_degrees(p, first)
+            write_unram(p, have_fs, have_conj, unram, date, cmd)
+        write_unram_more(p, [f for f in fs if f not in have_fs], conj_fs - set(have_conj), unram,
+                         date, cmd)
     if missing:
         print("the unramified polynomials are written; these classes are missing:")
         for m in missing:

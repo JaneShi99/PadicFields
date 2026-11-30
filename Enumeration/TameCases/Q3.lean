@@ -4,7 +4,7 @@ import Enumeration.Unram.Q3.Check
 /-!
 # The tame classes of extensions of `ℚ_3`: data and computation
 
-The 61 fields of the LMFDB (table `lf_fields`; retrieved 2026-11-21) in 33 classes with
+The 62 fields of the LMFDB (table `lf_fields`; retrieved 2026-11-21) in 34 classes with
 ramification index `e` prime to 3. The fields of a class with residue degree `f` are given
 by binomials `x ^ e + 3 a` over `ℤ_3[t] / (ν)`, `ν` the polynomial `Unram.Q3.nu f`. In the
 namespace `Enumeration.Q3E‹e›F‹f›` of the class, `listed` holds for each field the
@@ -303,6 +303,21 @@ theorem tameOK_listed :
   decide +kernel
 
 end Enumeration.Q3E14F1
+
+namespace Enumeration.Q3E5F3
+
+def listed : List (List (List Nat)) := [
+  [[0, 0, 3], [0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]]  -- 0: 3.3.5.12a1.1
+]
+def ws : List Nat := [3]
+theorem classOK_listed :
+    classOK (grBase 3 2 nu3) (3 ^ nu3.length) nu3.length 2 5 listed ws = true := by
+  decide +kernel
+theorem tameOK_listed :
+    tameOK (packedRes 3 nu3) 3 2 5 nu3 conj3 listed ws = true := by
+  decide +kernel
+
+end Enumeration.Q3E5F3
 
 namespace Enumeration.Q3E2F8
 

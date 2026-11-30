@@ -1,6 +1,8 @@
 import Enumeration.Link
 import Enumeration.Unram.Q19
+import Enumeration.UnramMore.Q19
 import Enumeration.TameCases.Q19
+import Enumeration.Cases.Q19E19
 
 /-!
 # The extensions of `ℚ_19`, degree by degree
@@ -29,6 +31,12 @@ of these polynomials (`Enumeration.IsCompletePair.existsUnique_root`).
 
 `rows` is the table of the rows `(n, 19, deg n)`, and `rows_complete` says that every
 row is a complete list (`Enumeration.IsCompleteTable`).
+
+For a prime degree `n` whose totally ramified class is checked by trees over `ℤ_19`,
+`polys n` is in addition the list of the LMFDB's defining polynomials (column `coeffs`):
+the unramified polynomial, then the Eisenstein polynomials in the order of
+`Enumeration.Q19E‹n›.listed`; `completeList n` says that it is a complete list without
+repetition (`Enumeration.IsCompleteList`).
 -/
 
 namespace Enumeration.Pairs.Q19
@@ -539,6 +547,42 @@ theorem complete18 : IsCompletePair 19 18 deg18 :=
       .nil)
     (by decide) (by decide) (by decide)
 
+/-- The 362 extensions of degree 19 of `ℚ_19`, class by class:
+
+* `e = 1`, `f = 19`: the unramified field `19.19.1.0a1.1`, with `x - 19`;
+* `e = 19`, `f = 1`: the 361 fields of `Q19E19.listed`, over `t + 17` as in the LMFDB.
+-/
+def deg19 : List (List Entry) := [
+  [(Unram.Q19.nu19.map Nat.cast, [[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -19]])],
+  Q19E19.listed.map fun phi => Entry.ofNat [17] (phi.map fun b => [b])
+]
+theorem complete19 : IsCompletePair 19 19 deg19 :=
+  isCompletePair_of_classes (by norm_num)
+    (efs := [(1, 19), (19, 1)])
+    (.cons (isCompleteClass_unram Unram.Q19.irred19 _) <|
+      .cons (isCompleteClass_tot_nb 17 Q19E19.classOK_listed Q19E19.bound) <|
+      .nil)
+    (by decide) (by decide) (by decide)
+
+/-- The LMFDB's defining polynomials of the 362 extensions of degree 19 of `ℚ_19`, in the
+order of `deg19`: the coefficients of `1, x, …, x ^ 19`. -/
+def coeffs19 : List (List (List ℤ)) := [
+  [(Unram.Q19.nu19.reverse ++ [1]).map Nat.cast],
+  Q19E19.listed.map fun phi => (phi ++ [1]).map Nat.cast
+]
+theorem linked19 : IsLinkedPair 19 coeffs19 deg19 :=
+  isLinkedPair_of_classes
+    (.cons (.cons (isDefiningPoly_unram _ _) .nil) <|
+      .cons (forall₂_isDefiningPoly_tot 17 _) <|
+      .nil)
+
+/-- The defining polynomials of the 362 extensions of degree 19 of `ℚ_19`: that of
+`19.19.1.0a1.1` and the 361 of `Q19E19.listed`. -/
+def polys19 : List (List ℕ) := Unram.Q19.nu19.reverse :: Q19E19.listed
+theorem completeList19 : IsCompleteList 19 19 polys19 :=
+  isCompleteList_prime_nb (by norm_num) Unram.Q19.irred19 rfl Q19E19.classOK_listed
+    Q19E19.bound
+
 /-- The 16 extensions of degree 20 of `ℚ_19`, class by class:
 
 * `e = 1`, `f = 20`: the unramified field `19.20.1.0a1.1`, with `x - 19`;
@@ -658,7 +702,7 @@ theorem linked23 : IsLinkedPair 19 coeffs23 deg23 :=
       .cons (forall₂_isDefiningPoly_codes _ Q19E23F1.classOK_listed) <|
       .nil)
 
-/-- The rows `(n, 19, deg n)` of the degrees `n` treated: 22 rows, 182 fields. -/
+/-- The rows `(n, 19, deg n)` of the degrees `n` treated: 23 rows, 544 fields. -/
 def rows : List (ℕ × ℕ × List (List Entry)) := [
   (1, 19, deg1),  -- 1 field
   (2, 19, deg2),  -- 3 fields
@@ -678,6 +722,7 @@ def rows : List (ℕ × ℕ × List (List Entry)) := [
   (16, 19, deg16),  -- 13 fields
   (17, 19, deg17),  -- 2 fields
   (18, 19, deg18),  -- 39 fields
+  (19, 19, deg19),  -- 362 fields
   (20, 19, deg20),  -- 16 fields
   (21, 19, deg21),  -- 8 fields
   (22, 19, deg22),  -- 6 fields
@@ -702,6 +747,7 @@ theorem rows_complete : IsCompleteTable rows :=
   .cons complete16 <|
   .cons complete17 <|
   .cons complete18 <|
+  .cons complete19 <|
   .cons complete20 <|
   .cons complete21 <|
   .cons complete22 <|

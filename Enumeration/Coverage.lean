@@ -9,7 +9,7 @@ which rows there are. Here:
 * `allPairs`: the pairs `(n, p)` of the LMFDB's tables of `p`-adic fields, the degrees `1` to
   `23` for each prime below `200`, prime by prime; `mem_allPairs`, `length_allPairs` (1,058).
 * `tableKeys`: the pairs `(n, p)` of the rows of a table.
-* `nativePairs`: the 16 pairs with a wild class that is too large for the kernel.
+* `nativePairs`: the 8 pairs with a wild class that is too large for the kernel.
 * `tableKeys_table`: the rows of `table` are those of the pairs of `allPairs` that are not in
   `nativePairs`, each once, in the order of `allPairs`.
 * `perm_allPairs`: with `nativePairs` these are all the pairs, each once. The library
@@ -63,8 +63,7 @@ def tableKeys (t : List (ℕ × ℕ × List (List Entry))) : List (ℕ × ℕ) :
 /-- The pairs with a wild class that is too large for the kernel, prime by prime. They are not
 in `table`; the library `EnumerationNative` treats them. -/
 def nativePairs : List (ℕ × ℕ) :=
-  [(12, 2), (16, 2), (18, 2), (20, 2), (22, 2), (15, 3), (18, 3), (21, 3), (15, 5), (20, 5),
-    (14, 7), (21, 7), (22, 11), (17, 17), (19, 19), (23, 23)]
+  [(16, 2), (18, 2), (20, 2), (22, 2), (18, 3), (21, 3), (20, 5), (21, 7)]
 
 /-- **The rows of `table`**: one for each pair of `allPairs` that is not in `nativePairs`, in the
 order of `allPairs`. -/

@@ -1,5 +1,6 @@
 import Enumeration.Link
 import Enumeration.Unram.Q3
+import Enumeration.UnramMore.Q3
 import Enumeration.Cases.Q3E2
 import Enumeration.Cases.Q3E3
 import Enumeration.TameCases.Q3
@@ -10,6 +11,8 @@ import Enumeration.Cases.Q3E9
 import Enumeration.Cases.Q3E3F4
 import Enumeration.Cases.Q3E6F2
 import Enumeration.Cases.Q3E12
+import Enumeration.Cases.Q3E3F5
+import Enumeration.Cases.Q3E15
 
 /-!
 # The extensions of `ℚ_3`, degree by degree
@@ -443,6 +446,31 @@ theorem complete14 : IsCompletePair 3 14 deg14 :=
       .nil)
     (by decide) (by decide) (by decide)
 
+/-- The 1172 extensions of degree 15 of `ℚ_3`, class by class:
+
+* `e = 1`, `f = 15`: the unramified field `3.15.1.0a1.1`, with `x - 3`;
+* `e = 3`, `f = 5`: the 201 fields of `Q3E3F5.listed`, over `Unram.Q3.nu5`;
+* `e = 5`, `f = 3`: the field of `Q3E5F3.listed`, over `Unram.Q3.nu3`;
+* `e = 15`, `f = 1`: the 969 fields of `Q3E15.listed`, over `t + 1` as in the LMFDB.
+-/
+def deg15 : List (List Entry) := [
+  [(Unram.Q3.nu15.map Nat.cast, [[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -3]])],
+  Q3E3F5.listed.map fun phi => Entry.ofNat Unram.Q3.nu5 phi,
+  Q3E5F3.listed.map fun phi => Entry.ofNat Unram.Q3.nu3 phi,
+  Q3E15.listed.map fun phi => Entry.ofNat [1] (phi.map fun b => [b])
+]
+theorem complete15 : IsCompletePair 3 15 deg15 :=
+  isCompletePair_of_classes (by norm_num)
+    (efs := [(1, 15), (3, 5), (5, 3), (15, 1)])
+    (.cons (isCompleteClass_unram Unram.Q3.irred15 _) <|
+      .cons (isCompleteClass_rel Unram.Q3.irred5 Q3E3F5.conjOK_conjs
+        Q3E3F5.classOK_listed Q3E3F5.bound) <|
+      .cons (isCompleteClass_tame Unram.Q3.irred3 Unram.Q3.conjOK_nu3
+        Q3E5F3.classOK_listed Q3E5F3.tameOK_listed) <|
+      .cons (isCompleteClass_tot_nb 1 Q3E15.classOK_listed Q3E15.bound) <|
+      .nil)
+    (by decide) (by decide) (by decide)
+
 /-- The 13 extensions of degree 16 of `ℚ_3`, class by class:
 
 * `e = 1`, `f = 16`: the unramified field `3.16.1.0a1.1`, with `x - 3`;
@@ -625,7 +653,7 @@ theorem linked23 : IsLinkedPair 3 coeffs23 deg23 :=
       .cons (forall₂_isDefiningPoly_codes _ Q3E23F1.classOK_listed) <|
       .nil)
 
-/-- The rows `(n, 3, deg n)` of the degrees `n` treated: 20 rows, 1738 fields. -/
+/-- The rows `(n, 3, deg n)` of the degrees `n` treated: 21 rows, 2910 fields. -/
 def rows : List (ℕ × ℕ × List (List Entry)) := [
   (1, 3, deg1),  -- 1 field
   (2, 3, deg2),  -- 3 fields
@@ -641,6 +669,7 @@ def rows : List (ℕ × ℕ × List (List Entry)) := [
   (12, 3, deg12),  -- 785 fields
   (13, 3, deg13),  -- 2 fields
   (14, 3, deg14),  -- 6 fields
+  (15, 3, deg15),  -- 1172 fields
   (16, 3, deg16),  -- 13 fields
   (17, 3, deg17),  -- 2 fields
   (19, 3, deg19),  -- 2 fields
@@ -663,6 +692,7 @@ theorem rows_complete : IsCompleteTable rows :=
   .cons complete12 <|
   .cons complete13 <|
   .cons complete14 <|
+  .cons complete15 <|
   .cons complete16 <|
   .cons complete17 <|
   .cons complete19 <|

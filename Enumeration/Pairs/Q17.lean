@@ -1,6 +1,8 @@
 import Enumeration.Link
 import Enumeration.Unram.Q17
+import Enumeration.UnramMore.Q17
 import Enumeration.TameCases.Q17
+import Enumeration.Cases.Q17E17
 
 /-!
 # The extensions of `ℚ_17`, degree by degree
@@ -29,6 +31,12 @@ of these polynomials (`Enumeration.IsCompletePair.existsUnique_root`).
 
 `rows` is the table of the rows `(n, 17, deg n)`, and `rows_complete` says that every
 row is a complete list (`Enumeration.IsCompleteTable`).
+
+For a prime degree `n` whose totally ramified class is checked by trees over `ℤ_17`,
+`polys n` is in addition the list of the LMFDB's defining polynomials (column `coeffs`):
+the unramified polynomial, then the Eisenstein polynomials in the order of
+`Enumeration.Q17E‹n›.listed`; `completeList n` says that it is a complete list without
+repetition (`Enumeration.IsCompleteList`).
 -/
 
 namespace Enumeration.Pairs.Q17
@@ -475,6 +483,42 @@ theorem complete16 : IsCompletePair 17 16 deg16 :=
       .nil)
     (by decide) (by decide) (by decide)
 
+/-- The 290 extensions of degree 17 of `ℚ_17`, class by class:
+
+* `e = 1`, `f = 17`: the unramified field `17.17.1.0a1.1`, with `x - 17`;
+* `e = 17`, `f = 1`: the 289 fields of `Q17E17.listed`, over `t + 14` as in the LMFDB.
+-/
+def deg17 : List (List Entry) := [
+  [(Unram.Q17.nu17.map Nat.cast, [[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -17]])],
+  Q17E17.listed.map fun phi => Entry.ofNat [14] (phi.map fun b => [b])
+]
+theorem complete17 : IsCompletePair 17 17 deg17 :=
+  isCompletePair_of_classes (by norm_num)
+    (efs := [(1, 17), (17, 1)])
+    (.cons (isCompleteClass_unram Unram.Q17.irred17 _) <|
+      .cons (isCompleteClass_tot_nb 14 Q17E17.classOK_listed Q17E17.bound) <|
+      .nil)
+    (by decide) (by decide) (by decide)
+
+/-- The LMFDB's defining polynomials of the 290 extensions of degree 17 of `ℚ_17`, in the
+order of `deg17`: the coefficients of `1, x, …, x ^ 17`. -/
+def coeffs17 : List (List (List ℤ)) := [
+  [(Unram.Q17.nu17.reverse ++ [1]).map Nat.cast],
+  Q17E17.listed.map fun phi => (phi ++ [1]).map Nat.cast
+]
+theorem linked17 : IsLinkedPair 17 coeffs17 deg17 :=
+  isLinkedPair_of_classes
+    (.cons (.cons (isDefiningPoly_unram _ _) .nil) <|
+      .cons (forall₂_isDefiningPoly_tot 14 _) <|
+      .nil)
+
+/-- The defining polynomials of the 290 extensions of degree 17 of `ℚ_17`: that of
+`17.17.1.0a1.1` and the 289 of `Q17E17.listed`. -/
+def polys17 : List (List ℕ) := Unram.Q17.nu17.reverse :: Q17E17.listed
+theorem completeList17 : IsCompleteList 17 17 polys17 :=
+  isCompleteList_prime_nb (by norm_num) Unram.Q17.irred17 rfl Q17E17.classOK_listed
+    Q17E17.bound
+
 /-- The 14 extensions of degree 18 of `ℚ_17`, class by class:
 
 * `e = 1`, `f = 18`: the unramified field `17.18.1.0a1.1`, with `x - 17`;
@@ -658,7 +702,7 @@ theorem linked23 : IsLinkedPair 17 coeffs23 deg23 :=
       .cons (forall₂_isDefiningPoly_codes _ Q17E23F1.classOK_listed) <|
       .nil)
 
-/-- The rows `(n, 17, deg n)` of the degrees `n` treated: 22 rows, 153 fields. -/
+/-- The rows `(n, 17, deg n)` of the degrees `n` treated: 23 rows, 443 fields. -/
 def rows : List (ℕ × ℕ × List (List Entry)) := [
   (1, 17, deg1),  -- 1 field
   (2, 17, deg2),  -- 3 fields
@@ -676,6 +720,7 @@ def rows : List (ℕ × ℕ × List (List Entry)) := [
   (14, 17, deg14),  -- 6 fields
   (15, 17, deg15),  -- 4 fields
   (16, 17, deg16),  -- 31 fields
+  (17, 17, deg17),  -- 290 fields
   (18, 17, deg18),  -- 14 fields
   (19, 17, deg19),  -- 2 fields
   (20, 17, deg20),  -- 15 fields
@@ -700,6 +745,7 @@ theorem rows_complete : IsCompleteTable rows :=
   .cons complete14 <|
   .cons complete15 <|
   .cons complete16 <|
+  .cons complete17 <|
   .cons complete18 <|
   .cons complete19 <|
   .cons complete20 <|

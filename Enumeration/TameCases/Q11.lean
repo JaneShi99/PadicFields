@@ -1,10 +1,11 @@
 import Enumeration.TameChecker
 import Enumeration.Unram.Q11.Check
+import Enumeration.UnramMore.Q11.Check
 
 /-!
 # The tame classes of extensions of `ℚ_11`: data and computation
 
-The 133 fields of the LMFDB (table `lf_fields`; retrieved 2026-11-21) in 49 classes with
+The 135 fields of the LMFDB (table `lf_fields`; retrieved 2026-11-21) in 50 classes with
 ramification index `e` prime to 11. The fields of a class with residue degree `f` are given
 by binomials `x ^ e + 11 a` over `ℤ_11[t] / (ν)`, `ν` the polynomial `Unram.Q11.nu f`. In the
 namespace `Enumeration.Q11E‹e›F‹f›` of the class, `listed` holds for each field the
@@ -869,6 +870,22 @@ theorem tameOK_listed :
   decide +kernel
 
 end Enumeration.Q11E21F1
+
+namespace Enumeration.Q11E2F11
+
+def listed : List (List (List Nat)) := [
+  [[0, 0, 0, 0, 0, 0, 0, 0, 0, 11, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]],  -- 0: 11.11.2.11a1.1
+  [[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 11], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]]  -- 1: 11.11.2.11a1.2
+]
+def ws : List Nat := [22, 22]
+theorem classOK_listed :
+    classOK (grBase 11 2 nu11) (11 ^ nu11.length) nu11.length 2 2 listed ws = true := by
+  decide +kernel
+theorem tameOK_listed :
+    tameOK (packedRes 11 nu11) 11 2 2 nu11 conj11 listed ws = true := by
+  decide +kernel
+
+end Enumeration.Q11E2F11
 
 namespace Enumeration.Q11E23F1
 
