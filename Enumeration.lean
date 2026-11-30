@@ -283,7 +283,7 @@ p-adic fields*, ANTS XVII), `Enumeration.le_coeff_sub_of_root`.
   finds cuts, as compiled code; it proves nothing and no proof depends on it.
 * The classes checked by the traversal with the rules S and C (`gen_case.py`, `gen_rel.py`,
   option `--traversal sc`), with the statements `sound` and `complete` of the classes of
-  `EnumerationNative` that they replace: `Q2E12` (3,936 fields), `Q2E2F6` (54), `Q2E4F3`
+  `EnumerationNative` that they replaced: `Q2E12` (3,936 fields), `Q2E2F6` (54), `Q2E4F3`
   (1,344), `Q2E6F2` (156), of `(n, p) = (12, 2)`; `Q3E15` (969), `Q3E3F5` (201), of `(15, 3)`;
   `Q5E15` (745), `Q5E5F3` (265), of `(15, 5)`; `Q7E14` (434), `Q7E7F2` (217), of `(14, 7)`;
   `Q11E22` (1,562), `Q11E11F2` (781), of `(22, 11)`; `Q17E17` (289); `Q19E19` (361); `Q23E23`

@@ -42,11 +42,10 @@ the power test, 8 unramified fields.
 
 The state of 2026-11-25 was READY FOR REVIEW and had eight more pairs: (12, 2), (15, 3),
 (15, 5), (14, 7), (22, 11), (17, 17), (19, 19), (23, 23), with 11,859 fields. Since 2026-11-30
-they are in `Enumeration.table`, checked by the kernel, and no table of this library has them.
-The files of their 15 wild classes are still in `EnumerationNative/Cases` (`Q2E12`, `Q2E2F6`,
-`Q2E4F3`, `Q2E6F2`, `Q3E15`, `Q3E3F5`, `Q5E15`, `Q5E5F3`, `Q7E14`, `Q7E7F2`, `Q11E22`,
-`Q11E11F2`, `Q17E17`, `Q19E19`, `Q23E23`). Nothing imports them, and they are in the same
-namespaces as the classes of `Enumeration`, so they cannot be imported beside those.
+they are in `Enumeration.table`, checked by the kernel, and this library has nothing of them.
+The files of their 15 wild classes (`Q2E12`, `Q2E2F6`, `Q2E4F3`, `Q2E6F2`, `Q3E15`, `Q3E3F5`,
+`Q5E15`, `Q5E5F3`, `Q7E14`, `Q7E7F2`, `Q11E22`, `Q11E11F2`, `Q17E17`, `Q19E19`, `Q23E23`) were
+removed on that day, on the user's word; the last commit that has them is `99a5e77`.
 
 `fullTable_complete : IsCompleteTable (table ++ nativeTable)`: every row is a complete list.
 `tableKeys_fullTable`: the rows are those of the pairs `(n, p)` with `1 ≤ n ≤ 23` and `p < 200`
