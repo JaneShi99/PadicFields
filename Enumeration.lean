@@ -316,16 +316,34 @@ p-adic fields*, ANTS XVII), `Enumeration.le_coeff_sub_of_root`.
   pairs `(n, p)`, `1 ≤ n ≤ 23` and `p < 200` prime (`allPairs`, `mem_allPairs`), that are not
   among the 8 of `nativePairs`, each once. The kernel computes with the pairs only.
 
-## Status (2026-11-30): IN PROGRESS
+## Status (2026-11-30): READY FOR REVIEW
 
 The whole table is implemented and checked: 1,050 pairs here, by the kernel alone, and the other
-8 in `EnumerationNative`, by `native_decide`. The state of 2026-11-25, with 1,042 pairs here and
-16 there, was READY FOR REVIEW. On 2026-11-30 eight pairs came from there into `table`:
+8 in `EnumerationNative`, by `native_decide`. That is the target as the user set it on
+2026-11-30: done for now, and the 8 pairs left stay with `native_decide`. The state of
+2026-11-25, with 1,042 pairs here and 16 there, was READY FOR REVIEW. On 2026-11-30 eight pairs
+came from there into `table`:
 `(n, p) = (12, 2), (14, 7), (15, 3), (15, 5), (17, 17), (19, 19), (22, 11), (23, 23)`, their 15
 wild classes checked by the traversal with the rules S and C (`Nov26.md`, sections 21 to 31).
-The reviewer has read these classes and the rules (`nov-30-review.md`: accept with corrections)
-and has not read the move of the pairs into the tables. Nothing here is COMPLETE before the
-review.
+The reviewer has read these classes and the rules (`nov-30-review.md`) and the move of the pairs
+into the tables (`nov-30-move-review.md`): accept with corrections both times, and the
+corrections are made. The note for the review of the whole state is `nov-30-whole-review.md`.
+Nothing here is COMPLETE before that review and the user's word.
+
+`lake env lean scripts/EnumerationAudit.lean` checks the statements of the theorems on the
+tables, the numbers of pairs and of fields, and the axioms. Every file was built, in parts,
+between 2026-11-20 and 2026-11-30, and Lake reports all of them up to date; one build from a
+clean clone has not been run.
+
+What is counted. `IsCompletePair` says two things of a row: every field that an entry gives has
+degree `n`, and every extension of degree `n` of `ℚ_p`, inside a separable closure, is given by
+exactly one entry. So no extension is missed and no two entries give the same field. It does
+not say that every entry gives a field, nor that the fields that one entry gives are all
+isomorphic. Both are true of these lists, because the polynomials of an entry are irreducible
+(`ν` modulo `p`, by `irred f`; `φ` is Eisenstein), but no theorem here states them for the rows
+of the tables. So the numbers of fields in this file, in `EnumerationNative` and in the notes
+are numbers of entries, and they are numbers of isomorphism classes of fields only with these
+two facts (a remark of the review of 2026-11-30, `nov-30-whole-review.md`, section 7).
 
 Proved, without `sorry` and with the axioms `propext`, `Classical.choice`, `Quot.sound` only:
 
@@ -415,10 +433,10 @@ built with one job.
 
 Remaining obligations, in order:
 
-1. Review by the reviewer (`nov-20-review.md`, `nov-21-review.md`, `nov-24-review.md`,
-   `nov-30-review.md`); the move of the eight pairs into `table` on 2026-11-30 is not reviewed.
-   Nothing of this library is in `roadmap.md` or `current-milestone.md`, by the user's decision
-   of 2026-11-20.
+1. Review of the whole state by the reviewer (`nov-30-whole-review.md`). The reviews before
+   it: `nov-20-review.md`, `nov-21-review.md`, `nov-24-review.md`, `nov-30-review.md`,
+   `nov-30-move-review.md`. Nothing of this library is in `roadmap.md` or
+   `current-milestone.md`, by the user's decision of 2026-11-20.
 2. The 16 pairs that were left, coded C and D in `nov-19.md`: done in `EnumerationNative`, by
    `native_decide` (2026-11-25; `nov-19.md`, sections 28 to 30). Of the 13 pairs coded C, eight
    are checked by the kernel and in `table` since 2026-11-30 (`Nov26.md`); the other five,
@@ -448,5 +466,8 @@ Remaining obligations, in order:
    classes here; their data files are `46` % smaller). Not done: polynomials packed for the long
    lists. Decided by the user on 2026-11-19: the pairs too large for the kernel (codes C and D
    in `nov-19.md`, among them `(n, p) = (16, 2)`, `(20, 2)`, `(18, 3)`) are to use
-   `native_decide`, in files of their own; nothing of that is started.
+   `native_decide`, in files of their own; done on 2026-11-25 (item 2).
+6. One build of both libraries from a clean clone, as the last check that the repository builds
+   as it is: not run, and not to be started without the user's word (about 90 hours of one core
+   here and about 36 hours of CPU in `EnumerationNative`).
 -/
