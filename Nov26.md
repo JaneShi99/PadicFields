@@ -2222,3 +2222,75 @@ Asked whether to commit them, the user: "Sure. Please commit and push". Committe
 
 **Not done.**
 - The eight pairs left: (16, 2), (18, 2), (20, 2), (22, 2), (18, 3), (21, 3), (20, 5), (21, 7).
+
+## 32. The stop, the audit, the table for the paper, and the review of the whole state, 30 November
+
+**The user's decisions.** Asked what reasonable next steps are, the user took five, in these
+words: "1. sounds good. please do that. 2. i think we're dong for now. get GPT to review. i'll
+bring this up later at a workshop, to see how we could continue. 3. sure, comparison table for
+the paper would be nice. 4. we can skil the C and U rules for now. i want to spend time
+digesting what has happened so far. 5. this is a TODO for the future. don't worry about it
+yet. Two things: sure, change the paper plan to accurately reflect what actually happened."
+The five were: (1) make the result checkable from the repository alone; (2) say what "done"
+is, and have the whole state reviewed; (3) a table of native against kernel for the paper;
+(4) the proofs of "C on a basis" and of rule U; (5) one build from a clean clone.
+
+**Done.**
+
+- `scripts/EnumerationAudit.lean` **[kernel and interpreter; run]**: the statements of the
+  seven theorems on the tables as Lean prints them, the numbers of rows and of fields, and
+  the axioms; a check that fails is an error. 109 s; exit 0. On a copy with three checks made
+  wrong: three errors, exit 1. **Lean now counts the fields of the native table**: 1,368,609,
+  and 1,393,286 with the kernel table, in about a minute and with no more memory than the
+  import takes; until today this was the generator's count. By pair: (16, 2) 890,111; (18, 2)
+  2,991; (20, 2) 314,543; (22, 2) 8,942; (18, 3) 130,647; (21, 3) 10,004; (20, 5) 7,587;
+  (21, 7) 3,784. The 177 axioms of `native_decide` are 24 static checks and 153 ranges, and
+  the audit prints the ranges of each class (`Q2E16` has 28).
+- `scripts/run_capped.sh`, `scripts/guarded_build.py`: the two tools that were in a temporary
+  folder, now in the repository, without a path of this machine; the logs of a guarded build
+  go to `.lake/guarded_build/`.
+- The saved answers of the LMFDB: copied to `lmfdb_cache/kernel-2026-11-21` (7 MB) and
+  `lmfdb_cache/native-2026-11-24` (373 MB), a folder of the project that git ignores.
+- `README.md`: a section on the two libraries (what is proved, building, the audit, the
+  generators).
+- `nov-30-comparison.md`: native against kernel for the eight pairs, by pair and by class,
+  and rule S against S and C for the five classes built twice. Sizes counted by an Opus agent
+  and again by me (30 rows, no difference); times and memory quoted from the notes. For the
+  eight pairs together the kernel has 4.7 times the lines, 8.8 times the source, 71 times the
+  compiled files and 9.3 times the time (16.5 h of file time against 1.8 h of CPU).
+- `paper_plan.md` (the user's file): its facts corrected in lines marked **[Claude]**. The
+  main ones: five groups of pairs, not four; S and C are proved and used, U is not; (17, 17)
+  moved under S and C.
+- The two root files: READY FOR REVIEW, with the target in the user's words. Built: 65 s,
+  status 0, the two root files only.
+- `nov-30-whole-review.md`: the note for the review of the whole state, with six questions.
+
+**Not done, and not to be started without the user's word.**
+- The proofs of "C on a basis" and of rule U; the pairs (18, 2), (21, 7), (20, 5), (22, 2),
+  (21, 3) in the kernel; anything for (16, 2), (20, 2), (18, 3).
+- One build of both libraries from a clean clone.
+
+**The review of the whole state.** By GPT, the same day: ACCEPT WITH CORRECTIONS, no blocking
+finding (`nov-30-whole-review.md`, section 7, with the report as given). It confirmed the chain
+of the reviews, that READY FOR REVIEW fits the contract, that the roadmap files and
+`Checker.lean` are unchanged since `f23e6ad`, and eight numbers of the comparison against the
+notes. Its remarks, and what was done:
+
+- **Entries and fields (the main point).** `IsCompletePair` says: a field given by an entry has
+  degree n, and every extension of degree n is given by exactly one entry. It does not say
+  that an entry gives a field, nor that the fields of one entry are all isomorphic. So
+  1,393,286 is a number of entries; it is the number of isomorphism classes with those two
+  facts, which are true (the polynomials are irreducible) and are not theorems about the
+  tables. Done: the wording, in the two root files ("What is counted"), `README.md`, the
+  audit, the comparison and the paper plan. Not done: the two facts in Lean. That is new
+  work, in new files (`Statement.lean` cannot change without every class being checked
+  again), and for the user to decide.
+- **The audit took any axiom whose name has `_native`.** Now it asks for exactly one axiom,
+  with the name that `native_decide` gives, for each of the 177 theorems that it lists
+  (24 classes, 153 ranges), and that each axiom states `decide P = true` for the statement
+  `P` of its theorem. 127 s, exit 0; two copies made wrong fail.
+- **The generator compared without the imports.** Now with them (`without_comment`); the five
+  trials again, with the same results.
+- Three points of wording, corrected.
+
+Built after the corrections: 65 s, status 0, the two root files only.
