@@ -25,9 +25,10 @@ came into the table later needs beyond it goes, in the same form and the same na
     Enumeration/UnramMore/Q{P}.lean         the irreducibility of these polynomials modulo P
 
 which no class imports: a class with f > 1 has f at most 11, and the first file has these degrees.
-A file of `Enumeration/Unram` that exists is never written again, not even its header with the date:
-the script compares what it would write with what the file has below the header, and stops before
-it writes anything if they differ (`--rewrite-unram` writes these files anyway).
+A file of `Enumeration/Unram` that exists is never written again, not even its comment with the
+date: the script compares what it would write with what the file has apart from that comment (the
+imports and everything from the namespace on), and stops before it writes anything if they differ
+(`--rewrite-unram` writes these files anyway).
 
 The extensions of degree N of Q_P fall into classes (e, f) with e f = N. The method of a class
 is decided by the class alone:
@@ -393,9 +394,10 @@ def write_unram_more(p, fs, conj_fs, unram, date, cmd):
     open(thm, "w").write("\n".join(thms) + "\n")
 
 
-def below_header(text):
-    """A file of unramified polynomials without its header, which has the date and the command."""
-    return text[text.index("\nnamespace Enumeration.Unram."):]
+def without_comment(text):
+    """A file of unramified polynomials without the comment at its head, which has the date and
+    the command: its imports, and everything from the namespace on."""
+    return text[:text.index("\n/-!")] + text[text.index("\nnamespace Enumeration.Unram."):]
 
 
 def write_unram(p, fs, conj_fs, unram, date, cmd, rewrite=False):
@@ -403,9 +405,10 @@ def write_unram(p, fs, conj_fs, unram, date, cmd, rewrite=False):
     files to write, (path, text). Every class with f > 1 of the prime imports the first, and
     Lake checks a class again when a file that it imports changes, were it only the date in
     its header. So a file that exists is not written again: it keeps the date and the command
-    of the day it was written, and what would be written now must be what it has below its
-    header (the polynomials, the inverses, the conjugates, the tests). If it is not, the script
-    stops, and nothing is written yet. `rewrite` (`--rewrite-unram`) writes the files anyway."""
+    of the day it was written, and what would be written now must be what it has apart from
+    that comment (the imports, the polynomials, the inverses, the conjugates, the tests). If it
+    is not, the script stops, and nothing is written yet. `rewrite` (`--rewrite-unram`) writes
+    the files anyway."""
     out = ["import Enumeration.Checker", "", "/-!",
            "# The unramified polynomials of `ℚ_%d`: data and computation" % p,
            "",
@@ -448,9 +451,10 @@ def write_unram(p, fs, conj_fs, unram, date, cmd, rewrite=False):
         text = "\n".join(lines) + "\n"
         if rewrite or not os.path.exists(path):
             todo.append((path, text))
-        elif below_header(open(path).read()) != below_header(text):
-            sys.exit("%s would change below its header. Lake would then check again every class "
-                     "with f > 1 of Q_%d. Nothing is written. If that is meant: --rewrite-unram."
+        elif without_comment(open(path).read()) != without_comment(text):
+            sys.exit("%s would change, apart from the comment at its head. Lake would then check "
+                     "again every class with f > 1 of Q_%d. Nothing is written. If that is "
+                     "meant: --rewrite-unram."
                      % (os.path.relpath(path), p))
     return todo
 
