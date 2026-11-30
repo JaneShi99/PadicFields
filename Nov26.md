@@ -1908,3 +1908,292 @@ untouched.
 - As before: the planner counts a free child like the others; the review by Codex (now also
   rule C, the trie in parts and these classes); the tables.
 
+## 29. The review by GPT, five classes built again, the table move, and a class with large q measured again, 30 November
+
+**Status: IN PROGRESS.** The user's words: "You can spin a gpt. Sure. Continue as you see fit.
+Watch memory", and later "Good! continue as you see fit". Every run was in the group limited to
+6 GB (section 27); no build ran beside a test. The rule stands: G4–G6 may not be added to,
+split, renamed, weakened or replaced without the user's approval; GPT reviews before COMPLETE;
+the user handles commits.
+
+**The review.** `nov-30-review.md`: the note for the reviewer, the report as given, and what was
+done about it. Verdict: ACCEPT WITH CORRECTIONS, no blocking finding. The reviewer read the 15
+hand-written files, two generated classes and the generators, did not run Lean, and answered
+the seven questions without a finding (the conditions on the rules are not vacuous; no class
+states less than its native class; a wrong cut or a wrong part of a trie cannot pass; rule C
+reads the right node of the trie; no change of the roadmap). Its remarks:
+
+- My note said that a wrong polynomial makes the build fail. Corrected: the theorems are about
+  the list as written; another polynomial for the same field would pass, and nothing proves
+  that the list is the LMFDB's.
+- The header of a statement file said "each field by one computation" also where fields are
+  in pieces. Corrected in the generators (`traversal.how_checked`); the statement files of
+  the seven classes with pieces were written again (only these lines differ) and built again.
+- A remark about `EnumerationNative.lean` was not right: that change is in the commit
+  `ed35933` itself, outside the range.
+
+**The five classes built under rule S alone, built again with S and C [Lean, kernel].** Each
+needed 5.7 to 6.5 GB for one file (sections 21, 24), which cannot be built under the limit of
+6 GB. Same data; smaller pieces.
+
+| class | options after `--traversal sc` | in pieces | file time (under S) | largest file (under S) | lines (before) |
+|---|---|---|---|---|---|
+| (17, 17), (17, 1) | `--budget 3 --part 50` | 17 fields, 119 pieces | 11 min (21) | 1.1 GB (6.5) | 1,445 (1,163) |
+| (19, 19), (19, 1) | `--budget 2 --part 50` | 19 fields, 209 pieces | 21 min (37) | 1.1 GB (5.9) | 1,894 (1,951) |
+| (23, 23), (23, 1) | `--budget 1 --part 50` | 23 fields, 552 pieces | 53 min (93) | 1.8 GB, `Check` (5.7) | 3,172 (3,089) |
+| (14, 7), (14, 1) | `--budget 6 --part 50` | 64 fields, 224 pieces | 8 min (77) | 1.2 GB (6.4) | 2,296 (2,964) |
+| (14, 7), (7, 2) | `--budget 4 --roots 30 --part 60` | 82 fields, 220 pieces | 16 min (111) | 1.0 GB (5.8) | 1,553 (2,574) |
+
+- Together 6,553 s (1.8 h) of file time, where rule S alone took 5.6 h. On the clock: 581 s
+  with one job (the five `Check` files and one part file of pieces of each class, to read the
+  memory), then 3,102 s with two jobs; the two jobs together took at most 2.3 GB.
+- `#print axioms` of `check`, `bound`, `sound`, `complete` of each: `propext`,
+  `Classical.choice`, `Quot.sound`; statements, polynomials, automorphism counts and
+  conjugates equal to the native classes, in the same order.
+- So all 15 classes of the eight pairs are now under S and C: 16.5 hours of file time
+  together, no file above 2.9 GB. `Rules.sOnly` is still proved and no class uses it.
+
+**The table move (step 7) is not done: it needs a decision.** `gen_pairs.py --all` would now
+take the eight pairs into `table`, because their classes are in `Enumeration/Cases`. But:
+
+- The unramified polynomial of degree n of each pair (`nu12` for 2, `nu15` for 3 and for 5,
+  `nu14` for 7, `nu22` for 11, `nu17`, `nu19`, `nu23`) is today in a file of the native
+  library. Written into `Enumeration/Unram/Q{p}/Check.lean`, it changes a file that 18 classes
+  import (9 of `ℚ_2`, 5 of `ℚ_3`, 2 of `ℚ_5`, 1 of `ℚ_7`, 1 of `ℚ_11`), and all of them would
+  be built again: over 10 hours for the classes of sections 26 to 28, and the older ones.
+- (A) accept that rebuild; (B) keep the added polynomials in a second file for each prime, as
+  the native library does today, so that nothing existing is built again; (C) one file for
+  each (p, f), which is the clean form and builds every class with f > 1 again, once. I would
+  take (B).
+- Also to change: `gen_pairs.py` writes `isCompleteClass_tot … check` for a class with f = 1,
+  and the new classes need `isCompleteClass_tot_nb … bound` (and `isCompleteList_prime_nb`);
+  `Enumeration/Coverage.lean` lists the 16 native pairs by hand.
+
+**A class with large q, measured again [kernel; scratch; rules without proof].** (18, 2)
+class (2, 9): 238 fields, q = 512, a field has 4,599 roots and (for the four fields looked at:
+4, 29, 60, 119) 11 children. Field 29; the times are without the 2.5 s that the file takes
+with no computation.
+
+| computation | rules | time | memory |
+|---|---|---|---|
+| a piece of 120 roots that lead nowhere | S and C | 7.2 s (60 ms a root) | 2.5 GB |
+| the same | S and "C on a basis" | 7.8 s | 2.5 GB |
+| the same | S, no child at all | 7.2 s | 2.5 GB |
+| one root that has a child | S and C | 22 s | 5.8 GB |
+| the same | S and "C on a basis" | 5 s | 1.6 GB |
+| the field with one root for each conjugate, 10 pieces | S and C | stopped by the limit of 6 GB | |
+| the same | S and "C on a basis" | 41 s | 2.7 GB |
+| the field as section 25 timed it, all roots | S and C | 400 s | 11 GB |
+
+- A root that leads nowhere costs 60 ms and never comes to rule C; a field has 4,590 of
+  them, 4.6 minutes. A node that has children costs 22 s and 5.8 GB with rule C, which
+  tests all 512 residues there; a field has 11, 4 minutes.
+- **So both sections were half right.** Section 25: the roots are a cost (about half).
+  Section 27: rule C itself is a cost (the other half); a table of unit multiples alone would
+  halve the time and leave pieces of 5.8 GB. The two rules together bring the field to 41 s:
+  the class would take about 2.7 hours instead of 26 **[inferred from one field]**.
+- "C on a basis" (`kidsCL`, scratch): where every selected term has an exponent that is a
+  power of p and valuation at least V / e, the sum `∑ t γ ^ j` is computed for the basis
+  `1, t, …, t ^ (f - 1)` only, and each residue then costs f additions; otherwise as `kidsC`.
+
+  ```lean
+  def linVal (Bs : Base σ) (p : Nat) : List σ → Nat → σ → σ
+    | [], _, acc => acc
+    | w :: ws, d, acc =>
+      linVal Bs p ws (d / p) (if d % p == 0 then acc else Bs.ops.sub acc (Bs.ops.nsmul (d % p) w))
+  -- in `kidsC`, for the residues `g`, where the terms allow it:
+  --   ws := (List.range f).map fun k => sumT Bs terms (Bs.reps.getD (p ^ k) Bs.ops.zero)
+  --   D.contains (Bs.digit (linVal Bs p ws (Bs.digit g 0) chiI) (V / e))
+  ```
+- Run as interpreted code: `kidsCL` and `kidsC` give the same children at every node of the
+  fields 0, 30, …, 210; with `δ = 1` as the only unit multiple every one of the 238 fields
+  passes the check. Neither is a proof.
+- A proof would need: (i) `kidsCL = kidsC` under the two conditions
+  (`(a + b) ^ (p ^ k) ≡ a ^ (p ^ k) + b ^ (p ^ k)` modulo p, and a representative is the sum of
+  its digits times the basis, modulo p); (ii) rule U with a table: `FirstsSound` for the unit
+  multiples left out, and the table checked by one computation a row (section 27).
+- Not measured: (21, 7) class (7, 3), (20, 5) class (5, 4), (22, 2) class (2, 11), (21, 3)
+  class (3, 7).
+
+**Not done.**
+- The table move (above): the user's decision between (A), (B), (C). Decided the same day:
+  (A), section 30, which also gives the size of the rebuild; not started.
+- The proofs of "C on a basis" and of rule U with a table; then (18, 2), (21, 7), (20, 5),
+  and perhaps (22, 2) and (21, 3).
+- As before: the planner counts a free child like the others; a part of a trie is one child
+  of a node.
+
+## 30. The table move: the user chose (A), and what (A) is, 30 November
+
+**Superseded the same day: after seeing the size of the rebuild below, the user chose (B)
+("B sounds good"). Section 31. No part of (A) was written or built.**
+
+**Status: IN PROGRESS. The choice is made; nothing of the move is written or built.** The
+user's words: "I chose A. Also tell me what that means, write down notes that i chose A and
+what that exactly is". The rule stands: G4–G6 may not be added to, split, renamed, weakened or
+replaced without the user's approval; GPT reviews before COMPLETE; the user handles commits.
+
+**The choice.** Of the three ways of section 29 to bring the eight pairs (12, 2), (15, 3),
+(15, 5), (14, 7), (22, 11), (17, 17), (19, 19), (23, 23) into the kernel table, the user chose
+(A): the unramified polynomials of `ℚ_p` stay in one file for each prime,
+`Enumeration/Unram/Q{p}/Check.lean`, as for the 1,042 pairs of the table today; the
+polynomials that the eight pairs need are written into that file; and every file that imports
+it is built again. Not chosen: (B), a second file for each prime, which builds nothing again;
+(C), one file for each (p, f).
+
+**What is written** (by `gen_pairs.py --all` and `gen_pairs.py --native`, after the change of
+the generator below; no file of a class is written again):
+
+| files | change |
+|---|---|
+| `Enumeration/Unram/Q{p}/Check.lean`, `Enumeration/Unram/Q{p}.lean`, p = 2, 3, 5, 7, 11, 17, 19, 23 | gain `nu12` and `conj4` (`ℚ_2`), `nu15` (`ℚ_3`), `nu15` (`ℚ_5`), `nu14` and `conj7` (`ℚ_7`), `nu22` and `conj11` (`ℚ_11`), `nu17`, `nu19`, `nu23`: the text and the kernel tests that `EnumerationNative/Unram` has today |
+| `Enumeration/TameCases/Q{p}.lean`, p = 2, 3, 5, 7, 11 | gain the tame classes of the pairs: (12, 2) class (3, 4), (15, 3) class (5, 3), (15, 5) class (3, 5), (14, 7) class (2, 7), (22, 11) class (2, 11), with the kernel's power test as today |
+| `Enumeration/Pairs/Q{p}.lean` of the eight primes, `Enumeration/Pairs.lean` | `deg n` and `complete n` of the eight pairs, from the 15 classes of sections 21 to 29; `table` has 1,050 rows and 24,677 fields (today 1,042 and 12,818) |
+| `Enumeration/Coverage.lean` (by hand) | `nativePairs` is the eight pairs left: (16, 2), (18, 2), (20, 2), (22, 2), (18, 3), (21, 3), (20, 5), (21, 7) |
+| `Enumeration/tools/gen_pairs.py` | a class with f = 1 under the traversal has `bound`, not `check`: `isCompleteClass_tot_nb`, `isCompleteList_prime_nb`; `NATIVE_PAIRS` is the eight pairs left |
+| `EnumerationNative` | written again for the eight pairs left; `nativeTable` has 8 rows and 1,368,609 fields (today 16 and 1,380,468). Its files of the primes 11, 17, 19, 23 and the 15 native classes of the eight pairs are then in no table: to delete (52 of the 229 computations by `native_decide`) |
+
+No statement changes: `table_complete`, `nativeTable_complete`, `fullTable_complete`,
+`tableKeys_fullTable` say what they say today of other lists of rows; together still 1,058
+pairs and 1,393,286 fields. `Enumeration/Checker.lean`, the roadmap and the files of the
+classes are not touched.
+
+**What is built again [inferred from the times recorded when each was built; nothing run].**
+The `Check` file and every part file of a class with f > 1 import the file of the prime. A
+class with f = 1 does not, and is not built again.
+
+| prime | classes with f > 1 in `Enumeration/Cases`: pair, class, file time | sum |
+|---|---|---|
+| 2 | (4, 2) (2, 2) seconds; (6, 2) (2, 3) 43 s; (8, 2) (2, 4) 291 s; (8, 2) (4, 2) 4,686 s; (10, 2) (2, 5) 1,443 s; (14, 2) (2, 7) 36,601 s; (12, 2) (2, 6) 811 s; (12, 2) (4, 3) 3,234 s; (12, 2) (6, 2) 235 s | 13.2 h |
+| 3 | (6, 3) (3, 2) 144 s; (9, 3) (3, 3) 2,146 s; (12, 3) (3, 4) 25,986 s; (12, 3) (6, 2) 31,047 s; (15, 3) (3, 5) 9,638 s | 19.2 h |
+| 5 | (10, 5) (5, 2) 14,299 s; (15, 5) (5, 3) 3,592 s | 5.0 h |
+| 7 | (14, 7) (7, 2) 978 s | 0.3 h |
+| 11 | (22, 11) (11, 2) 19,271 s | 5.4 h |
+| | 18 classes | 42.9 h |
+
+- Of the 42.9 hours of kernel file time, 32.4 are the eleven classes that are in the table
+  today, built with the old checker (`nov-19.md`, up to section 24), and 10.5 the seven
+  classes of sections 26 to 29. On the clock: between 21 hours (two jobs throughout) and 43
+  (one job); the old classes took up to 3.2 GB for a file, so two jobs do not always fit
+  under the limit of 6 GB.
+- The 16 native classes with f > 1 of the eight pairs left import the same file, and their
+  computations by `native_decide` run again: 19.2 hours of CPU as measured on 24 and 25
+  November (`nov-19.md`, sections 29 and 30), about 5 hours on the clock with four jobs of
+  0.5 to 0.7 GB.
+- The files of the tame classes of the eight primes and the small files of the tables are
+  built again too; not timed.
+
+**What I had said, and what it left out.** Section 29 and my message gave "over 10 hours for
+the recent ones alone, plus the older ones". I had not looked up the older ones: they are 32.4
+hours. I had not counted the native classes at all: 19.2 hours of CPU. The user chose (A) on
+that figure. So no build is started before the user has seen this section.
+
+**Later moves under (A).** Each further pair of `ℚ_2`, `ℚ_3`, `ℚ_5`, `ℚ_7` that moves
+((16, 2), (18, 2), (20, 2), (22, 2), (18, 3), (21, 3), (20, 5), (21, 7)) adds its polynomial
+to the file of its prime, and the classes with f > 1 of that prime are built again each time: 13.2,
+19.2, 5.0, 0.3 hours as of today, more with each class added. This can be avoided inside (A):
+write the polynomials of all 16 pairs into the files now (`nu16`, `nu18`, `nu20`, `nu22`,
+`conj6` for 2; `nu18`, `nu21`, `conj9` for 3; `nu20`, `conj10` for 5; `nu21` for 7; the kernel
+checks them today, in `EnumerationNative/Unram`). Then the rebuild above happens once, the
+native library has no file of polynomials left, and no later move builds a class again. I
+would do it so; it is the user's to say.
+
+**Open, before anything is built.**
+- That the rebuild is accepted at this size: 42.9 hours of kernel file time and 19.2 hours of
+  native CPU, one to two days on the clock.
+- The polynomials of the eight pairs only, or of all 16 at once (above).
+- That the 15 native classes of the eight pairs and the native files of 11, 17, 19, 23 are
+  deleted from `EnumerationNative` (they stay in the history of git).
+- Not part of (A), and not started without the user's word: the five long old classes
+  ((14, 2) class (2, 7), (12, 3) classes (6, 2) and (3, 4), (10, 5) class (5, 2), (8, 2) class
+  (4, 2): 31.3 hours together) could be generated again under the rules S and C before the
+  rebuild, which would shorten it; that writes again five classes of the reviewed table, and
+  how much it saves is not measured.
+
+
+## 31. The table move done by (B): 1,050 pairs in the kernel table, 30 November
+
+**Status: IN PROGRESS.** Built and checked; not reviewed; not committed. The user's words, after
+section 30 and the question what (A) and (B) are: "B sounds good." The rule stands: G4–G6 may
+not be added to, split, renamed, weakened or replaced without the user's approval; GPT reviews
+before COMPLETE; the user handles commits.
+
+**What (B) is, as built.** `Enumeration/Unram/Q{p}/Check.lean` stays as it was, byte for byte.
+What the eight pairs need beyond it is in new files of the kernel library,
+`Enumeration/UnramMore/Q{p}/Check.lean` (data and the kernel's tests) and
+`Enumeration/UnramMore/Q{p}.lean` (`irred f`), in the same namespace `Enumeration.Unram.Q{p}`:
+
+| p | in `UnramMore` |
+|---|---|
+| 2 | `nu12`, `conj4` |
+| 3, 5 | `nu15` |
+| 7 | `nu14`, `conj7` |
+| 11 | `nu22`, `conj11` |
+| 17, 19, 23 | `nu17`, `nu19`, `nu23` |
+
+16 files, 347 lines. No class imports them: a class with f > 1 has f at most 11, and the first
+file of each of these primes has the degrees 1 to 11. The split is by date, not by
+mathematics: the first file has what the pairs of the table of 21 November need.
+
+**What changed.**
+- `Enumeration/tools/gen_pairs.py`: `LATER_PAIRS`, the 16 pairs that were not in the table of
+  21 November, and `NATIVE_PAIRS`, the 8 still native. The first file is written from the pairs
+  that are not in `LATER_PAIRS`, the rest goes to `UnramMore` (`write_unram_more`, which was
+  `write_unram_native` and still writes the files of `EnumerationNative`). A class with f = 1
+  that has `bound` (`has_bound`) gets `isCompleteClass_tot_nb` and `isCompleteList_prime_nb`.
+- Kernel library, by `gen_pairs.py --all --date 2026-11-21` with the saved answers of the LMFDB
+  of that date: `Pairs.lean`, `Pairs/Q{p}.lean` of the eight primes, `TameCases/Q{p}.lean` of
+  2, 3, 5, 7, 11 (the five tame classes of the pairs: 8 fields), the 16 new files. Every other
+  generated file of `Enumeration` came out byte for byte. The generator asked the LMFDB today
+  for the rows of the 15 wild classes, for its own checks; nothing of them is written.
+- Native library, by `gen_pairs.py --native 2:16,18,20,22 3:18,21 5:20 7:21 --date 2026-11-24`:
+  17 files written again; its 13 files of the primes 11, 17, 19, 23 (`Unram`, `TameCases`,
+  `Pairs`) removed, since it has no pair of these primes any more.
+- By hand: `Enumeration/Coverage.lean` (`nativePairs` is the 8 pairs left); the texts and the
+  imports of `Enumeration.lean` (the 14 modules of the traversal, the 15 classes) and the text
+  of `EnumerationNative.lean`. Both say **IN PROGRESS** now, where they said READY FOR REVIEW
+  of the state of 25 November.
+- Not touched at first: the 15 native classes of the eight pairs, then still in
+  `EnumerationNative/Cases`, in no table, imported by nothing (deleted later the same day, on
+  the user's word: below).
+
+**Checked.**
+- Before the build, `lake build --no-build` on the 42 classes of `Enumeration/Cases` and on
+  the 39 of `EnumerationNative/Cases`: all up to date. So no class is built again.
+- `lake build Enumeration EnumerationNative`, two jobs, in the group limited to 6 GB: 170 s on
+  the clock, 50 modules built and none of them a class, 2.7 GB at most together. After the
+  texts of the two root files: 75 s.
+- `#eval`: `table` has 1,050 rows and 24,677 fields; `listTable` 10 rows and 1,570 fields;
+  `nativeTable` 8 rows. The eight rows that moved have 5,493, 1,172, 1,012, 654, 2,346, 290,
+  362, 530 fields: 11,859.
+- `#print axioms`: `table_complete`, `listTable_complete`, `tableKeys_nativeTable`,
+  `tableKeys_fullTable`, `Pairs.Q2.complete12`, `Pairs.Q11.complete22`,
+  `Pairs.Q23.completeList23`: `propext`, `Classical.choice`, `Quot.sound`. `tableKeys_table`:
+  none. `nativeTable_complete`, `fullTable_complete`: these three and 177 of `native_decide`
+  (229 before: 24 static checks and 153 ranges are left).
+- Not evaluated in Lean this time: the number of fields of `nativeTable`, 1,368,609. It is the
+  generator's count, which it compares with the LMFDB's counts.
+
+**The tables now.**
+
+| | pairs | fields |
+|---|---|---|
+| `table` (kernel alone) | 1,050 | 24,677: 16,793 in 42 classes by trees, 6,834 in 2,363 tame classes, 1,050 unramified |
+| `nativeTable` | 8 | 1,368,609: 24 classes by trees, 9 tame classes, 8 unramified |
+| together | 1,058 | 1,393,286 |
+
+**Later the same day, on the user's word.** I had asked three things: commit and push; "Delete
+the 15 unused native classes, or keep them as a reference for comparison?"; a review of the
+move by GPT. The answer: "Yes to all three". I read the second as: delete.
+
+- Committed: `ff9f5c9` (the header of a class in pieces), `58c422d` (the five classes of
+  section 29), `99a5e77` (the move), `ed70101` (the deletion), then the notes; pushed.
+- Deleted in `ed70101`: the 15 native classes of the eight pairs, 82 files, 14,645 lines.
+  `99a5e77` is the last commit that has them; one comes back with
+  `git checkout 99a5e77 -- EnumerationNative/Cases/Q17E17 EnumerationNative/Cases/Q17E17.lean`.
+  The build after it: 70 s, status 0.
+- The review: `nov-30-move-review.md` is the note for the reviewer, with seven questions.
+
+**Not done.**
+- What the review of the move finds.
+- The eight pairs left: (16, 2), (18, 2), (20, 2), (22, 2), (18, 3), (21, 3), (20, 5), (21, 7).
