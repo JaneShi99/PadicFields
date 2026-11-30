@@ -49,9 +49,10 @@ import Enumeration.Cases.Q11E22.Part42
 # The totally ramified extensions of degree 22 of `ℚ_11`
 
 The 1562 Eisenstein polynomials `Enumeration.Q11E22.listed` of degree 22 over `ℚ_11` are those of
-the LMFDB. The kernel checks each field by one computation of the traversal with the rules S and C
-(`Enumeration/Traversal.lean`), in `Enumeration.Cases.Q11E22.Check` and the files of the parts. Here
-the general theorems turn those computations into statements about fields:
+the LMFDB. The kernel checks each field by the traversal with the rules S and C
+(`Enumeration/Traversal.lean`), in one computation, or in several for a field checked in pieces
+(`Enumeration/TraversalCut.lean`), in `Enumeration.Cases.Q11E22.Check` and the files of the parts.
+Here the general theorems turn those computations into statements about fields:
 
 * `bound`: what the computations prove about the roots of the listed polynomials
   (`NatClassBound`);

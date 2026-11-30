@@ -49,8 +49,9 @@ import Enumeration.Cases.Q3E3F5.Part41
 # The extensions of `ℚ_3` with `e = 3` and `f = 5`
 
 The 201 Eisenstein polynomials `Enumeration.Q3E3F5.listed` of degree 3 over `ℤ_3[t] / (ν)` are those
-of the LMFDB. The kernel checks each field by one computation of the traversal with the rules S and
-C (`Enumeration/Traversal.lean`), in `Enumeration.Cases.Q3E3F5.Check` and the files of the parts.
+of the LMFDB. The kernel checks each field by the traversal with the rules S and C
+(`Enumeration/Traversal.lean`), in one computation, or in several for a field checked in pieces
+(`Enumeration/TraversalCut.lean`), in `Enumeration.Cases.Q3E3F5.Check` and the files of the parts.
 Here the general theorems turn those computations into statements about fields, for a root `ζ` of
 `ν` and a root `x` of a listed polynomial:
 

@@ -340,10 +340,9 @@ def write_traversal(args, p, e, f, rows, c, fuel, N, name, nuname, base, root, d
     out += ["import " + m for m in parts] + ["", "/-!", "# " + heading, ""]
     out += native.para(
         "The %d Eisenstein polynomials `Enumeration.%s.listed` of degree %d over `ℤ_%d[t] / (ν)` are "
-        "those of the LMFDB. The kernel checks each field by one computation of the traversal with %s "
-        "(`Enumeration/Traversal.lean`), in `Enumeration.Cases.%s.Check` and the files of the parts. "
+        "those of the LMFDB. " % (N, name, e, p) + traversal.how_checked(called, name, cuts) +
         "Here the general theorems turn those computations into statements about fields, for a root "
-        "`ζ` of `ν` and a root `x` of a listed polynomial:" % (N, name, e, p, called, name))
+        "`ζ` of `ν` and a root `x` of a listed polynomial:")
     out += ["",
             "* `bound`: what the computations prove about the roots of the listed polynomials",
             "  (`ClassBound`);",

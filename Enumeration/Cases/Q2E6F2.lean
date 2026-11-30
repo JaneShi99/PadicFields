@@ -12,8 +12,9 @@ import Enumeration.Cases.Q2E6F2.Part4
 # The extensions of `ℚ_2` with `e = 6` and `f = 2`
 
 The 156 Eisenstein polynomials `Enumeration.Q2E6F2.listed` of degree 6 over `ℤ_2[t] / (ν)` are those
-of the LMFDB. The kernel checks each field by one computation of the traversal with the rules S and
-C (`Enumeration/Traversal.lean`), in `Enumeration.Cases.Q2E6F2.Check` and the files of the parts.
+of the LMFDB. The kernel checks each field by the traversal with the rules S and C
+(`Enumeration/Traversal.lean`), in one computation, or in several for a field checked in pieces
+(`Enumeration/TraversalCut.lean`), in `Enumeration.Cases.Q2E6F2.Check` and the files of the parts.
 Here the general theorems turn those computations into statements about fields, for a root `ζ` of
 `ν` and a root `x` of a listed polynomial:
 

@@ -60,10 +60,11 @@ import Enumeration.Cases.Q11E11F2.Part52
 # The extensions of `ℚ_11` with `e = 11` and `f = 2`
 
 The 781 Eisenstein polynomials `Enumeration.Q11E11F2.listed` of degree 11 over `ℤ_11[t] / (ν)` are
-those of the LMFDB. The kernel checks each field by one computation of the traversal with the rules
-S and C (`Enumeration/Traversal.lean`), in `Enumeration.Cases.Q11E11F2.Check` and the files of the
-parts. Here the general theorems turn those computations into statements about fields, for a root
-`ζ` of `ν` and a root `x` of a listed polynomial:
+those of the LMFDB. The kernel checks each field by the traversal with the rules S and C
+(`Enumeration/Traversal.lean`), in one computation, or in several for a field checked in pieces
+(`Enumeration/TraversalCut.lean`), in `Enumeration.Cases.Q11E11F2.Check` and the files of the parts.
+Here the general theorems turn those computations into statements about fields, for a root `ζ` of
+`ν` and a root `x` of a listed polynomial:
 
 * `bound`: what the computations prove about the roots of the listed polynomials
   (`ClassBound`);
