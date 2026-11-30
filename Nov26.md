@@ -2194,6 +2194,31 @@ move by GPT. The answer: "Yes to all three". I read the second as: delete.
   The build after it: 70 s, status 0.
 - The review: `nov-30-move-review.md` is the note for the reviewer, with seven questions.
 
+**The review of the move.** By GPT, the same day, on `1b95e84..ed70101`: ACCEPT WITH
+CORRECTIONS, no blocking finding (`nov-30-move-review.md`, section 6, with the report as given).
+It answered the seven questions without a finding: each of the eight rows has every class with
+e f = n, proved about the list and the unramified polynomial that the row shows; the two new
+theorems conclude what the old ones conclude; no name is defined twice; the two tables together
+still have each of the 1,058 pairs once; nothing refers to a deleted file; no change of the
+roadmap. Its remarks, and what was done:
+
+- The generator wrote `Enumeration/Unram/Q{p}/Check.lean` on every run, so a later run with
+  another date would have changed the header and made Lake check every class with f > 1 again.
+  Corrected: a file of `Enumeration/Unram` that exists is compared below its header and never
+  written (`--rewrite-unram` to write it); the script stops before it writes anything if it
+  would differ. Tried with another date, with the recorded date, and with pairs that would
+  change the file.
+- "A wrong polynomial makes the build fail" in `gen_pairs.py`, and "the LMFDB's lists" in the
+  two root files: corrected; the theorems are about the lists as written, and that they are
+  the LMFDB's is not proved. Built again: 70 s.
+
+The user, on the report of this: "Ok. Fix the hazard as you proposed". The four trials were
+run again (also `--native` with another date: no file of `Enumeration` changes), the tree came
+back byte for byte, and Lake had nothing to build. The same question was asked of the other
+generated files: the classes of both libraries import `Enumeration/Unram/Q{p}` only, never
+`Enumeration/UnramMore` or `EnumerationNative/Unram`, so a new date in those costs seconds.
+Asked whether to commit them, the user: "Sure. Please commit and push". Committed in three
+(the generator, the two root files, the notes).
+
 **Not done.**
-- What the review of the move finds.
 - The eight pairs left: (16, 2), (18, 2), (20, 2), (22, 2), (18, 3), (21, 3), (20, 5), (21, 7).

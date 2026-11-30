@@ -1,7 +1,7 @@
 # Review note: eight pairs move from the native table to the kernel table
 
-30 November 2026. **Status: IN PROGRESS; for review by GPT.** Commits `1b95e84..ed70101` of the
-branch `enumeration-prototype`:
+30 November 2026. **Status: IN PROGRESS; reviewed by GPT (section 6): accept with
+corrections.** Commits `1b95e84..ed70101` of the branch `enumeration-prototype`:
 
 | commit | what |
 |---|---|
@@ -116,4 +116,68 @@ The history is in `Nov26.md`, sections 29 to 31.
 
 ## 6. The review
 
-Not done yet.
+By GPT (Codex CLI, reasoning effort high, read-only, without the Lean toolchain), 30 November
+2026, on the commits `1b95e84..ed70101` and on this note as it was in `3708e99`. The report, as
+given (file links shortened):
+
+---
+
+### Findings
+
+**BLOCKING:** None.
+
+**SHOULD FIX**
+
+- `Enumeration/tools/gen_pairs.py:847` defaults the recorded date to today, and `Enumeration/tools/gen_pairs.py:429` rewrites the original `Unram/Q{p}/Check.lean` files on every `--all` run. A later run without `--date 2026-11-21` can therefore change their headers and trigger the class rebuild that the two-file split is meant to avoid. The polynomial selection itself remains separated.
+
+**MINOR**
+
+- `Enumeration/tools/gen_pairs.py:80` says a wrong polynomial makes the build fail. The proofs establish completeness for the lists as written; a different valid representative could pass. They do not prove equality with the LMFDB data.
+- `EnumerationNative.lean:6` and `Enumeration.lean:341` call the proved lists “the LMFDB’s lists.” That is their stated source, but the database match is not a Lean theorem, as the review note acknowledges. Wording that separates provenance from the proved claim would be clearer.
+
+### Seven questions
+
+1. **Eight rows.** I read the eight new `deg`/`complete` pairs, the class constructors, and `isCompletePair_of_classes`. Each `efs` contains exactly the factorizations \(ef=n\). Each proof targets the `listed` object and unramified polynomial used by its `deg` entry; its class checks and bounds are supplied by the named theorems. The final three `by decide` obligations establish the factorization coverage and lack of repetition. I found no assumed class completeness. This does not certify that the written lists equal the external database.
+
+2. **Two theorems.** I compared `Enumeration/TraversalNat.lean:275` and its prime-list theorem at line 402 with the older theorems in `CompositeDegree.lean` and `PrimeDegree.lean`. They conclude the same `IsCompleteClass` and `IsCompleteList` statements. Their premises use `NatClassBound` in place of the older trie and target checks; the new bound is proved from those computations in the case files.
+
+3. **Two polynomial files.** I read `UnramMore/Q2` and `UnramMore/Q17`, plus the generator’s module and degree selection. For the eight primes, the added definitions occupy degrees absent from their original files. `irred f` refers to the `nu f` defined in the imported check file; the new `conj4` for \(p=2\) tests the existing `nu4`. I found no duplicate name or wrong-file polynomial use in these rows.
+
+4. **Coverage.** `Enumeration/Coverage.lean:65` lists the eight remaining native pairs. Its `tableKeys_table` and `perm_allPairs`, together with `EnumerationNative/Pairs.lean:47`, state that the combined tables contain each of the 1,058 pairs once. I accept the reported clean checking of these statements.
+
+5. **Generator.** `Enumeration/tools/gen_pairs.py:215` visits every divisor class. Under `--all`, a missing wild class is recorded and printed as “left out” at lines 929–932, so it is not silent. The original `Unram` files *can* change on a later default-dated run, as noted above.
+
+6. **Deletions and case changes.** Git shows **no change** under `Enumeration/Unram` in `1b95e84..ed70101`. Under `Enumeration/Cases`, seven statement files received the corrected “checked in pieces” wording; the five classes `Q7E14`, `Q7E7F2`, `Q17E17`, `Q19E19`, and `Q23E23` were regenerated with S and C and reorganized part files. Git reports 72 modified, 5 added, 12 deleted, and one detected rename there. I found no current Lean import, generator output path, or present-tense source description requiring a deleted native module. Historical design notes still mention those files as past or proposed states.
+
+7. **Claims and contract.** I read the four commit messages, `Nov26.md` §§29–31, the review note, and both roots. The A choice is explicitly superseded by B; the roots correctly say **IN PROGRESS**, not COMPLETE. Counts and build and axiom results agree with the reported checks and the row structure, subject to the stated unevaluated native field count. Git shows no change to the roadmap, current milestone, AGENTS, CLAUDE, or checker files. No milestone or completion criterion was added, split, renamed, weakened, or replaced. The two provenance wording issues above are the claim corrections I recommend.
+
+**Not checked:** I ran no Lean toolchain or generator, made no file changes, did not query the LMFDB, and did not independently recompute all certificate results, axiom counts, or every source-data comparison. I relied on section 3 for compilation.
+
+**Verdict: ACCEPT WITH CORRECTIONS.** This review preserves the roadmap’s indivisible-milestone rule; partial work remains **IN PROGRESS** until its stated criteria and review are complete.
+
+---
+
+### What was done about it
+
+- *SHOULD FIX, the generator can write the first files again.* Right: `write_unram` wrote
+  `Enumeration/Unram/Q{p}/Check.lean` on every run, and a run with another `--date` would have
+  changed its header, which is enough for Lake to check every class with f > 1 again. Corrected
+  in `gen_pairs.py`: a file of `Enumeration/Unram` that exists is not written; the script
+  compares what it would write with what the file has below its header, for every prime
+  before it writes anything, and stops if they differ (`--rewrite-unram` writes them anyway).
+  Tried: `--all --date 2099-01-01` changes no file under `Enumeration/Unram` (and the headers
+  of 100 other generated files, which no class imports); `--all --date 2026-11-21` then gives
+  the committed tree byte for byte; `gen_pairs.py 2:2,4`, which would shorten the first file
+  of `ℚ_2`, stops with a message and writes nothing; `--native …` gives the committed files.
+- *MINOR, "a wrong polynomial makes the build fail" in `gen_pairs.py`.* Corrected: the theorems
+  are about the lists as they are written; a list that is not complete or has a field twice
+  fails; that the lists are the LMFDB's is not proved. (The sentence of `gen_link.py` is about
+  the test `linksOK` and stands.)
+- *MINOR, "the LMFDB's lists" in the two root files.* Corrected in both: the lists are
+  generated from the LMFDB, the theorems are about the lists as written, and that they are the
+  LMFDB's is not a theorem. Built again: 70 s, status 0, only the two root files.
+
+The user, on the report of this: "Ok. Fix the hazard as you proposed". The trials were run
+again, with `--native` and another date as a fifth (no file of `Enumeration` changes). Asked
+whether to commit them, the user: "Sure. Please commit and push". The corrections are the
+three commits after `3708e99`; the reviewer has not seen them.
