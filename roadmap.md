@@ -1,3 +1,8 @@
+> **Outdated (note of 2026-12-10, added by Claude at the author's request).** This file is the
+> earlier roadmap, paused since 2026-11-06. It says nothing of the enumeration libraries, where
+> the work has been since November 2026. For the current state read `debrief.md`, then the
+> docstrings of `Enumeration.lean` and `EnumerationNative.lean`.
+
 ### This is human written
 
 ### Status: paused (2026-11-06)

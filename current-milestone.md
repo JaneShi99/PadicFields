@@ -1,3 +1,9 @@
+> **Outdated (note of 2026-12-10, added by Claude at the author's request).** This file is the
+> last milestone of the earlier roadmap: the refactor, READY FOR REVIEW since 2026-10-20. That
+> roadmap is paused since 2026-11-06. It says nothing of the enumeration libraries, where the
+> work has been since November 2026. For the current state read `debrief.md`, then the
+> docstrings of `Enumeration.lean` and `EnumerationNative.lean`.
+
 # Refactor: separate reusable libraries from case-specific proofs
 
 ## Fixed roadmap contract
