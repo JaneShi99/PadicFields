@@ -1,0 +1,37 @@
+name = "kernel-lab"
+version = "0.1.0"
+defaultTargets = ["dry", "kgen", "survey", "pktest", "nodetest", "gencands"]
+
+# The checker's own files, read from the repository (`../Enumeration`); they import nothing else.
+[[lean_lib]]
+name = "Enumeration"
+srcDir = ".."
+roots = ["Enumeration.Checker", "Enumeration.Traversal", "Enumeration.RuleC", "Enumeration.Rows"]
+
+[[lean_lib]]
+name = "Lab"
+roots = ["Lab.Packed", "Lab.PackedG", "Lab.NodeT", "Lab.TravP", "Lab.TravPT", "Lab.TravU"]
+
+[[lean_exe]]
+name = "dry"
+root = "Lab.Dry"
+
+[[lean_exe]]
+name = "kgen"
+root = "Lab.KGen"
+
+[[lean_exe]]
+name = "survey"
+root = "Lab.Survey"
+
+[[lean_exe]]
+name = "pktest"
+root = "Lab.PkTest"
+
+[[lean_exe]]
+name = "nodetest"
+root = "Lab.NodeTest"
+
+[[lean_exe]]
+name = "gencands"
+root = "Lab.GenCands"
