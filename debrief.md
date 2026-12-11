@@ -24,6 +24,7 @@ once. No `sorry`.
    proved, what is counted, what is left.
 3. `scripts/EnumerationAudit.lean`: the statements, counts and axioms, as checks.
 4. `nov-30-comparison.md`: the kernel against `native_decide` on eight pairs.
+5. `kernel-lab/README.md`: the plan for the 8 pairs that still use `native_decide`.
 
 ## Reading needs no build
 
@@ -68,5 +69,6 @@ root are history; the two root files above are the current state.
 
 - The review of the whole state (`nov-30-whole-review.md`).
 - One build from a clean clone.
-- Moving the 8 pairs above from `native_decide` to the kernel: the aim, not started.
+- Moving the 8 pairs above from `native_decide` to the kernel: the aim. Since 2026-12-11 the
+  plan and its measurements are in `kernel-lab/README.md` (David Roe); no proofs yet.
 - The LMFDB's defining polynomials are linked to the entries for 461 pairs only.

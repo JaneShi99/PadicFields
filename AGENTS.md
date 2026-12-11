@@ -22,7 +22,14 @@ Read `debrief.md` first, then `README.md`. The current state is in the docstring
 
 The aim is every pair by the kernel alone. Today 1,050 pairs are, and 8 use `native_decide`:
 `(n, p) = (16, 2), (18, 2), (20, 2), (22, 2), (18, 3), (21, 3), (20, 5), (21, 7)`.
-No work on these is under way; it starts on the author's word.
 
+The plan for these 8 pairs is `kernel-lab/README.md` (David Roe, merged 2026-12-11):
+measurements and a dry run, no proofs yet. The author's decision of 2026-12-11: David Roe's
+agents implement it, if he agrees, and the author reviews. The work arrives as pull requests,
+one step each.
+
+- New work goes in new files. `Enumeration/Traversal.lean`, `TraversalCut.lean` and
+  `RuleC.lean` are imported by the kernel checks of 15 classes: an edit to one of them
+  repeats 16.5 hours.
 - One verified checker and data, not a proof script per case.
 - Methods are combined through one designed interface, not by patches for single cases.
