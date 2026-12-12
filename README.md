@@ -1,5 +1,8 @@
 # PadicFields
 
+New here? Read [debrief.md](debrief.md) first: the result, what is trusted, and what to read
+next.
+
 Lean and mathlib: **4.34.0**.
 
 MassFormula requires a local compatibility patch for this version. See

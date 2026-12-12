@@ -1,7 +1,7 @@
 # Dependency notes
 
 **Working setup, verified 2026-09-19:** Lean and mathlib **4.34.0**, with the
-MassFormula compatibility patch in [massformula-lean4.34.patch](massformula-lean4.34.patch).
+MassFormula compatibility patch in [massformula-lean4-34.patch](massformula-lean4-34.patch).
 
 | Dependency | Repository | Exact version |
 | --- | --- | --- |
@@ -37,8 +37,8 @@ PadicFields directory with the saved `lake-manifest.json`:
 ```bash
 lake exe cache get
 test "$(git -C .lake/packages/MassFormula rev-parse HEAD)" = e9c4983120f9c3477c28acd0dd03d38fdad57fec &&
-git -C .lake/packages/MassFormula apply --check "$PWD/massformula-lean4.34.patch" &&
-git -C .lake/packages/MassFormula apply "$PWD/massformula-lean4.34.patch" &&
+git -C .lake/packages/MassFormula apply --check "$PWD/massformula-lean4-34.patch" &&
+git -C .lake/packages/MassFormula apply "$PWD/massformula-lean4-34.patch" &&
 lake build
 ```
 
@@ -61,7 +61,7 @@ by PadicFields Git; the patch preserves them.
 
 After further verified MassFormula source edits, refresh the patch:
 ```bash
-git -C .lake/packages/MassFormula diff HEAD -- MassFormula/ > massformula-lean4.34.patch
+git -C .lake/packages/MassFormula diff HEAD -- MassFormula/ > massformula-lean4-34.patch
 ```
 
 A deliberate `lake update` may change the upstream commit and require a new port;
